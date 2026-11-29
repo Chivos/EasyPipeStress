@@ -3,7 +3,7 @@
 // côté « À »). Modélisée par des sous-éléments de poutre droits de diamètre et
 // d'épaisseur interpolés linéairement (raideur, masse, poids, fluide) ; chaque
 // extrémité est vérifiée avec sa propre section.
-// RCC-M C 3673, tableau des facteurs, ligne « Réductions concentriques (ASME
+// RCC-M C 3680, tableau des indices, ligne « Réductions concentriques (ASME
 // B16.9 ou MSS SP 43), notes (2), (7) » (identique à ASME NC-3673.2(b)-1) :
 //   k = 1 ; i = 0,5 + 0,01·α·(D₂/t₂)^½, 2,0 au plus (et au moins 1),
 //   α demi-angle du cône (°), D₂, t₂ diamètre et épaisseur au petit bout ;
@@ -34,7 +34,7 @@ export function reducerAngle({ type, alpha }, D1, D2, L) {
   return L > 0 ? (Math.atan(dr / L) * 180) / Math.PI : 0;
 }
 
-/** Facteur d'intensification de contraintes de la réduction (RCC-M C 3673). */
+/** Facteur d'intensification de contraintes de la réduction (RCC-M C 3680). */
 export function reducerSif({ alpha, D2, t2, D1, t1 }) {
   const ok = alpha <= 60 && D1 / t1 <= 100 && D2 / t2 <= 100;
   const i = ok ? Math.min(2, Math.max(1, 0.5 + 0.01 * alpha * Math.sqrt(D2 / t2))) : 2;
@@ -84,7 +84,7 @@ export const reducer = {
     const [big, small] = +s1.od >= +s2.od ? [s1, s2] : [s2, s1];
     const alpha = reducerAngle({ type: comp.kind, alpha: comp.alpha }, +big.od, +small.od, L);
     const { i, ok } = reducerSif({ alpha, D1: +big.od, t1: +big.t, D2: +small.od, t2: +small.t });
-    if (comp.kind === 'eccentric') ctx.warn(`${name} : réduction excentrique non couverte par le tableau du RCC-M C 3673 (réductions concentriques ASME B16.9 / MSS SP 43) ; formule de la concentrique appliquée avec l'angle de la génératrice inclinée.`);
+    if (comp.kind === 'eccentric') ctx.warn(`${name} : réduction excentrique non couverte par le tableau des indices du RCC-M (C 3680) (réductions concentriques ASME B16.9 / MSS SP 43) ; formule de la concentrique appliquée avec l'angle de la génératrice inclinée.`);
     if (!ok) ctx.warn(`${name} : hors du domaine de la formule du RCC-M (α ≤ 60°, D/t ≤ 100) : i = 2,0.`);
     if (+s1.od === +s2.od) ctx.warn(`${name} : sections de même diamètre.`);
     const T = +comp.T1 || 0;

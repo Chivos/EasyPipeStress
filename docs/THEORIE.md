@@ -17,7 +17,8 @@ modale et le séisme. Pour la dilatation, l'option du projet choisit le module :
 - à chaud Eh (défaut, comme PIPESTRESS) : raideur au module à la température de
   chaque tube ; déplacements et réactions sont ceux de l'état chaud, et
   l'étendue de moments des éq. (7) et (8) est multipliée par Ec/Eh élément par
-  élément, le code imposant Ec (RCC-M C 3653.3, ASME III NC-3653.3) ;
+  élément, le calcul de flexibilité du code se faisant au module à froid
+  (paragraphe du RCC-M à confirmer, voir [RCC-M.md](RCC-M.md)) ;
 - à froid Ec : calcul direct avec Ec (contraintes identiques, réactions
   majorées de Ec/Eh).
 
@@ -85,7 +86,7 @@ avec la section exacte de ce point, en particulier le petit bout avec D₂, t₂
 L'axe est la droite entre les deux nœuds : l'excentricité d'une réduction
 excentrique se représente, si on le souhaite, par les composantes DX, DY, DZ.
 
-Facteurs (RCC-M C 3673, ligne « Réductions concentriques (ASME B16.9 ou MSS SP 43) »,
+Facteurs (RCC-M C 3680, ligne « Réductions concentriques (ASME B16.9 ou MSS SP 43) »,
 notes (2) et (7), identique à ASME NC-3673.2(b)-1) : k = 1 et
 i = 0,5 + 0,01·α·(D₂/t₂)^½, avec 1 ≤ i ≤ 2,0, D₂, t₂ au petit bout et α le
 demi-angle du cône en degrés (génératrice inclinée pour une excentrique). La
@@ -272,70 +273,108 @@ moments résultants sont calculés à partir des composantes combinées.
 Accélérations uniformes par direction (usuellement 1,5 × le pic du spectre de
 plancher, ASME III Annexe N-1225 / pratique RCC-M), combinaison directionnelle.
 
-## 4. Dépouillement RCC-M, sous-section C (classe 2)
+## 4. Dépouillement RCC-M, volume C (niveau 2)
 
-Notations : Dₑ diamètre extérieur, eₙ épaisseur nominale, Z module de flexion,
-M moment résultant √(Mx² + My² + Mz²) à chaque extrémité d'élément, S contrainte
-admissible de base (à la température T du tube), Sy limite d'élasticité, Sc et Sh
-valeurs de S à froid et à chaud, P pression intérieure. Les contraintes sont
-calculées avec l'épaisseur nominale ; la tolérance de fabrication et la
-surépaisseur de corrosion (option du projet) n'interviennent que dans la
-vérification d'épaisseur minimale. Pour rester simple,
-chaque tube porte une seule température T et une seule pression P, utilisées à
-la fois pour la dilatation et comme conditions de calcul du code.
+Texte suivi : **RCC-M édition 2012, modificatif 2015**, C 3650. Le suivi
+paragraphe par paragraphe (conforme, hypothèse, non traité, à relire) est tenu
+dans [RCC-M.md](RCC-M.md).
 
-| Réf. | Critère | Formule (formulation par défaut « 0,75 i ») |
-|---|---|---|
-| C 3641 | Épaisseur minimale (tenue à la pression seule, option du projet désactivée par défaut) | eₘ = P·Dₑ / [2(S/I + 0,4·P)] + c ≤ eₙ·(1 − tol) ; I = (4R/Dₑ − 1)/(4R/Dₑ − 2) à l'intrados des coudes |
-| (6) | Poids propre + pression | S_L = P·Dₑ/(4eₙ) + 0,75i·M_A/Z ≤ 1,0·Sh |
-| (7) | Dilatation thermique | S_E = i·M_C/Z ≤ S_A = f·(1,25·Sc + 0,25·Sh) |
-| (8) | (6) + (7), si (7) non satisfaite | P·Dₑ/(4eₙ) + 0,75i·M_A/Z + i·M_C/Z ≤ Sh + S_A |
-| (10B), (10C), (10D) | Séisme, par niveau de critère | P·Dₑ/(4eₙ) + 0,75i·(M_A + M_B)/Z ≤ k·Sh, k = 1,2 (B), 1,8 (C), 2,4 (D) ; M_B = réponse sismique × coefficient du niveau |
+Notations du code : D_o diamètre extérieur, t_n épaisseur nominale, Z module
+d'inertie de la section, i indice de contrainte (C 3680), M moment résultant
+√(Mx² + My² + Mz²) à chaque extrémité d'élément, S contrainte admissible du
+matériau (annexe Z I), S_c à la température ambiante et S_h à chaud, P pression
+de calcul. Les contraintes sont calculées avec l'épaisseur nominale ; la
+tolérance de fabrication et la surépaisseur (option du projet) n'interviennent
+que dans la vérification d'épaisseur minimale. Pour rester simple, chaque tube
+porte une seule température T et une seule pression P, utilisées à la fois pour
+la dilatation et comme conditions de calcul du code : P_max de l'inéquation
+(10) est cette même pression.
+
+| Réf. | Niveau | Critère | Formule |
+|---|---|---|---|
+| C 3641.1 (1) | — | Épaisseur minimale (tenue à la pression seule, option du projet désactivée par défaut) | t_m = P·D_o / [2(S/I + y·P)] + A ≤ t_n·(1 − tol), y = 0,4 ; I = (4R/D_o − 1)/(4R/D_o − 2) à l'intrados des coudes, 1 sinon ; A surépaisseur (ici : corrosion) |
+| (6), C 3652 | 0 | Pression de calcul, poids et autres charges permanentes | S_SL = P·D_o/(4t_n) + 0,75i·M_A/Z ≤ S_h |
+| (7), C 3653.2 a | A | Amplitude de variation des contraintes de dilatation | S_E = i·M_c/Z ≤ S_A = f·(1,25·S_c + 0,25·S_h) |
+| (8), C 3653.2 b | A | Règle alternative à (7) | S_TE = P·D_o/(4t_n) + 0,75i·M_A/Z + i·M_c/Z ≤ S_h + S_A |
+| (10), C 3654 | B | Pression, poids et charges occasionnelles (séisme) | S_a = P_max·D_o/(4t_n) + 0,75i·(M_A + M_B)/Z ≤ 1,2·S_h |
+| (10), C 3655 | C | idem | même inéquation, limite 1,8·S_h |
+| (10), C 3656 | D | idem | même inéquation, limite 2,4·S_h |
+| (10′), C 3656 | D | Moments seuls, si P_max·D_o/(2t_n) ≤ S_h | 0,75i·(M_A + M_B)/Z ≤ 1,9·S_h |
+| (10″), C 3656 | D | Contrainte de pression | P_max·D_o/(2t_n) ≤ 2·S_h |
+| (11), C 3657 | essai | Situation d'essai, si la pression d'essai P_e est saisie | P_e·D_o/(2t_n) ≤ 0,95·S_y, S_y à la température de référence |
+
+0,75i est pris au moins égal à 1 (C 3652). L'inéquation (8) n'est évaluée
+qu'aux points où (7) n'est pas satisfaite : un point est admis si (7) ou (8)
+l'est.
+
+**Non traités.** Inéquation (9) du déplacement d'ancrage non répétitif
+(tassement prévisible des bâtiments) : i·M_D/Z ≤ 3·S_c (C 3653.2 c). Terme de
+pression alternatif P·d²/(D_o² − d²) admis à la place de P·D_o/(4t_n) dans (6),
+(8) et (10) (C 3651 d). Déplacements d'ancrage d'origine sismique, à compter
+dans (7) et (8) s'ils ne le sont pas dans (10). Amincissement garanti des
+cintres, à déduire de t_n (C 3652). Réduction facultative de M_B à sa part
+primaire, τ = √(0,1·ξ) pour un amortissement ξ de 2 à 5 % (C 3654) : M_B est
+pris égal au moment calculé, ce que le code permet et qui est conservatif.
 
 **Moments et module Z (C 3658).** Moment résultant √(Mx² + My² + Mz²) à
 l'extrémité de chaque élément (pour un té, séparément pour chaque branche, au
-nœud de jonction). Module Z = π·r²·eₙ (r rayon moyen, eₙ épaisseur nominale) pour
-les parties droites, cintrées, coudes, tés et piquages égaux ; pour le tronçon
-réduit d'un té ou d'un piquage réduit, Z = π·r′ₘ²·tₛ avec tₛ = min(Tᵣ, i·T_b)
-(Tᵣ épaisseur du collecteur, T_b du piquage, i SIF du té). La faculté de prendre
-le moment du piquage à la surface du collecteur quand r′ₘ/r < 0,5 n'est pas
-utilisée (moment à la jonction, conservatif). Coudes : vérification à tous les
-nœuds du coude, ou aux seules extrémités A et B (option de l'onglet Projet).
+nœud de jonction). Module Z = π·r²·t_n (r rayon moyen, t_n épaisseur nominale)
+pour les parties droites, cintrées, coudes, tés et piquages égaux ; pour le
+tronçon réduit d'un té ou d'un piquage réduit, Z = π·r′ₘ²·tₛ avec
+tₛ = min(Tᵣ, i·T_b) (Tᵣ épaisseur du collecteur, T_b du piquage, i indice du
+té). La faculté de prendre le moment du piquage à la surface du collecteur
+quand r′ₘ/r < 0,5 n'est pas utilisée (moment à la jonction, conservatif).
+Coudes : vérification à tous les nœuds du coude, ou aux seules extrémités A et
+B (option de l'onglet Projet).
 
-0,75i est pris au moins égal à 1. En classe 2, seul le facteur
-d'intensification i intervient ; les indices de contraintes primaires B₁, B₂
-relèvent de la classe 1 (sous-section B) et ne sont pas utilisés.
+En niveau 2, seul l'indice de contrainte i intervient ; les indices de
+contraintes primaires B₁, B₂ relèvent du niveau 1 (volume B) et ne sont pas
+utilisés.
 
 **Niveaux sismiques.** Un cas séisme est calculé une fois avec son spectre
 d'entrée ; chaque niveau de critère vérifié (B, C, D) lui applique son propre
 coefficient (réponse linéaire vis-à-vis du spectre) et est vérifié avec ses
-propres admissibles.
+propres admissibles. M_B est la part inertielle du séisme en simple amplitude
+(enveloppe de la réponse spectrale) ; les moments de dilatation n'y entrent
+pas (C 3654).
 
 **Cumul des chargements.** (6) : moment résultant du poids propre M_A et
-pression P ; (7) : étendue de dilatation M_C seule, depuis l'état froid
-(déplacements imposés compris) ; (8) : contraintes de (6) et de (7)
-additionnées ; (10) : M_A + M_B, somme des moments résultants, avec M_B
+pression P ; (7) : amplitude de variation de la dilatation M_c seule, depuis
+l'état froid (déplacements imposés compris) ; (8) : contraintes de (6) et de
+(7) additionnées ; (10) : M_A + M_B, somme des moments résultants, avec M_B
 enveloppe sismique (combinaisons modale et directionnelle) × coefficient du
-niveau. Le tableau « Cumul des chargements » de l'onglet Code détaille ces
+niveau. Le volet « Cumul des chargements » de l'onglet Code détaille ces
 cumuls à partir des cas actifs.
 
-Les coefficients d'admissible (1,0·Sh pour (6) ; 1,2 / 1,8 / 2,4·Sh pour
-(10B) / (10C) / (10D)) sont fixés par le code et ne sont pas paramétrables.
-S_A ne comporte pas de report de marge f·(Sh − S_L) : cette majoration relève
-de l'ASME B31.1 / B31.3, pas de la classe 2 du RCC-M.
+Les coefficients d'admissible (S_h pour (6) ; 1,2 / 1,8 / 2,4·S_h pour (10)
+aux niveaux B / C / D ; 1,9 et 2·S_h pour (10′) et (10″) ; 0,95·S_y pour (11))
+sont fixés par le code et ne sont pas paramétrables.
 
-Facteur de réduction f selon le nombre de cycles équivalents N : 1,0 (N ≤ 7 000),
-0,9 (≤ 14 000), 0,8 (≤ 22 000), 0,7 (≤ 45 000), 0,6 (≤ 100 000), 0,5 au-delà.
+**Niveau D.** Outre (10), le C 3656 demande (10′) quand la contrainte de
+pression est faible et (10″) dans tous les cas. (10′) borne les moments plus
+bas que (10) dès que le terme de pression de (10) est inférieur à 0,5·S_h ; la
+ligne la plus chargée des deux dépend du rapport entre moment et pression.
+S_A ne comporte pas de report de marge f·(S_h − S_L) : cette majoration relève
+de l'ASME B31.1 / B31.3, pas du RCC-M.
+
+Facteur correctif f selon le nombre de cycles équivalents N (tableau du
+C 3653.3) : 1 (N ≤ 7 000), 0,9 (≤ 14 000), 0,8 (≤ 22 000), 0,7 (≤ 45 000),
+0,6 (≤ 100 000), 0,5 au-delà. Quand les amplitudes de température diffèrent,
+N = N_E + Σ rᵢ⁵·Nᵢ avec rᵢ = ΔTᵢ/ΔT_E (C 3653.3 c) : ce cumul est à faire par
+l'utilisateur, qui saisit N. Le code précise que f vaut pour des conditions
+non corrosives ou des matériaux résistant à la corrosion.
 
 M_A est le moment résultant du poids propre, M_B celui du séisme (enveloppe),
-M_C celui de l'étendue de dilatation (état froid → état chaud, déplacements
-imposés compris). La somme M_A + M_B des moments résultants est conservative.
+M_c celui de l'amplitude de variation de la dilatation (état froid → état
+chaud, déplacements imposés compris). La somme M_A + M_B des moments résultants
+est conservative.
 
-> **Avertissement.** La numérotation et la structure suivent les règles C 3650 ;
-> les coefficients par défaut sont ceux de la formulation historique de la
-> classe 2. L'utilisateur doit vérifier leur conformité à l'édition du RCC-M et
-> aux fiches de modification applicables à son projet, et remplacer les
-> propriétés matériaux indicatives par celles de l'Annexe Z I.
+> **Avertissement.** Les paragraphes relus sur le texte sont listés dans
+> [RCC-M.md](RCC-M.md) ; les indices et facteurs (figures C 3680.1 et 2) et
+> l'analyse de flexibilité (C 3672) suivent encore la formulation historique
+> de la classe 2 et restent à confirmer.
+> Les propriétés matériaux fournies sont indicatives : à remplacer par celles
+> de l'annexe Z I.
 
 ### 4.1 Autres codes : CODETI, EN 13480-3, ASME B31.3
 
@@ -501,27 +540,31 @@ C3.2.6-2), fluage σ₅ (C3.3.4-3), mouvement d'ancrage unique non répété σ�
 
 ## 5. Audit de l'implémentation
 
-### 5.1 Dépouillement RCC-M classe 2 (C 3600)
+### 5.1 Dépouillement RCC-M niveau 2 (C 3600)
 
 Points vérifiés et corrigés lors de l'audit :
 
-- formulation classe 2 par le seul facteur i (P·Dₑ/4eₙ, 0,75i ≥ 1, i·M_C/Z) ;
+- formulation par le seul indice i (P·D_o/4t_n, 0,75i ≥ 1, i·M_c/Z) ;
   pas d'indices B₁/B₂ (classe 1) ;
 - une seule pression P et une seule température T par tube, communes aux
   équations (6), (7), (8), (10) et à l'épaisseur minimale ;
-- S_A = f(1,25 Sc + 0,25 Sh), sans report de marge (Sh − S_L), propre aux
+- S_A = f(1,25 S_c + 0,25 S_h), sans report de marge (S_h − S_L), propre aux
   codes B31 ;
-- coefficients des admissibles fixes : 1,0·Sh (6), 1,2 / 1,8 / 2,4·Sh (10B/C/D) ;
+- coefficients des admissibles fixes : S_h (6), 1,2 / 1,8 / 2,4·S_h (10) aux
+  niveaux B / C / D ;
 - SIF des tés calculé avec les dimensions du collecteur et appliqué aux trois
   branches ; coudes : h, k, i avec l'épaisseur propre du coude ;
 - moments résultants aux extrémités d'élément ; M_A + M_B en somme de
-  résultants (conservatif) ; M_C calculé avec E à froid.
+  résultants (conservatif) ; M_c calculé avec E à froid.
 
-À confirmer par l'utilisateur dans l'édition du RCC-M applicable (texte non
-accessible publiquement, AFCEN) : le tableau du facteur f et les éventuelles fiches de
-modification. Non traités à ce jour : éq. (9) (occasionnelles hors séisme),
-mouvements différentiels d'ancrages, facteurs de correction des coudes à
-brides, module de flexion effectif des piquages réduits, réductions.
+Relus sur le texte de l'édition 2012, modificatif 2015 : C 3641.1 (formule de
+l'épaisseur) et C 3651 à C 3658 — inéquations (6), (7), (8), (10) aux niveaux
+B, C et D, tableau du facteur f et module Z confirmés ; inéquations (10′),
+(10″) du niveau D et (11) de la situation d'essai ajoutées. Le détail, les
+paragraphes restant à relire et les exigences non traitées (inéquation (9) du
+déplacement d'ancrage non répétitif, terme de pression alternatif,
+amincissement des cintres, déplacements d'ancrage sismiques, brides) sont
+suivis dans [RCC-M.md](RCC-M.md).
 
 ### 5.2 Solveur
 

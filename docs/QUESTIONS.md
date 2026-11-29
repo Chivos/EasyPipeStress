@@ -88,6 +88,25 @@ retenue : c'est la seule qui redonne la méthode directe sur un tube droit
 (décision de l'utilisateur). Reste à faire : tracer cette hypothèse dans la note
 de calcul quand la méthode alternative est choisie.
 
+### 5 bis. RCC-M : mise en conformité avec l'édition 2012, modificatif 2015 — en cours
+
+Le texte de référence est fixé : RCC-M édition 2012, modificatif 2015. Les
+paragraphes relus, ceux qui restent à relire et les exigences non traitées sont
+suivis dans [RCC-M.md](RCC-M.md). Restent à décider, une fois les pages
+manquantes lues :
+
+- inéquation (9), déplacement d'ancrage non répétitif (i·M_D/Z ≤ 3·S_c) : cas
+  de chargement à ajouter ;
+- amincissement garanti des cintres à déduire de t_n (C 3652) ;
+- terme de pression alternatif P·d²/(D_o² − d²) (C 3651 d), en option ;
+- P_max de l'inéquation (10) distincte de la pression de calcul ;
+- réduction facultative de M_B à sa part primaire, τ = √(0,1·ξ) pour un
+  amortissement de 2 à 5 % (C 3654) ;
+- pression d'essai de l'inéquation (11) : une valeur pour tout le modèle, ou
+  une valeur par tube ;
+- paragraphe qui impose le module à froid pour l'étendue de dilatation
+  (multiplication par Ec/Eh) : attendu au C 3672, non lu.
+
 ### 6. RCC-M : renfort des tés de fabrication — texte manquant
 
 Le renfort est plafonné à 1,5·e dans la formule de h, soit h = 4,05·e/r à
@@ -97,8 +116,8 @@ du tableau des facteurs du RCC-M.
 
 ### 7. RCC-M : réductions — texte manquant
 
-Les notes (2) et (7) de la ligne « Réductions concentriques » du tableau C 3673
-n'ont pas été vues. Hypothèses retenues : α ≤ 60° et D/t ≤ 100, sinon i = 2,0.
+Les notes (2) et (7) de la ligne « Réductions concentriques » du tableau des
+indices (figure C 3680.1) n'ont pas été vues. Hypothèses retenues : α ≤ 60° et D/t ≤ 100, sinon i = 2,0.
 
 ### 8. RCC-M : type « piquage » — évolution
 

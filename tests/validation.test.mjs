@@ -286,7 +286,62 @@ test('Séisme : niveaux 10B, 10C, 10D, même spectre et coefficients propres', (
   near(d.allow, 2.4 * 100, 1e-12, 'admissible D');
   assert.ok(!r.check.rows.some((x) => x.eq === '10C'));
   const comb = r.code.combinations({ model: m }).map((c) => c.eq);
-  assert.deepEqual(comb, ['(6)', '(10B)', '(10D)']);
+  assert.deepEqual(comb, ['(6)', '(10B)', '(10D)', '(10′D)', '(10″D)']);
+});
+
+test('RCC-M C 3656 et C 3657 : (10′) moments seuls et (10″) pression au niveau D, (11) en situation d’essai', () => {
+  const De = 168.3;
+  const t = 7.11;
+  const build = (P, params = {}) => {
+    const m = setup({ density: 0, maxLen: 500 });
+    m.code = { id: 'rccm-c', params };
+    m.components = ensureIds({ components: [pipe('1', '2', 2000, 0, 0, { P1: P }), sup('1', 'anchor'), { type: 'mass', node: '2', mass: 1000 }] }).components;
+    m.loadCases = [
+      { id: 'S1', type: 'seismic', enabled: true, method: 'static', directional: 'SRSS', staticAcc: { Z: 1 }, levels: [{ level: 'B', enabled: true, factor: 1 }, { level: 'D', enabled: true, factor: 1 }] },
+    ];
+    return runAnalysis(m);
+  };
+  const sp = pipeSection({ od: De, t });
+  const Z = Math.PI * sp.rm ** 2 * sp.t;
+  const MB = 9806.65 * 2000;
+  const at = (r, eq) => r.check.rows.find((x) => x.eq === eq && x.node === '1');
+
+  // pression faible : P·D_o/(2t_n) = 59,2 MPa ≤ S_h = 100 MPa
+  const low = build(5);
+  const hoop = (5 * De) / (2 * t);
+  assert.ok(hoop <= 100);
+  near(at(low, '10D').stress, hoop / 2 + MB / Z, 1e-3, '(10) niveau D');
+  near(at(low, '10D').allow, 240, 1e-12, 'admissible (10) niveau D');
+  near(at(low, '10′D').stress, MB / Z, 1e-3, '(10′) : moments seuls, 0,75i = 1');
+  near(at(low, '10′D').allow, 190, 1e-12, 'admissible (10′) = 1,9 S_h');
+  assert.equal(at(low, '10′D').case, 'S1-D');
+  near(at(low, '10″D').stress, hoop, 1e-12, '(10″) : P·D_o/(2t_n)');
+  near(at(low, '10″D').allow, 200, 1e-12, 'admissible (10″) = 2 S_h');
+  // ici le moment domine (plus de 3,8 fois le terme de pression) : (10′) est la plus chargée des deux
+  assert.ok(at(low, '10′D').ratio > at(low, '10D').ratio);
+  // rien de tel aux autres niveaux
+  assert.ok(!low.check.rows.some((x) => x.eq === '10′B' || x.eq === '10″B'));
+  assert.ok(!low.check.rows.some((x) => x.eq === '11'), 'pas de pression d’essai : (11) non vérifiée');
+
+  // pression forte : P·D_o/(2t_n) = 118 MPa > S_h → (10′) sans objet, (10″) reste due
+  const high = build(10);
+  assert.ok((10 * De) / (2 * t) > 100);
+  assert.ok(!high.check.rows.some((x) => x.eq === '10′D'));
+  near(at(high, '10″D').stress, (10 * De) / (2 * t), 1e-12, '(10″) pression forte');
+  assert.ok(at(high, '10D'));
+
+  // sans pression : (10′) due, (10″) sans objet
+  const none = build(0);
+  near(at(none, '10′D').stress, MB / Z, 1e-3, '(10′) sans pression');
+  assert.ok(!none.check.rows.some((x) => x.eq === '10″D'));
+
+  // situation d'essai : P_e·D_o/(2t_n) ≤ 0,95 S_y (S_y = 200 MPa à 20 °C)
+  const test11 = build(5, { testPressure: 7.5 });
+  near(at(test11, '11').stress, (7.5 * De) / (2 * t), 1e-12, '(11) contrainte');
+  near(at(test11, '11').allow, 0.95 * 200, 1e-12, '(11) admissible');
+  assert.equal(at(test11, '11').case, 'Pe');
+  const comb = test11.code.combinations({ model: normalizeModel({ ...emptyModel(), code: { id: 'rccm-c', params: { testPressure: 7.5 } } }) }).map((c) => c.eq);
+  assert.ok(comb.includes('(11)'));
 });
 
 // ---------------------------------------------------------------- audit

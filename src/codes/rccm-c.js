@@ -1,30 +1,41 @@
-// RCC-M, Section I, sous-section C (matériels de classe 2) — tuyauteries, C 3650.
+// RCC-M, volume C (matériels de niveau 2) — tuyauteries, C 3650.
+// Texte suivi : édition 2012, modificatif 2015 (C 3641.1, C 3651 à C 3658 relus sur le
+// texte ; suivi paragraphe par paragraphe dans docs/RCC-M.md). Notations du code :
+// D_o diamètre extérieur, t_n épaisseur nominale, i indice de contrainte (C 3680).
 //
-// Équations implémentées (numérotation RCC-M ; coefficients des admissibles
-// fixés par le code, non modifiables). Formulation de la
-// classe 2 par le facteur d'intensification i (les indices B1/B2 relèvent de la
-// classe 1, sous-section B, et ne sont pas utilisés ici) :
-//  éq. (6)   poids propre + pression       S_L = P·De/(4eₙ) + 0,75i·MA/Z ≤ 1,0·Sh
-//  éq. (7)   dilatation thermique          S_E = i·MC/Z ≤ S_A = f(1,25 Sc + 0,25 Sh)
-//  éq. (8)   (6) + (7), si (7) non satisfaite :
-//            P·De/(4eₙ) + 0,75i·MA/Z + i·MC/Z ≤ Sh + S_A
-//  éq. (10)  séisme, pour chaque niveau de critère B, C, D (même spectre, coefficient
-//            propre au niveau) : P·De/(4eₙ) + 0,75i·(MA + MB)/Z ≤ k·Sh,
-//            k = 1,2 (B), 1,8 (C), 2,4 (D)
-//  avec 0,75i ≥ 1. Moments : moment résultant √(Mx²+My²+Mz²) aux extrémités
-//  (C 3658 a). Module Z (C 3658 b, d) : Z = π·r²·eₙ (r rayon moyen) pour les parties
-//  droites, cintrées, coudes, tés et piquages égaux ; pour le tronçon réduit d'un té
-//  ou piquage réduit, Z = π·r'ₘ²·tₛ avec tₛ = min(Tᵣ, i·T_b).
-//  Épaisseur minimale (méthode `thickness`, si l'option du projet est cochée) :
-//            C 3641.1  e_m = P·De / (2(S/I + y·P)) + c,  y = 0,4
-// Facteurs des coudes : h = e·R/r² ; k = 1,65/h ≥ 1 ; i = 0,9/h^(2/3) ≥ 1.
-// Réductions concentriques ASME B16.9 / MSS SP 43 (C 3673) : k = 1, i = 0,5 + 0,01·α·(D₂/t₂)^½, 1 ≤ i ≤ 2,0 (α ≤ 60°,
+// Inéquations implémentées (coefficients des admissibles fixés par le code) :
+//  niveau 0, C 3652      (6)   S_SL = P·D_o/(4t_n) + 0,75i·M_A/Z ≤ S_h
+//  niveau A, C 3653.2 a  (7)   S_E = i·M_c/Z ≤ S_A = f(1,25 S_c + 0,25 S_h)
+//  niveau A, C 3653.2 b  (8)   S_TE = P·D_o/(4t_n) + 0,75i·M_A/Z + i·M_c/Z ≤ S_h + S_A,
+//                              règle alternative à (7), évaluée où (7) n'est pas satisfaite
+//  niveau B, C 3654      (10)  S_a = P_max·D_o/(4t_n) + 0,75i·(M_A + M_B)/Z ≤ 1,2·S_h
+//  niveau C, C 3655      (10)  même inéquation, limite 1,8·S_h
+//  niveau D, C 3656      (10)  même inéquation, limite 2,4·S_h, et :
+//                        (10′) 0,75i·(M_A + M_B)/Z ≤ 1,9·S_h si P_max·D_o/(2t_n) ≤ S_h
+//                        (10″) P_max·D_o/(2t_n) ≤ 2·S_h
+//  essai, C 3657         (11)  P_e·D_o/(2t_n) ≤ 0,95·S_y, si la pression d'essai est saisie
+//  avec 0,75i ≥ 1. Un cas séisme est vérifié à chaque niveau demandé (même spectre,
+//  coefficient propre au niveau).
+// Non traités : (9) déplacement d'ancrage non répétitif i·M_D/Z ≤ 3 S_c (C 3653.2 c) ; terme
+//  de pression alternatif P·d²/(D_o² − d²) (C 3651 d) ; déplacements d'ancrage sismiques ;
+//  amincissement des cintres dans t_n (C 3652) ; réduction de M_B à sa part primaire,
+//  τ = √(0,1ξ) pour 2 % ≤ ξ ≤ 5 % (C 3654 : M_B est pris égal au moment calculé, ce qui est
+//  permis et conservatif) ; P_max est la pression P du tube.
+// Moments : moment résultant √(Mx²+My²+Mz²) aux extrémités (C 3658 a). Module Z (C 3658 b,
+//  d) : Z = π·r²·t_n (r rayon moyen) pour les parties droites, cintrées, coudes, tés et
+//  piquages égaux ; pour le tronçon réduit d'un té ou piquage réduit, Z = π·r'ₘ²·tₛ avec
+//  tₛ = min(Tᵣ, i·T_b).
+// Épaisseur minimale (méthode `thickness`, si l'option du projet est cochée) :
+//            C 3641.1 (1)  t_m = P·D_o / (2(S + y·P)) + A,  y = 0,4 ; coudes : S/I à l'intrados
+// Indices et facteurs (figures C 3680.1 et 2, non relues — voir docs/RCC-M.md). Coudes : h = t_n·R/r² ;
+// k = 1,65/h ≥ 1 ; i = 0,9/h^(2/3) ≥ 1.
+// Réductions concentriques ASME B16.9 / MSS SP 43 : k = 1, i = 0,5 + 0,01·α·(D₂/t₂)^½, 1 ≤ i ≤ 2,0 (α ≤ 60°,
 // D/t ≤ 100, sinon i = 2,0) ; chaque extrémité vérifiée avec sa propre section.
-// Tés (i = 0,9/h^(2/3) ≥ 1, k = 1) : forgé h = 4,4e/r, fabrication renforcé
-// h = (e + e_r/2)^(5/2)/(e^(3/2)·r), non renforcé h = e/r ; le SIF du té
+// Tés (i = 0,9/h^(2/3) ≥ 1, k = 1) : forgé h = 4,4t_n/r, fabrication renforcé
+// h = (t_n + t_r/2)^(5/2)/(t_n^(3/2)·r), non renforcé h = t_n/r ; l'indice du té
 // s'applique aux extrémités des trois éléments qui aboutissent au nœud.
-// Correction de pression (option) : k/[1 + 6(P/E)(r/e)^(7/3)(R/r)^(1/3)],
-// i/[1 + 3,25(P/E)(r/e)^(5/2)(R/r)^(2/3)].
+// Correction de pression (option) : k/[1 + 6(P/E)(r/t)^(7/3)(R/r)^(1/3)],
+// i/[1 + 3,25(P/E)(r/t)^(5/2)(R/r)^(2/3)].
 
 import { materialAt, refTemperature } from '../core/materials.js';
 import { summarize } from './common.js';
@@ -33,11 +44,17 @@ import { seismicLevels } from '../loads/seismic.js';
 export const DEFAULT_PARAMS = {
   cycles: 7000,
   pressureCorrection: false,
+  testPressure: '',
 };
 
 /** Coefficients des admissibles fixés par le code : éq. (6) et éq. (10) par niveau. */
 export const K6 = 1.0;
 export const LEVEL_K = { B: 1.2, C: 1.8, D: 2.4 };
+/** Niveau D (C 3656) : limite des moments seuls (10′) et de la contrainte de pression (10″), en S_h. */
+export const K10_MOMENTS = 1.9;
+export const K10_PRESSURE = 2.0;
+/** Situation d'essai (C 3657) : limite de la contrainte de pression (11), en S_y. */
+export const K11 = 0.95;
 
 /** Facteur de réduction f en fonction du nombre de cycles thermiques équivalents. */
 export function rangeReductionFactor(N) {
@@ -54,7 +71,7 @@ export function rangeReductionFactor(N) {
 
 /** Facteurs de flexibilité k et d'intensification i d'un élément (appelé par le mailleur). */
 export function componentFactors({ kind, sec, bend, reducer, P = 0, Ec, params = {}, teeType, pad = 0, sif = null }) {
-  // réduction (C 3673) : k = 1, i calculé par le composant (0,5 + 0,01·α·√(D₂/t₂), 1 ≤ i ≤ 2)
+  // réduction (C 3680) : k = 1, i calculé par le composant (0,5 + 0,01·α·√(D₂/t₂), 1 ≤ i ≤ 2)
   if (kind === 'reducer' && reducer) return { k: 1, i: reducer.i, h: null };
   if (kind === 'tee') {
     const T = sec.t;
@@ -82,7 +99,7 @@ export function componentFactors({ kind, sec, bend, reducer, P = 0, Ec, params =
 }
 
 /**
- * Module Z du C 3658 : π·r²·eₙ (rayon moyen, épaisseur nominale) ; pour le tronçon
+ * Module Z du C 3658 : π·r²·tₙ (rayon moyen, épaisseur nominale) ; pour le tronçon
  * réduit d'un té ou piquage réduit, π·r'ₘ²·tₛ, tₛ = min(Tᵣ, i·T_b).
  */
 export function sectionModulus(e, local, sec = e.sec) {
@@ -101,7 +118,7 @@ export function sectionModulus(e, local, sec = e.sec) {
     };
   }
   const Z = Math.PI * rm * rm * t;
-  return { Z, zItems: [['Rayon moyen r', rm, 'mm'], ['Module Z = π·r²·eₙ (C 3658 b)', Z, 'mm³']] };
+  return { Z, zItems: [['Rayon moyen r', rm, 'mm'], ['Module Z = π·r²·tₙ (C 3658 b)', Z, 'mm³']] };
 }
 
 /** Composantes locales du moment à une extrémité (torsion, flexions) et résultant, en N·m. */
@@ -111,7 +128,7 @@ function moment(name, c, ie, end, k = 1) {
   return { name, signed: c.signed !== false, mt: (k * f[o]) / 1000, my: (k * f[o + 1]) / 1000, mz: (k * f[o + 2]) / 1000, res: (k * Math.hypot(f[o], f[o + 1], f[o + 2])) / 1000 };
 }
 
-/** Cas de dilatation calculé au module à chaud : étendue de moments ramenée à Ec (C 3653.3). */
+/** Cas de dilatation calculé au module à chaud : étendue de moments ramenée à Ec (paragraphe du code à confirmer, C 3672). */
 const ecOverEh = (tc, e) => (tc.info?.modulus === 'hot' && e.Eh > 0 ? e.E / e.Eh : 1);
 
 function resultant(f, ie, end) {
@@ -120,6 +137,8 @@ function resultant(f, ie, end) {
 }
 
 const num = (v, d) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
+/** Nombre écrit avec la virgule décimale. */
+const fr = (v) => String(v).replace('.', ',');
 
 export function levelLimits(level) {
   return { kS: LEVEL_K[level] ?? LEVEL_K.D };
@@ -129,7 +148,7 @@ export const rccmC = {
   id: 'rccm-c',
   label: 'RCC-M classe 2 (C 3650) — tuyauteries',
   short: 'RCC-M C 3650',
-  reference: 'RCC-M Section I sous-section C, §C 3650 — équations (6), (7), (8), (10)',
+  reference: 'RCC-M édition 2012, modificatif 2015 — volume C (niveau 2), C 3650 : inéquations (6), (7), (8), (10)',
   defaults: DEFAULT_PARAMS,
   materialHelp: 'Valeurs par défaut indicatives : à remplacer par celles de l’Annexe Z I de l’édition du RCC-M applicable.',
   /** Niveaux de critère sismique : éq. (10) par niveau, coefficient k fixé par le code. */
@@ -141,53 +160,71 @@ export const rccmC = {
   equations: [
     {
       ref: '(6)',
-      name: 'Poids propre + pression',
-      formula: 'S_L = P·Dₑ/(4eₙ) + 0,75i·M_A/Z ≤ 1,0·S_h   (0,75i ≥ 1)',
-      math: [String.raw`S_L = \frac{P D_e}{4 e_n} + 0,75 i \frac{M_A}{Z} \le 1,0 S_h`],
+      name: 'Niveau 0 : pression de calcul, poids et autres charges permanentes',
+      formula: 'S_SL = P·Dₒ/(4tₙ) + 0,75i·M_A/Z ≤ S_h   (0,75i ≥ 1)',
+      math: [String.raw`S_{SL} = \frac{P D_o}{4 t_n} + 0,75 i \frac{M_A}{Z} \le S_h`],
       where: [String.raw`0,75 i \ge 1`],
     },
     {
       ref: '(7)',
-      name: 'Dilatation thermique',
-      formula: 'S_E = i·M_C/Z ≤ S_A = f(1,25 S_c + 0,25 S_h)',
-      math: [String.raw`S_E = \frac{i M_C}{Z} \le S_A`],
+      name: 'Niveau A : amplitude de variation des contraintes de dilatation',
+      formula: 'S_E = i·M_c/Z ≤ S_A = f(1,25 S_c + 0,25 S_h)',
+      math: [String.raw`S_E = \frac{i M_c}{Z} \le S_A`],
       where: [String.raw`S_A = f (1,25 S_c + 0,25 S_h)`],
+      note: '$S_c$ à la température ambiante, $S_h$ à la température maximale ; $f$ selon le nombre de cycles équivalents $N$ (1 jusqu’à 7 000 cycles, 0,5 au-delà de 100 000).',
     },
     {
       ref: '(8)',
-      name: '(6) + (7), si (7) non satisfaite',
-      formula: 'P·Dₑ/(4eₙ) + 0,75i·M_A/Z + i·M_C/Z ≤ S_h + S_A',
-      math: [String.raw`\frac{P D_e}{4 e_n} + 0,75 i \frac{M_A}{Z} + \frac{i M_C}{Z} \le S_h + S_A`],
+      name: 'Niveau A : règle alternative, vérifiée si (7) n’est pas satisfaite',
+      formula: 'S_TE = P·Dₒ/(4tₙ) + 0,75i·M_A/Z + i·M_c/Z ≤ S_h + S_A',
+      math: [String.raw`S_{TE} = \frac{P D_o}{4 t_n} + 0,75 i \frac{M_A}{Z} + \frac{i M_c}{Z} \le S_h + S_A`],
     },
     {
-      ref: '(10B) (10C) (10D)',
-      name: 'Séisme, par niveau de critère',
-      formula: 'P·Dₑ/(4eₙ) + 0,75i·(M_A + M_B)/Z ≤ k·S_h  (B : 1,2 — C : 1,8 — D : 2,4) ; M_B = séisme × coefficient du niveau',
-      math: [String.raw`\frac{P D_e}{4 e_n} + 0,75 i \frac{M_A + M_B}{Z} \le k S_h`],
+      ref: '(10)',
+      name: 'Niveaux B, C, D : pression, poids et charges occasionnelles (séisme)',
+      formula: 'S_a = P_max·Dₒ/(4tₙ) + 0,75i·(M_A + M_B)/Z ≤ k·S_h  (B : 1,2 — C : 1,8 — D : 2,4) ; M_B = séisme × coefficient du niveau',
+      math: [String.raw`S_a = \frac{P_{max} D_o}{4 t_n} + 0,75 i \frac{M_A + M_B}{Z} \le k S_h`],
       where: [String.raw`k = 1,2 \text{ (B)} \quad 1,8 \text{ (C)} \quad 2,4 \text{ (D)}`],
-      note: '$M_B$ : moment du séisme, multiplié par le coefficient du niveau.',
+      note: '$M_B$ : part inertielle du séisme (simple amplitude), multipliée par le coefficient du niveau et prise égale au moment calculé. $P_{max}$ : pression $P$ du tube.',
+    },
+    {
+      ref: '(10′) (10″)',
+      name: 'Niveau D : moments seuls si la contrainte de pression est faible, et contrainte de pression',
+      formula: '(10′) 0,75i·(M_A + M_B)/Z ≤ 1,9·S_h si P_max·Dₒ/(2tₙ) ≤ S_h ; (10″) P_max·Dₒ/(2tₙ) ≤ 2·S_h',
+      math: [String.raw`0,75 i \frac{M_A + M_B}{Z} \le 1,9 S_h \quad \text{si } \frac{P_{max} D_o}{2 t_n} \le S_h`, String.raw`\frac{P_{max} D_o}{2 t_n} \le 2 S_h`],
+    },
+    {
+      ref: '(11)',
+      name: 'Situation d’essai, si la pression d’essai est saisie',
+      formula: 'P_e·Dₒ/(2tₙ) ≤ 0,95·S_y',
+      math: [String.raw`\frac{P_e D_o}{2 t_n} \le 0,95 S_y`],
+      note: '$P_e$ : pression d’essai ; $S_y$ : limite d’élasticité à la température d’essai, prise à la température de référence du projet.',
     },
   ],
   help: [
-    'Module Z (C 3658) : π·r²·eₙ (r rayon moyen) ; tronçon réduit d’un té ou piquage réduit : π·r′ₘ²·tₛ, tₛ = min(Tᵣ, i·T_b). Moments résultants √(Mx² + My² + Mz²) à la jonction, branche par branche.',
-    'Coudes : h = eₙR/r², k = 1,65/h, i = 0,9/h^⅔ (≥ 1). Tés : i = 0,9/h^⅔ ≥ 1 avec h = 4,4eₙ/r (forgé), (eₙ + e_r/2)^(5/2)/(eₙ^(3/2)·r) (fabrication renforcé), eₙ/r (non renforcé).',
+    'Texte suivi : RCC-M édition 2012, modificatif 2015. Notations du code : Dₒ diamètre extérieur, tₙ épaisseur nominale, i indice de contrainte (C 3680).',
+    'Module Z (C 3658) : π·r²·tₙ (r rayon moyen) ; tronçon réduit d’un té ou piquage réduit : π·r′ₘ²·tₛ, tₛ = min(Tᵣ, i·T_b). Moments résultants √(Mx² + My² + Mz²) à la jonction, branche par branche.',
+    'Coudes : h = tₙR/r², k = 1,65/h, i = 0,9/h^⅔ (≥ 1). Tés : i = 0,9/h^⅔ ≥ 1 avec h = 4,4tₙ/r (forgé), (tₙ + t_r/2)^(5/2)/(tₙ^(3/2)·r) (fabrication renforcé), tₙ/r (non renforcé).',
+    'Non traités : inéquation (9) du déplacement d’ancrage non répétitif (tassement), i·M_D/Z ≤ 3 S_c ; terme de pression alternatif P·d²/(Dₒ² − d²) du C 3651 d) ; déplacements d’ancrage d’origine sismique ; amincissement des cintres dans tₙ.',
   ],
   params: [
     { key: 'cycles', label: 'Nombre de cycles thermiques équivalents N', type: 'number', title: 'Détermine le facteur de réduction f de SA' },
     { key: 'pressureCorrection', label: 'Correction de pression sur k et i des coudes', type: 'checkbox' },
+    { key: 'testPressure', label: 'Pression d’essai Pₑ', unit: 'MPa', type: 'number', placeholder: 'non vérifiée', title: 'Situation d’essai (C 3657) : inéquation (11), Pₑ·Dₒ/(2tₙ) ≤ 0,95·S_y, vérifiée sur tous les tubes si une pression est saisie. Vide : non vérifiée.' },
   ],
   componentFactors,
 
   /**
-   * Épaisseur minimale par tenue à la pression seule (C 3641.1, intrados des
-   * coudes C 3642) : e_m = P·De / (2(S/I + y·P)) + c, y = 0,4, comparée à
-   * l'épaisseur nominale diminuée de la tolérance de fabrication.
+   * Épaisseur minimale par tenue à la pression seule (C 3641.1, formule (1) ; intrados
+   * des coudes C 3642) : t_m = P·D_o / (2(S/I + y·P)) + A, y = 0,4, comparée à
+   * l'épaisseur nominale diminuée de la tolérance de fabrication. A : surépaisseur
+   * (ici la surépaisseur de corrosion de la section).
    */
   thickness: {
     ref: 'RCC-M C 3641',
-    formula: 'eₘ = P·Dₑ / [2(S/I + 0,4P)] + c ≤ eₙ(1 − tol) ; I = (4R/Dₑ − 1)/(4R/Dₑ − 2) à l’intrados des coudes',
-    math: [String.raw`e_m = \frac{P D_e}{2 (S/I + 0,4 P)} + c \le e_n (1 - \text{tol})`],
-    where: [String.raw`I = \frac{4R/D_e - 1}{4R/D_e - 2} \text{ à l’intrados des coudes}`],
+    formula: 'tₘ = P·Dₒ / [2(S/I + 0,4P)] + A ≤ tₙ(1 − tol) ; I = (4R/Dₒ − 1)/(4R/Dₒ − 2) à l’intrados des coudes',
+    math: [String.raw`t_m = \frac{P D_o}{2 (S/I + 0,4 P)} + A \le t_n (1 - \text{tol})`],
+    where: [String.raw`I = \frac{4R/D_o - 1}{4R/D_o - 2} \text{ à l’intrados des coudes}`, String.raw`A \text{ : surépaisseur (corrosion)}`],
     compute(e, model) {
       const De = e.sec.od;
       const S = materialAt(e.mat, e.Td).S;
@@ -208,20 +245,20 @@ export const rccmC = {
         tAvail,
         detail: { I, P: e.Pd, S, c },
         calc: {
-          formula: 'eₘ = P·Dₑ / [2(S/I + 0,4P)] + c ≤ eₙ·(1 − tol)',
+          formula: 'tₘ = P·Dₒ / [2(S/I + 0,4P)] + A ≤ tₙ·(1 − tol)',
           items: [
-            ['Diamètre extérieur Dₑ', De, 'mm'],
+            ['Diamètre extérieur Dₒ', De, 'mm'],
             ['Pression P', e.Pd, 'MPa'],
             ['S à T', S, 'MPa'],
             ['Facteur d’intrados I', I, ''],
-            ['Épaisseur de pression P·Dₑ/[2(S/I + 0,4P)]', tp, 'mm'],
-            ['Surépaisseur de corrosion c', c, 'mm'],
-            ['Épaisseur minimale requise eₘ', tm, 'mm'],
+            ['Épaisseur de pression P·Dₒ/[2(S/I + 0,4P)]', tp, 'mm'],
+            ['Surépaisseur A (corrosion)', c, 'mm'],
+            ['Épaisseur minimale requise tₘ', tm, 'mm'],
           ],
           allow: [
-            ['Épaisseur nominale eₙ', e.sec.t, 'mm'],
+            ['Épaisseur nominale tₙ', e.sec.t, 'mm'],
             ['Tolérance de fabrication', tol, '%'],
-            ['Épaisseur disponible eₙ·(1 − tol)', tAvail, 'mm'],
+            ['Épaisseur disponible tₙ·(1 − tol)', tAvail, 'mm'],
           ],
           note: allow ? null : 'Tolérance de fabrication et corrosion non prises en compte (option du projet désactivée).',
         },
@@ -243,6 +280,8 @@ export const rccmC = {
     const wId = weightCases.map((c) => c.id).join('+');
     const rows = [];
     const notes = [`Facteur de réduction f = ${f} (N = ${params.cycles || 7000} cycles).`];
+    const Pe = +params.testPressure > 0 ? +params.testPressure : 0;
+    const levelD = seismicCases.some((c) => (c.level ?? 'D') === 'D');
     if (!weightCases.length) notes.push('Aucun cas de poids propre actif : MA = 0.');
 
     mesh.elements.forEach((e, ie) => {
@@ -265,6 +304,7 @@ export const rccmC = {
         const fac = weld > fac0.i ? { ...fac0, i: weld, weld: true } : fac0;
         const i75 = Math.max(1, 0.75 * fac.i);
         const pTerm = (P) => (P * De) / (4 * t);
+        const hoop = (P) => (P * De) / (2 * t);
         const node = mesh.nodes[end === 0 ? e.n1 : e.n2].label;
         const compLabel = fac.weld ? `Soudure réduction ${node}` : fac === local ? `Té ${node}` : e.kind === 'bend' ? `Coude ${e.bend.node}` : e.kind === 'reducer' ? `${e.reducer.type === 'eccentric' ? 'Réduction exc.' : 'Réduction'} ${e.reducer.label.replace('Réduction ', '')}` : 'Tube';
         const base = { node, elem: e.label, ie, end, comp: compLabel, kind: fac === local ? 'tee' : e.kind };
@@ -274,24 +314,24 @@ export const rccmC = {
         const MA = weightCases.reduce((s, c) => s + resultant(c.elemForces, ie, end), 0);
         // éléments communs au détail de calcul
         const geom = [
-          ['Diamètre extérieur Dₑ', De, 'mm'],
-          ['Épaisseur nominale eₙ', t, 'mm'],
+          ['Diamètre extérieur Dₒ', De, 'mm'],
+          ['Épaisseur nominale tₙ', t, 'mm'],
           ...zItems,
-          ['Facteur d’intensification i', fac.i, ''],
+          ['Indice de contrainte i', fac.i, ''],
           ...(fac.h != null && !fac.weld ? [['Caractéristique h', fac.h, '']] : []),
           ...(fac.weld ? [['Soudure bout à bout brute de soudage (extrémité de réduction)', weld, '']] : []),
           ...(e.kind === 'reducer' && fac0 !== local && !fac.weld
             ? [
                 ['Angle du cône α', e.reducer.alpha, '°'],
                 ['Petit bout D₂ / t₂', e.reducer.D2 / e.reducer.t2, ''],
-                [e.reducer.ok ? 'i = 0,5 + 0,01·α·√(D₂/t₂), 1 ≤ i ≤ 2 (C 3673)' : 'i = 2,0 (hors domaine : α > 60° ou D/t > 100)', e.reducer.i, ''],
+                [e.reducer.ok ? 'i = 0,5 + 0,01·α·√(D₂/t₂), 1 ≤ i ≤ 2 (C 3680)' : 'i = 2,0 (hors domaine : α > 60° ou D/t > 100)', e.reducer.i, ''],
               ]
             : []),
         ];
         const momA = weightCases.map((c) => moment(`M_A — ${c.id}`, c, ie, end));
         const pItems = (P) => [
           ['Pression P', P, 'MPa'],
-          ['Contrainte de pression (effet de fond) P·Dₑ/(4eₙ)', pTerm(P), 'MPa'],
+          ['Contrainte de pression (effet de fond) P·Dₒ/(4tₙ)', pTerm(P), 'MPa'],
         ];
         // éq. (6) poids propre + pression
         const SL = pTerm(e.Pd) + (i75 * MA) / Z;
@@ -299,15 +339,15 @@ export const rccmC = {
           ...base, eq: '6', eqLabel: 'Éq. (6) poids propre + pression', case: wId ? `${wId}+P` : 'P', stress: SL, allow: K6 * Sh, ratio: SL / (K6 * Sh),
           detail: { i: fac.i, i75, P: e.Pd, MA, Z, S: Sh },
           calc: {
-            formula: 'S_L = P·Dₑ/(4eₙ) + 0,75i·M_A/Z ≤ 1,0·Sh',
+            formula: 'S_SL = P·Dₒ/(4tₙ) + 0,75i·M_A/Z ≤ S_h',
             items: [...geom, ['0,75i (≥ 1)', i75, ''], ...pItems(e.Pd), ['Moment résultant M_A', MA / 1000, 'N·m'], ['Contrainte de moment 0,75i·M_A/Z', (i75 * MA) / Z, 'MPa']],
             moments: momA,
-            allow: [['Température T', e.Td, '°C'], ['S à T', Sh, 'MPa'], ['Admissible 1,0·Sh', K6 * Sh, 'MPa']],
+            allow: [['Température T', e.Td, '°C'], ['S à T', Sh, 'MPa'], ['Admissible S_h', K6 * Sh, 'MPa']],
           },
         });
         // éq. (7) / (8) par cas thermique
         const SA = f * (1.25 * atC.S + 0.25 * atH.S);
-        const saItems = [['Facteur de réduction f', f, ''], ['Sc (à T_réf)', atC.S, 'MPa'], ['Sh (à T)', atH.S, 'MPa'], ['S_A', SA, 'MPa']];
+        const saItems = [['Facteur de réduction f', f, ''], ['S_c (à T_réf)', atC.S, 'MPa'], ['S_h (à T)', atH.S, 'MPa'], ['S_A', SA, 'MPa']];
         for (const tc of thermalCases) {
           const kE = ecOverEh(tc, e);
           const MC = kE * resultant(tc.elemForces, ie, end);
@@ -317,9 +357,9 @@ export const rccmC = {
             ...base, eq: '7', eqLabel: 'Éq. (7) dilatation thermique', case: tc.id, stress: SE, allow: SA, ratio: SE / SA,
             detail: { i: fac.i, MC, Z, SA, f, Sc: atC.S, Sh: atH.S, kE },
             calc: {
-              formula: 'S_E = i·M_C/Z ≤ S_A = f(1,25 Sc + 0,25 Sh)',
-              items: [...geom, ...ecItems, ['Moment résultant M_C (à Ec)', MC / 1000, 'N·m'], ['Contrainte S_E = i·M_C/Z', SE, 'MPa']],
-              moments: [moment(`M_C — ${tc.id}${kE !== 1 ? ' (× Ec/Eh)' : ''}`, tc, ie, end, kE)],
+              formula: 'S_E = i·M_c/Z ≤ S_A = f(1,25 S_c + 0,25 S_h)',
+              items: [...geom, ...ecItems, ['Moment résultant M_c (à Ec)', MC / 1000, 'N·m'], ['Contrainte S_E = i·M_c/Z', SE, 'MPa']],
+              moments: [moment(`M_c — ${tc.id}${kE !== 1 ? ' (× Ec/Eh)' : ''}`, tc, ie, end, kE)],
               allow: saItems,
             },
           });
@@ -330,10 +370,10 @@ export const rccmC = {
               ...base, eq: '8', eqLabel: 'Éq. (8) = (6) + (7)', case: `${wId ? `${wId}+P+` : 'P+'}${tc.id}`, thermalCase: tc.id, stress: s8, allow: allow8, ratio: s8 / allow8,
               detail: { i: fac.i, i75, MA, MC, Z },
               calc: {
-                formula: 'P·Dₑ/(4eₙ) + 0,75i·M_A/Z + i·M_C/Z ≤ Sh + S_A',
-                items: [...geom, ...ecItems, ['0,75i (≥ 1)', i75, ''], ...pItems(e.Pd), ['Contrainte 0,75i·M_A/Z', (i75 * MA) / Z, 'MPa'], ['Contrainte i·M_C/Z', SE, 'MPa']],
-                moments: [...momA, moment(`M_C — ${tc.id}${kE !== 1 ? ' (× Ec/Eh)' : ''}`, tc, ie, end, kE)],
-                allow: [...saItems, ['Admissible Sh + S_A', allow8, 'MPa']],
+                formula: 'S_TE = P·Dₒ/(4tₙ) + 0,75i·M_A/Z + i·M_c/Z ≤ S_h + S_A',
+                items: [...geom, ...ecItems, ['0,75i (≥ 1)', i75, ''], ...pItems(e.Pd), ['Contrainte 0,75i·M_A/Z', (i75 * MA) / Z, 'MPa'], ['Contrainte i·M_c/Z', SE, 'MPa']],
+                moments: [...momA, moment(`M_c — ${tc.id}${kE !== 1 ? ' (× Ec/Eh)' : ''}`, tc, ie, end, kE)],
+                allow: [...saItems, ['Admissible S_h + S_A', allow8, 'MPa']],
               },
             });
           }
@@ -349,14 +389,61 @@ export const rccmC = {
             ...base, eq: `10${L}`, eqLabel: `Éq. (10) niveau ${L}`, case: `${wId ? `${wId}+P+` : 'P+'}${sc.id}`, stress: s10, allow, ratio: s10 / allow,
             detail: { i: fac.i, i75, P: e.P1, MA, MB, Z, S: Sh, Sy, factor: sc.factor },
             calc: {
-              formula: 'P·Dₑ/(4eₙ) + 0,75i·(M_A + M_B)/Z ≤ k·Sh',
+              formula: 'S_a = P_max·Dₒ/(4tₙ) + 0,75i·(M_A + M_B)/Z ≤ k·S_h',
               items: [
                 ...geom, ['0,75i (≥ 1)', i75, ''], ...pItems(e.P1),
-                ['Moment résultant M_A', MA / 1000, 'N·m'], ['Moment résultant M_B (séisme × coefficient)', MB / 1000, 'N·m'],
+                ['Moment résultant M_A', MA / 1000, 'N·m'], ['Moment résultant M_B (part inertielle du séisme × coefficient)', MB / 1000, 'N·m'],
                 ['Coefficient du niveau sur le séisme', sc.factor ?? 1, ''], ['Contrainte 0,75i·(M_A + M_B)/Z', (i75 * (MA + MB)) / Z, 'MPa'],
               ],
               moments: [...momA, moment(`M_B — ${sc.id} (enveloppe)`, sc, ie, end)],
-              allow: [['Température T', e.Td, '°C'], ['S à T', Sh, 'MPa'], [`k niveau ${L}`, lim.kS, ''], ['Admissible k·Sh', allow, 'MPa']],
+              allow: [['Température T', e.Td, '°C'], ['S à T', Sh, 'MPa'], [`k niveau ${L}`, lim.kS, ''], ['Admissible k·S_h', allow, 'MPa']],
+            },
+          });
+          // niveau D (C 3656) : si la contrainte de pression est faible, P_max·D_o/(2t_n) ≤ S_h,
+          // les moments seuls sont limités à 1,9·S_h — inéquation (10′). Elle borne les moments
+          // plus bas que (10) dès que le terme de pression de (10) est inférieur à 0,5·S_h.
+          if (L === 'D' && hoop(e.P1) <= Sh) {
+            const s10m = (i75 * (MA + MB)) / Z;
+            const allowM = K10_MOMENTS * Sh;
+            rows.push({
+              ...base, eq: '10′D', eqLabel: 'Éq. (10′) niveau D', case: `${wId ? `${wId}+` : ''}${sc.id}`, stress: s10m, allow: allowM, ratio: s10m / allowM,
+              detail: { i: fac.i, i75, P: e.P1, MA, MB, Z, S: Sh, factor: sc.factor },
+              calc: {
+                formula: '0,75i·(M_A + M_B)/Z ≤ 1,9·S_h   (si P_max·Dₒ/(2tₙ) ≤ S_h)',
+                items: [
+                  ...geom, ['0,75i (≥ 1)', i75, ''], ['Pression P', e.P1, 'MPa'], ['Contrainte de pression P_max·Dₒ/(2tₙ) (≤ S_h : inéquation applicable)', hoop(e.P1), 'MPa'],
+                  ['Moment résultant M_A', MA / 1000, 'N·m'], ['Moment résultant M_B (part inertielle du séisme × coefficient)', MB / 1000, 'N·m'],
+                  ['Coefficient du niveau sur le séisme', sc.factor ?? 1, ''], ['Contrainte 0,75i·(M_A + M_B)/Z', s10m, 'MPa'],
+                ],
+                moments: [...momA, moment(`M_B — ${sc.id} (enveloppe)`, sc, ie, end)],
+                allow: [['Température T', e.Td, '°C'], ['S à T', Sh, 'MPa'], ['Admissible 1,9·S_h', allowM, 'MPa']],
+              },
+            });
+          }
+        }
+        // niveau D (C 3656) : contrainte de pression limitée à 2·S_h — inéquation (10″)
+        if (levelD && e.P1 > 0) {
+          const allowP = K10_PRESSURE * Sh;
+          rows.push({
+            ...base, eq: '10″D', eqLabel: 'Éq. (10″) niveau D', case: 'P', stress: hoop(e.P1), allow: allowP, ratio: hoop(e.P1) / allowP,
+            detail: { P: e.P1, S: Sh },
+            calc: {
+              formula: 'P_max·Dₒ/(2tₙ) ≤ 2·S_h',
+              items: [['Diamètre extérieur Dₒ', De, 'mm'], ['Épaisseur nominale tₙ', t, 'mm'], ['Pression P', e.P1, 'MPa'], ['Contrainte de pression P_max·Dₒ/(2tₙ)', hoop(e.P1), 'MPa']],
+              allow: [['Température T', e.Td, '°C'], ['S à T', Sh, 'MPa'], ['Admissible 2·S_h', allowP, 'MPa']],
+            },
+          });
+        }
+        // situation d'essai (C 3657) : P_e·D_o/(2t_n) ≤ 0,95·S_y, S_y à la température d'essai
+        if (Pe > 0 && atC.Sy > 0) {
+          const allowE = K11 * atC.Sy;
+          rows.push({
+            ...base, eq: '11', eqLabel: 'Éq. (11) situation d’essai', case: 'Pe', stress: hoop(Pe), allow: allowE, ratio: hoop(Pe) / allowE,
+            detail: { P: Pe, Sy: atC.Sy },
+            calc: {
+              formula: 'P_e·Dₒ/(2tₙ) ≤ 0,95·S_y',
+              items: [['Diamètre extérieur Dₒ', De, 'mm'], ['Épaisseur nominale tₙ', t, 'mm'], ['Pression d’essai P_e', Pe, 'MPa'], ['Contrainte de pression P_e·Dₒ/(2tₙ)', hoop(Pe), 'MPa']],
+              allow: [['Température d’essai (référence du projet)', tRef, '°C'], ['S_y à la température d’essai', atC.Sy, 'MPa'], ['Admissible 0,95·S_y', allowE, 'MPa']],
             },
           });
         }
@@ -370,25 +457,27 @@ export const rccmC = {
     const summary = summarize(rows);
     notes.push('Moments résultants aux extrémités des éléments ; SIF du coude appliqué sur les éléments du coude.');
     notes.push('Éq. (8) évaluée seulement aux points où l’éq. (7) n’est pas satisfaite.');
+    if (levelD) notes.push('Niveau D : éq. (10′) évaluée aux points où la contrainte de pression P·Dₒ/(2tₙ) ne dépasse pas S_h ; éq. (10″) partout où le tube est sous pression.');
+    if (Pe > 0) notes.push(`Situation d’essai : éq. (11) avec P_e = ${fr(Pe)} MPa et S_y à ${fr(tRef)} °C.`);
     notes.push('Valeurs matériaux indicatives à confirmer dans l’édition RCC-M applicable.');
     return { rows, summary, notes, f };
   },
 
   /** Description des cumuls de chargements utilisés par chaque équation. */
   combinations({ model }) {
-    const fr = (v) => String(v).replace('.', ',');
     const kS = (k) => (k === 1 ? 'S_h' : `${fr(k)} S_h`);
     const active = model.loadCases.filter((c) => c.enabled !== false);
     const W = active.filter((c) => c.type === 'weight').map((c) => c.id);
     const T = active.filter((c) => c.type === 'thermal').map((c) => c.id);
     const S = active.filter((c) => c.type === 'seismic');
     const w = W.join(' + ') || '(aucun poids)';
+    let levelD = false;
     const out = [
-      { eq: '(6)', name: 'Poids propre + pression', loads: `${w} ; pression P`, rule: 'M_A = moment résultant du poids propre ; terme de pression P·Dₑ/(4eₙ)', allow: `${K6}·Sh`, allowMath: kS(K6) },
+      { eq: '(6)', name: 'Poids propre + pression', loads: `${w} ; pression P`, rule: 'M_A = moment résultant du poids propre ; terme de pression P·Dₒ/(4tₙ), P pression de calcul', allow: 'S_h', allowMath: kS(K6) },
     ];
     for (const t of T) {
-      out.push({ eq: '(7)', name: 'Dilatation thermique', loads: `${t} (étendue depuis l’état froid, déplacements imposés compris)`, rule: 'M_C = moment résultant de l’étendue de dilatation, sans poids ni pression', allow: 'S_A = f(1,25 Sc + 0,25 Sh)', allowMath: 'S_A = f (1,25 S_c + 0,25 S_h)' });
-      out.push({ eq: '(8)', name: '(6) + (7), si (7) non satisfaite', loads: `${w} + P + ${t}`, rule: 'contraintes de (6) et de (7) additionnées', allow: 'Sh + S_A', allowMath: 'S_h + S_A' });
+      out.push({ eq: '(7)', name: 'Dilatation thermique', loads: `${t} (étendue depuis l’état froid, déplacements imposés compris)`, rule: 'M_c = moment résultant de l’amplitude de variation de la dilatation, sans poids ni pression', allow: 'S_A = f(1,25 S_c + 0,25 S_h)', allowMath: 'S_A = f (1,25 S_c + 0,25 S_h)' });
+      out.push({ eq: '(8)', name: '(6) + (7), si (7) non satisfaite', loads: `${w} + P + ${t}`, rule: 'contraintes de (6) et de (7) additionnées', allow: 'S_h + S_A', allowMath: 'S_h + S_A' });
     }
     for (const s of S) {
       for (const lv of seismicLevels(s).filter((x) => x.enabled !== false)) {
@@ -398,11 +487,25 @@ export const rccmC = {
           name: `Séisme niveau ${lv.level}`,
           loads: `${w} + P + ${s.id}-${String(lv.name ?? '').trim() || lv.level} (= ${num(lv.factor, 1)} × ${s.id})`,
           rule: `M_A + M_B (somme des moments résultants) ; M_B = réponse sismique ${s.method === 'static' ? 'statique équivalente' : `spectrale ${s.modal ?? 'CQC'}`}, directions ${s.directional ?? 'SRSS'}, × ${num(lv.factor, 1)}`,
-          allow: `${lim.kS}·Sh`,
+          allow: `${fr(lim.kS)}·S_h`,
           allowMath: kS(lim.kS),
         });
+        if (lv.level === 'D') {
+          levelD = true;
+          out.push({
+            eq: '(10′D)',
+            name: 'Séisme niveau D, moments seuls',
+            loads: `${w} + ${s.id}-${String(lv.name ?? '').trim() || lv.level}`,
+            rule: 'aux points où la contrainte de pression P·Dₒ/(2tₙ) ne dépasse pas S_h : 0,75i·(M_A + M_B)/Z, sans terme de pression',
+            allow: `${fr(K10_MOMENTS)}·S_h`,
+            allowMath: kS(K10_MOMENTS),
+          });
+        }
       }
     }
+    if (levelD) out.push({ eq: '(10″D)', name: 'Niveau D, contrainte de pression', loads: 'pression P', rule: 'contrainte de pression P_max·Dₒ/(2tₙ), P_max étant la pression P du tube', allow: `${fr(K10_PRESSURE)}·S_h`, allowMath: kS(K10_PRESSURE) });
+    const Pe = +(model.code?.params?.testPressure ?? 0);
+    if (Pe > 0) out.push({ eq: '(11)', name: 'Situation d’essai', loads: `pression d’essai P_e = ${fr(Pe)} MPa`, rule: 'contrainte de pression P_e·Dₒ/(2tₙ) ; S_y à la température de référence du projet', allow: `${fr(K11)}·S_y`, allowMath: `${fr(K11)} S_y` });
     return out;
   },
 };
