@@ -1,6 +1,6 @@
 // RCC-M, volume C (matériels de niveau 2) — tuyauteries, C 3650.
-// Texte suivi : édition 2012, modificatif 2015 (C 3641.1, C 3651 à C 3658 et C 3680 relus
-// sur le texte ; suivi paragraphe par paragraphe dans docs/RCC-M.md). Notations du code :
+// Texte suivi : édition 2012, modificatif 2015 (C 3641, C 3642, C 3651 à C 3658, C 3672,
+// C 3673 et C 3680 relus sur le texte ; suivi paragraphe par paragraphe dans docs/RCC-M.md). Notations du code :
 // D_o diamètre extérieur, t_n épaisseur nominale, i indice de contrainte (C 3680).
 //
 // Inéquations implémentées (coefficients des admissibles fixés par le code) :
@@ -26,7 +26,8 @@
 //  piquages égaux ; pour le tronçon réduit d'un té ou piquage réduit, Z = π·r'ₘ²·tₛ avec
 //  tₛ = min(Tᵣ, i·T_b).
 // Épaisseur minimale (méthode `thickness`, si l'option du projet est cochée) :
-//            C 3641.1 (1)  t_m = P·D_o / (2(S + y·P)) + A,  y = 0,4 ; coudes : S/I à l'intrados
+//            C 3641.1 (1)  t_m = P·D_o / (2(S + y·P)) + A, y = 0,4 (formule (4) si D_o/t_m < 6) ;
+//            C 3642        cintres et coudes : t_m × (K − 0,5)/(K − 1) à l'intrados, K = R/r_i
 // Indices de contrainte i et facteurs de flexibilité k : figure C 3680.1 (domaine
 // D_o/t_n ≤ 100, signalé au-delà), i et k jamais inférieurs à 1 (note 2).
 //  coudes à souder ou tuyauteries cintrées : h = t_n·R/r², k = 1,65/h, i = 0,9/h^(2/3) ;
@@ -135,7 +136,7 @@ function moment(name, c, ie, end, k = 1) {
   return { name, signed: c.signed !== false, mt: (k * f[o]) / 1000, my: (k * f[o + 1]) / 1000, mz: (k * f[o + 2]) / 1000, res: (k * Math.hypot(f[o], f[o + 1], f[o + 2])) / 1000 };
 }
 
-/** Cas de dilatation calculé au module à chaud : étendue de moments ramenée à Ec (paragraphe du code à confirmer, C 3672). */
+/** Cas de dilatation calculé au module à chaud : étendue de moments ramenée à Ec, module imposé pour S_E (C 3672.3). */
 const ecOverEh = (tc, e) => (tc.info?.modulus === 'hot' && e.Eh > 0 ? e.E / e.Eh : 1);
 
 function resultant(f, ie, end) {
@@ -222,44 +223,73 @@ export const rccmC = {
   componentFactors,
 
   /**
-   * Épaisseur minimale par tenue à la pression seule (C 3641.1, formule (1) ; intrados
-   * des coudes C 3642) : t_m = P·D_o / (2(S/I + y·P)) + A, y = 0,4, comparée à
-   * l'épaisseur nominale diminuée de la tolérance de fabrication. A : surépaisseur
-   * (ici la surépaisseur de corrosion de la section).
+   * Épaisseur minimale par tenue à la pression seule.
+   * Tuyau droit, C 3641.1, formule (1) : t_m = P·D_o / (2(S + y·P)) + A, avec y = 0,4, ou
+   * y = d/(d + D_o) (formule 4) quand D_o/t_m < 6 ; A : surépaisseur (ici la surépaisseur
+   * de corrosion de la section).
+   * Cintres et coudes, C 3642 : cette épaisseur est majorée à l'intrados du coefficient
+   * (K − 0,5)/(K − 1), K rapport du rayon de courbure au rayon intérieur du tuyau. La
+   * minoration de l'extrados, (K + 0,5)/(K + 1), n'est pas exploitée.
+   * L'épaisseur requise est comparée à l'épaisseur nominale diminuée de la tolérance de
+   * fabrication.
    */
   thickness: {
     ref: 'RCC-M C 3641',
-    formula: 'tₘ = P·Dₒ / [2(S/I + 0,4P)] + A ≤ tₙ(1 − tol) ; I = (4R/Dₒ − 1)/(4R/Dₒ − 2) à l’intrados des coudes',
-    math: [String.raw`t_m = \frac{P D_o}{2 (S/I + 0,4 P)} + A \le t_n (1 - \text{tol})`],
-    where: [String.raw`I = \frac{4R/D_o - 1}{4R/D_o - 2} \text{ à l’intrados des coudes}`, String.raw`A \text{ : surépaisseur (corrosion)}`],
+    formula: 'tₘ = P·Dₒ / [2(S + y·P)] + A ≤ tₙ(1 − tol), y = 0,4 ; cintres et coudes : tₘ majorée à l’intrados de (K − 0,5)/(K − 1), K = R/rᵢ',
+    math: [String.raw`t_m = \frac{P D_o}{2 (S + y P)} + A \le t_n (1 - \text{tol})`],
+    where: [
+      String.raw`y = 0,4`,
+      String.raw`y = \frac{d}{d + D_o} \text{ si } D_o / t_m < 6`,
+      String.raw`\text{cintres et coudes : } t_m \times \frac{K - 0,5}{K - 1} \text{ à l’intrados}`,
+      String.raw`K = R / r_i`,
+    ],
+    note: '$A$ : surépaisseur (corrosion) ; $d$ : diamètre intérieur ; $R$ : rayon de courbure ; $r_i$ : rayon intérieur du tuyau.',
     compute(e, model) {
-      const De = e.sec.od;
+      const Do = e.sec.od;
       const S = materialAt(e.mat, e.Td).S;
-      let I = 1;
-      if (e.kind === 'bend') {
-        const x = e.bend.radius / De;
-        I = (4 * x - 1) / (4 * x - 2);
-      }
       // tolérance de fabrication et surépaisseur de corrosion : option du projet
       const allow = model?.settings?.allowances === true;
-      const c = allow ? +(e.secDef.corrosion || 0) : 0;
+      const A = allow ? +(e.secDef.corrosion || 0) : 0;
       const tol = allow ? +(e.secDef.millTol ?? 0) || 0 : 0;
-      const tp = (e.Pd * De) / (2 * (S / I + 0.4 * e.Pd));
-      const tm = tp + c;
       const tAvail = e.sec.t * (1 - tol / 100);
+      // tuyau droit, formule (1) ; tuyau épais (D_o/t_m < 6) : y de la formule (4), avec le
+      // diamètre intérieur maximal compte tenu de la tolérance
+      const pressure = (y) => (e.Pd * Do) / (2 * (S + y * e.Pd));
+      let y = 0.4;
+      if (Do / (pressure(y) + A) < 6) {
+        const d = Math.max(0, Do - 2 * tAvail);
+        y = d / (d + Do);
+      }
+      const tp = pressure(y);
+      const straight = tp + A;
+      // cintres et coudes : majoration à l'intrados, K = R / rayon intérieur (C 3642.1 a, C 3642.2)
+      let I = 1;
+      let K = null;
+      if (e.kind === 'bend') {
+        K = e.bend.radius / (Do / 2 - e.sec.t);
+        I = (K - 0.5) / (K - 1);
+      }
+      const tm = I * straight;
       return {
         tm,
         tAvail,
-        detail: { I, P: e.Pd, S, c },
+        detail: { I, P: e.Pd, S, c: A, y, K },
         calc: {
-          formula: 'tₘ = P·Dₒ / [2(S/I + 0,4P)] + A ≤ tₙ·(1 − tol)',
+          formula: K == null ? 'tₘ = P·Dₒ / [2(S + y·P)] + A ≤ tₙ·(1 − tol)' : 'tₘ = (K − 0,5)/(K − 1) × { P·Dₒ / [2(S + y·P)] + A } ≤ tₙ·(1 − tol)',
           items: [
-            ['Diamètre extérieur Dₒ', De, 'mm'],
+            ['Diamètre extérieur Dₒ', Do, 'mm'],
             ['Pression P', e.Pd, 'MPa'],
             ['S à T', S, 'MPa'],
-            ['Facteur d’intrados I', I, ''],
-            ['Épaisseur de pression P·Dₒ/[2(S/I + 0,4P)]', tp, 'mm'],
-            ['Surépaisseur A (corrosion)', c, 'mm'],
+            [y === 0.4 ? 'Coefficient y' : 'Coefficient y = d/(d + Dₒ) (Dₒ/tₘ < 6)', y, ''],
+            ['Épaisseur de pression P·Dₒ/[2(S + y·P)]', tp, 'mm'],
+            ['Surépaisseur A (corrosion)', A, 'mm'],
+            ...(K == null
+              ? []
+              : [
+                  ['Épaisseur du tuyau droit, formule (1)', straight, 'mm'],
+                  ['K = rayon de courbure / rayon intérieur', K, ''],
+                  ['Coefficient d’intrados (K − 0,5)/(K − 1)', I, ''],
+                ]),
             ['Épaisseur minimale requise tₘ', tm, 'mm'],
           ],
           allow: [

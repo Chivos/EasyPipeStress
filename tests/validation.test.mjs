@@ -250,6 +250,45 @@ test('Épaisseur minimale : désactivée par défaut, activable dans le projet',
   near(row.stress, (5 * 168.3) / (2 * (100 + 0.4 * 5)), 1e-12, 'e_m');
 });
 
+test('RCC-M C 3641.1 et C 3642 : y des tuyaux épais, majoration à l’intrados des cintres et coudes', () => {
+  // coude DN150 de rayon 229 mm : K = R / rayon intérieur, épaisseur du tuyau droit × (K − 0,5)/(K − 1)
+  const m = setup();
+  m.settings.checkThickness = true;
+  m.sections[0].corrosion = 1;
+  m.components = ensureIds({ components: [pipe('1', '2', 2000, 0, 0, { P1: 5 }), pipe('2', '3', 0, 2000, 0, { P1: 5 }), { type: 'bend', node: '2', radius: 229 }, sup('1', 'anchor'), sup('3', 'anchor')] }).components;
+  m.loadCases = [{ id: 'W', type: 'weight', enabled: true }];
+  const straight = (5 * 168.3) / (2 * (100 + 0.4 * 5));
+  const K = 229 / (168.3 / 2 - 7.11);
+  const I = (K - 0.5) / (K - 1);
+  let rows = runAnalysis(m).check.rows.filter((x) => x.eq === 'e');
+  const tube = rows.find((x) => x.kind !== 'bend');
+  const bend = rows.find((x) => x.kind === 'bend');
+  near(tube.stress, straight, 1e-12, 'tuyau droit, formule (1)');
+  near(bend.stress, I * straight, 1e-12, 'intrados du coude');
+  near(bend.detail.K, K, 1e-12, 'K = R / rayon intérieur');
+  assert.ok(I > 1 && I < (4 * 229 / 168.3 - 1) / (4 * 229 / 168.3 - 2), 'moins sévère qu’avec le rayon extérieur');
+  // avec la surépaisseur : la majoration porte sur l'épaisseur de la formule (1), surépaisseur comprise
+  m.settings.allowances = true;
+  rows = runAnalysis(m).check.rows.filter((x) => x.eq === 'e');
+  near(rows.find((x) => x.kind === 'bend').stress, I * (straight + 1), 1e-12, 'coude avec surépaisseur');
+
+  // tuyau épais : D_o/t_m < 6 → y = d/(d + D_o), formule (4)
+  const thick = setup();
+  thick.settings.checkThickness = true;
+  thick.sections[0].od = 60.3;
+  thick.sections[0].t = 11.07;
+  thick.components = ensureIds({ components: [pipe('1', '2', 1000, 0, 0, { P1: 50 }), sup('1', 'anchor')] }).components;
+  thick.loadCases = [{ id: 'W', type: 'weight', enabled: true }];
+  const t04 = (50 * 60.3) / (2 * (100 + 0.4 * 50));
+  assert.ok(60.3 / t04 < 6, 'cas d’un tuyau épais');
+  const d = 60.3 - 2 * 11.07;
+  const y = d / (d + 60.3);
+  const row = runAnalysis(thick).check.rows.find((x) => x.eq === 'e');
+  near(row.detail.y, y, 1e-12, 'y de la formule (4)');
+  near(row.stress, (50 * 60.3) / (2 * (100 + y * 50)), 1e-12, 't_m avec y = d/(d + D_o)');
+  assert.ok(y < 0.4 && row.stress > t04, 'plus sévère que y = 0,4');
+});
+
 test('Séisme : spectre horizontal commun aux deux directions horizontales', () => {
   const m = setup({ density: 0, maxLen: 500 });
   m.components = ensureIds({ components: [pipe('1', '2', 0, 0, 2000), sup('1', 'anchor'), { type: 'mass', node: '2', mass: 1000 }] }).components;

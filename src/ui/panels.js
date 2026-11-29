@@ -130,7 +130,7 @@ function projectPanel(app) {
       type: 'select',
       options: () => ['hot', 'cold'],
       optionLabel: (v) => (v === 'cold' ? 'à froid Ec (contraintes et réactions à Ec)' : 'à chaud Eh (réactions à chaud ; éq. 7 et 8 ramenées à Ec)'),
-      title: 'À chaud (défaut) : la dilatation est calculée avec le module à la température de chaque tube ; déplacements et réactions sont ceux de l’état chaud, et l’étendue de moments des éq. (7) et (8) est multipliée par Ec/Eh. À froid : calcul direct avec Ec (réactions majorées de Ec/Eh).',
+      title: 'À chaud (défaut) : la dilatation est calculée avec le module à la température de chaque tube ; déplacements et réactions sont ceux de l’état chaud, et l’étendue de moments des éq. (7) et (8) est multipliée par Ec/Eh (RCC-M C 3672.3 : S_E se calcule avec le module à froid). À froid : calcul direct avec Ec (réactions majorées de Ec/Eh).',
     },
     { key: 'teeRigidBranch', label: 'Tés : tronçon rigide au départ de la dérivation (De/2 du collecteur)', type: 'checkbox', default: true, title: 'Coché : la dérivation est rigide de l’axe du collecteur jusqu’à sa paroi ; elle est vérifiée au nœud du té avec le facteur i du té.' },
     { key: 'bendInnerPoints', label: 'Coudes : vérifier aussi les nœuds intérieurs (sinon extrémités A et B seulement)', type: 'checkbox', default: true, title: 'Coché : contraintes vérifiées à tous les nœuds du coude (A, intermédiaires, M, B). Décoché : aux seules extrémités du coude, comme certains logiciels.' },

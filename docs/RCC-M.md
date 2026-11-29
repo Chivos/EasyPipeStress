@@ -20,20 +20,38 @@ choix à connaître), **non traité** (exigence absente de l'application),
 
 | Exigence | Application | État |
 |---|---|---|
-| Formule (1) : t_m = P·D_o / [2(S + y·P)] + A | Vérification d'épaisseur minimale (option de l'onglet Projet), avec y = 0,4 | conforme pour la formule ; **à relire** pour y (défini à la page suivante) |
+| Formule (1) : t_m = P·D_o / [2(S + y·P)] + A | Vérification d'épaisseur minimale (option de l'onglet Projet) | conforme |
+| y = 0,4 ; pour un tuyau épais (D_o/t_m < 6), y = d/(d + D_o), formule (4) | Appliqué ; d est le diamètre intérieur maximal, D_o − 2·t_n·(1 − tolérance) | conforme (ajouté pour les tuyaux épais) |
 | Formules (2) (pression admissible pour une épaisseur donnée) et (3) (écriture avec le diamètre intérieur d) | Non reprises : (2) est la même relation résolue en P, (3) sert quand le diamètre intérieur est imposé | non traité |
 | L'épaisseur nominale t_n doit couvrir t_m augmentée des tolérances de fabrication | t_m ≤ t_n·(1 − tolérance), si l'option « tolérance et surépaisseur » du projet est cochée ; sinon tolérance nulle | conforme (option) |
 | A : surépaisseur pour filetage ou usinage, tenue mécanique, corrosion ou usure | A = surépaisseur de corrosion saisie dans la section | hypothèse |
 | D_o : diamètre extérieur nominal ; S : contrainte admissible à la température de calcul (annexe Z I) | Diamètre extérieur de la section ; S du matériau à la température T du tube | conforme |
 | Domaine : températures ne dépassant pas celles des tableaux Z I 1.4 à Z I 1.6 | Pas de contrôle de la température limite | non traité |
 
+### C 3641.2 — Tuyau droit sous pression extérieure
+
+| Exigence | Application | État |
+|---|---|---|
+| Règles de l'annexe Z IV | Pas de vérification en pression extérieure | non traité |
+
+### C 3642 — Parties courbes de tuyauterie
+
+| Exigence | Application | État |
+|---|---|---|
+| C 3642.1 a) Cintrages : l'épaisseur après cintrage n'est pas inférieure à celle du tuyau droit, majorée à l'intrados de (K − 0,5)/(K − 1) et minorée à l'extrados de (K + 0,5)/(K + 1), K rapport du rayon de courbure au rayon intérieur du tuyau | Coudes et cintres : t_m de la formule (1) × (K − 0,5)/(K − 1), K = R/(D_o/2 − t_n), comparée à l'épaisseur nominale diminuée de la tolérance | conforme pour l'intrados (corrigé : K était pris sur le rayon extérieur, et le coefficient introduit dans la formule au lieu de la multiplier) |
+| La majoration porte sur l'épaisseur exigée pour le tuyau droit | Lecture littérale : la surépaisseur A est comprise dans l'épaisseur majorée | hypothèse |
+| Extrados : épaisseur minorée de (K + 0,5)/(K + 1) | Non exploité : l'épaisseur réelle à l'extrados après cintrage (amincissement) n'est pas connue du modèle | non traité |
+| C 3642.1 b) Tolérances d'ovalisation après formage (F 4216) | — | non traité (fabrication) |
+| Épaisseur conseillée avant cintrage : 1,06·t_m (rayon de 6 diamètres et plus), 1,08 (5), 1,16 (4), 1,25 (3) | Non utilisé | information |
+| C 3642.2 Coudes à souder normalisés : utilisables avec des tuyauteries de même épaisseur nominale et de même matériau ; le respect de l'épaisseur majorée à l'intrados dispense des essais d'éclatement | La majoration à l'intrados est vérifiée pour tous les coudes, normalisés ou non | conforme (majorant pour un coude normalisé) |
+
 ### C 3651 — Exigences générales
 
 | Exigence | Application | État |
 |---|---|---|
 | a) Étude entre points d'ancrage : dilatation, poids, autres charges permanentes ou occasionnelles | Cas de poids, de dilatation et de séisme ; les forces nodales sont calculées mais n'entrent dans aucune inéquation | hypothèse |
-| b) Moments et charges issus des analyses de flexibilité du C 3672 | Calcul de flexibilité de l'application | **à relire** (C 3672, notamment le module d'élasticité à employer) |
-| c) Indices de contrainte i et facteurs de flexibilité : C 3680 | Formules de coudes, tés et réductions du module | **à relire** (figures C 3680.1 et 2) |
+| b) Moments et charges issus des analyses de flexibilité du C 3672 | Calcul de flexibilité de l'application | conforme (voir C 3672, C 3673) |
+| c) Indices de contrainte i et facteurs de flexibilité : C 3680 | Formules de coudes, tés et réductions du module | conforme (voir la figure C 3680.1) |
 | d) Dans (6), (8) et (10), le terme de pression peut être remplacé par S_LP = P·d²/(D_o² − d²), d diamètre intérieur nominal | Seul P·D_o/(4t_n) est calculé | non traité |
 | e) Liaisons à brides : C 3659 | — | non traité (C 3659 non lu) |
 
@@ -105,6 +123,29 @@ choix à connaître), **non traité** (exigence absente de l'application),
 | d) Tés et piquages réduits : pour le tronçon réduit, Z = π·r′ₘ²·t_s, t_s = min(T_r, i·T_b) ; pour la tuyauterie principale, a) et c) | Même formule | conforme |
 | d) Si r′ₘ/r < 0,5, le moment du tronçon raccordé peut être pris à la surface externe de la tuyauterie principale | Moment pris à la jonction (majorant) | conforme (faculté non utilisée) |
 
+### C 3672 — Expansion thermique et flexibilité des tuyauteries
+
+| Exigence | Application | État |
+|---|---|---|
+| C 3672.2 a) à c) Coefficients de dilatation et modules d'élasticité des tableaux Z I 7.0 et Z I 8.0 ; coefficient moyen entre la température la plus basse et la température maximale ; E_c et E_h | Tables du matériau : coefficient moyen depuis 20 °C, E en fonction de la température ; valeurs de la bibliothèque indicatives | hypothèse (valeurs à saisir d'après l'annexe Z I) |
+| C 3672.2 d) Coefficient de Poisson 0,3 pour tous les matériaux à toutes les températures | 0,3 par défaut, modifiable par matériau | conforme |
+| C 3672.3 Contraintes calculées sur la plus petite section, à partir des dimensions nominales | Dimensions nominales ; réductions vérifiées à chaque bout avec sa section | conforme |
+| C 3672.3 Les contraintes de dilatation S_E se calculent avec le module à la température ambiante E_c | Module à chaud (défaut) : l'amplitude des moments est multipliée par E_c/E_h élément par élément ; module à froid : calcul direct avec E_c | conforme |
+| C 3672.3 a) L'amplitude de variation entre états chaud et froid est la grandeur retenue | Inéquations (7) et (8) sur l'amplitude | conforme |
+| C 3672.3 b), c) et C 3672.4 Excès de déformations locales (systèmes non équilibrés), matériaux peu ductiles, souplesse suffisante | Jugement de conception, non contrôlé | information |
+
+### C 3673 — Exigences relatives aux méthodes d'analyse
+
+| Exigence | Application | État |
+|---|---|---|
+| C 3673.2 a) Le système entre ancrages est étudié comme un tout, avec les tuyauteries connectées et tous les supports | Modèle complet, tous supports | conforme |
+| C 3673.2 b) Facteurs de flexibilité des composants autres que les parties droites (C 3680) | Coudes (k) ; tés et réductions k = 1 | conforme |
+| C 3673.2 c) Variation totale de la dilatation dans tous les calculs, avec ou sans précontrainte à froid ; mouvements des équipements et supports | Dilatation complète depuis l'état froid ; déplacements imposés des supports ; pas de précontrainte à froid | conforme |
+| C 3673.2 e) Calculs de flexibilité avec les dimensions nominales | Dimensions nominales | conforme |
+| C 3673.3 Précontrainte à froid : aucun bénéfice sur l'amplitude des contraintes ; réduction possible des efforts sur les équipements | Pas de précontrainte à froid | non traité |
+| C 3673.4 a) Réactions à chaud R_h = (1 − 2C/3)·(E_h/E_c)·R, R étant la réaction du calcul fait avec E_c | Sans précontrainte (C = 0) : R_h = (E_h/E_c)·R. Module à chaud (défaut) : réactions calculées directement avec E_h, élément par élément ; module à froid : réactions R, majorantes | conforme pour C = 0 |
+| C 3673.4 a) Réactions à froid R_c = max(C·R ; (1 − (S_h/S_E)·(E_c/E_h))·R), si (S_h/S_E)·(E_c/E_h) < 1 | Non calculées | non traité (suite du paragraphe non lue) |
+
 ### C 3680 — Indices de contrainte et facteurs de flexibilité
 
 | Exigence | Application | État |
@@ -146,11 +187,10 @@ Domaine de la figure : D_o/t_n ≤ 100 (l'application signale les points au-del�
 
 | Paragraphe | Ce qu'il doit confirmer |
 |---|---|
-| C 3641.1 (suite), C 3642 | Valeurs de y ; formule d'intrados des cintres et coudes (facteur I de l'application) |
-| C 3659 | Liaisons à brides |
 | C 3643 | Renforcement des piquages (condition a de la note 6 de la figure C 3680.1) |
-| C 3672, C 3673 | Analyse de flexibilité : module d'élasticité (à froid ou à chaud), déplacements imposés |
-| Annexe Z I | S, E, coefficient de dilatation, limites d'élasticité des nuances de la bibliothèque |
+| C 3659 | Liaisons à brides |
+| C 3673.4 (suite) | Définition du facteur C de précontrainte à froid, réactions à froid |
+| Annexe Z I | S (tableaux Z I 1.x), coefficient de dilatation (Z I 7.0), E (Z I 8.0), limites d'élasticité des nuances de la bibliothèque |
 
 ## Évolutions qui découlent du texte
 
@@ -165,9 +205,10 @@ Par ordre de priorité proposé :
    d'angle 2,1, filetage 2,3, soudure bout à bout 1,0 ou 1,8, raccordement
    progressif), utile pour les petits diamètres emboîtés-soudés.
 4. **Amincissement des cintres** : paramètre d'amincissement garanti des
-   coudes, déduit de t_n dans les inéquations. En attendant, l'épaisseur
-   propre du coude peut recevoir l'épaisseur amincie (elle sert alors aussi au
-   calcul de h, k et i).
+   coudes, déduit de t_n dans les inéquations (C 3652) et utilisé pour
+   vérifier l'épaisseur à l'extrados, minorée de (K + 0,5)/(K + 1) (C 3642.1).
+   En attendant, l'épaisseur propre du coude peut recevoir l'épaisseur amincie
+   (elle sert alors aussi au calcul de h, k et i).
 5. **Coudes à brides** (facteur c de la note 3) et **coudes à secteurs**.
 6. **Terme de pression alternatif** P·d²/(D_o² − d²) (C 3651 d), en option.
 7. **Part primaire du séisme** : réduction facultative M_B = τ·M_Dyn,

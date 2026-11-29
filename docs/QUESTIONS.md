@@ -104,8 +104,14 @@ manquantes lues :
   amortissement de 2 à 5 % (C 3654) ;
 - pression d'essai de l'inéquation (11) : une valeur pour tout le modèle, ou
   une valeur par tube ;
-- paragraphe qui impose le module à froid pour l'étendue de dilatation
-  (multiplication par Ec/Eh) : attendu au C 3672, non lu.
+- épaisseur à l'intrados des cintres et coudes (C 3642) : la majoration
+  (K − 0,5)/(K − 1) est appliquée à toute l'épaisseur de la formule (1),
+  surépaisseur A comprise (lecture littérale) ; l'autre lecture ne majore que
+  l'épaisseur de pression ;
+- réactions à froid après relaxation et précontrainte à froid (C 3673.4).
+
+Le module à froid imposé pour les contraintes de dilatation est au C 3672.3 :
+la multiplication par Ec/Eh de l'application est confirmée.
 
 ### 6. RCC-M : renfort des tés de fabrication — résolu
 

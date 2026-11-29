@@ -685,7 +685,7 @@ export function openRowDetail(row) {
       h(
         'div',
         { class: `verdict ${ok ? 'ok' : 'ko'}` },
-        `${row.unit === 'mm' ? 'eₘ' : 'σ'} = ${fmt(row.stress, 2)} ${row.unit ?? 'MPa'} ; admissible ${fmt(row.allow, 2)} ${row.unit ?? 'MPa'} ; taux ${fmt(row.ratio, 3)}`,
+        `${row.unit === 'mm' ? 'Épaisseur requise' : 'σ'} = ${fmt(row.stress, 2)} ${row.unit ?? 'MPa'} ; admissible ${fmt(row.allow, 2)} ${row.unit ?? 'MPa'} ; taux ${fmt(row.ratio, 3)}`,
         row.coveredBy ? ` — ${row.coveredName ?? `éq. (${row.coveredBy})`} satisfaite en ce point` : '',
       ),
     ],

@@ -17,8 +17,8 @@ modale et le séisme. Pour la dilatation, l'option du projet choisit le module :
 - à chaud Eh (défaut, comme PIPESTRESS) : raideur au module à la température de
   chaque tube ; déplacements et réactions sont ceux de l'état chaud, et
   l'étendue de moments des éq. (7) et (8) est multipliée par Ec/Eh élément par
-  élément, le calcul de flexibilité du code se faisant au module à froid
-  (paragraphe du RCC-M à confirmer, voir [RCC-M.md](RCC-M.md)) ;
+  élément, les contraintes de dilatation se calculant avec le module à froid
+  (RCC-M C 3672.3) ;
 - à froid Ec : calcul direct avec Ec (contraintes identiques, réactions
   majorées de Ec/Eh).
 
@@ -300,7 +300,8 @@ la dilatation et comme conditions de calcul du code : P_max de l'inéquation
 
 | Réf. | Niveau | Critère | Formule |
 |---|---|---|---|
-| C 3641.1 (1) | — | Épaisseur minimale (tenue à la pression seule, option du projet désactivée par défaut) | t_m = P·D_o / [2(S/I + y·P)] + A ≤ t_n·(1 − tol), y = 0,4 ; I = (4R/D_o − 1)/(4R/D_o − 2) à l'intrados des coudes, 1 sinon ; A surépaisseur (ici : corrosion) |
+| C 3641.1 (1) | — | Épaisseur minimale d'un tuyau droit (tenue à la pression seule, option du projet désactivée par défaut) | t_m = P·D_o / [2(S + y·P)] + A ≤ t_n·(1 − tol) ; y = 0,4, ou d/(d + D_o) si D_o/t_m < 6 ; A surépaisseur (ici : corrosion) |
+| C 3642 | — | Épaisseur minimale à l'intrados des cintres et coudes | t_m × (K − 0,5)/(K − 1) ≤ t_n·(1 − tol), K = R/rᵢ, rᵢ rayon intérieur du tuyau |
 | (6), C 3652 | 0 | Pression de calcul, poids et autres charges permanentes | S_SL = P·D_o/(4t_n) + 0,75i·M_A/Z ≤ S_h |
 | (7), C 3653.2 a | A | Amplitude de variation des contraintes de dilatation | S_E = i·M_c/Z ≤ S_A = f·(1,25·S_c + 0,25·S_h) |
 | (8), C 3653.2 b | A | Règle alternative à (7) | S_TE = P·D_o/(4t_n) + 0,75i·M_A/Z + i·M_c/Z ≤ S_h + S_A |
@@ -378,8 +379,8 @@ chaud, déplacements imposés compris). La somme M_A + M_B des moments résultan
 est conservative.
 
 > **Avertissement.** Les paragraphes relus sur le texte sont listés dans
-> [RCC-M.md](RCC-M.md) ; l'analyse de flexibilité (C 3672), la suite du
-> C 3641 et les brides (C 3659) restent à relire.
+> [RCC-M.md](RCC-M.md) ; le renforcement des piquages (C 3643) et les brides
+> (C 3659) restent à relire.
 > Les propriétés matériaux fournies sont indicatives : à remplacer par celles
 > de l'annexe Z I.
 
@@ -564,8 +565,9 @@ Points vérifiés et corrigés lors de l'audit :
 - moments résultants aux extrémités d'élément ; M_A + M_B en somme de
   résultants (conservatif) ; M_c calculé avec E à froid.
 
-Relus sur le texte de l'édition 2012, modificatif 2015 : C 3641.1 (formule de
-l'épaisseur), C 3651 à C 3658 et C 3680 avec ses figures — inéquations (6),
+Relus sur le texte de l'édition 2012, modificatif 2015 : C 3641 et C 3642
+(épaisseur des tuyaux droits, cintres et coudes), C 3651 à C 3658, C 3672,
+C 3673 et C 3680 avec ses figures — inéquations (6),
 (7), (8), (10) aux niveaux B, C et D, tableau du facteur f, module Z, indices
 des coudes, tés, piquages et réductions confirmés ; inéquations (10′), (10″)
 du niveau D et (11) de la situation d'essai ajoutées. Le détail, les
