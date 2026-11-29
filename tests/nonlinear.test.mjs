@@ -73,7 +73,7 @@ test('loi de contact par zones : continuité et pentes', () => {
 
 test('sans contact actif, le solveur non linéaire redonne le solveur linéaire (exemples au solveur linéaire)', () => {
   const linear = EXAMPLES.filter((ex) => ex.build().settings.solver !== 'nonlinear');
-  assert.equal(linear.length, 8);
+  assert.equal(linear.length, 9);
   for (const ex of linear) {
     const a = normalizeModel(ex.build());
     const b = normalizeModel(ex.build());

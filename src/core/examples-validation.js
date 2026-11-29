@@ -14,6 +14,11 @@ const pipe = (base) => (n1, n2, d) => ({ type: 'pipe', n1, n2, dx: d[0] * IN, dy
 const material = (id, name, E, density) => ({ id, name, density, nu: 0.3, table: [{ T: 20, E, alpha: 12, S: 1000, Sy: 1000 }, { T: 400, E, alpha: 12, S: 1000, Sy: 1000 }] });
 const section = (id, name, od, t) => ({ id, name, od, t, millTol: 0, corrosion: 0, fluidDensity: 0, insulThk: 0, insulDensity: 0 });
 
+// Spectre des problèmes 1 et 2 de NUREG/CR-1677 vol. 1 : période (s), accélération (in/s²).
+const NUREG1677_SPECTRUM = [[0.001698, 145], [0.0286, 380], [0.058, 775], [0.071, 775], [0.091, 440], [0.114, 1188], [0.141, 1188], [0.172, 700], [0.2, 871], [0.25, 871], [0.323, 400]];
+/** Le même spectre en points [fréquence (Hz), accélération (g)] de l'application. */
+const nureg1677Spectrum = () => NUREG1677_SPECTRUM.map(([T, a]) => [Math.round(1e5 / T) / 1e5, Math.round((a / G_IN) * 1e6) / 1e6]).sort((a, b) => a[0] - b[0]);
+
 /**
  * NUREG/CR-1677 vol. 1, problème 1 (Bezler, Hartzman, Reich, BNL, 1980) : la
  * tuyauterie de Hovgaard avec masses concentrées, sous spectre de réponse.
@@ -38,9 +43,7 @@ export function nureg1677p1() {
   const masses = [['2', 0.03988], ['C1A', 0.05032], ['C1M', 0.02088], ['C1B', 0.01698], ['6', 0.01307], ['C2A', 0.01698], ['C2M', 0.01044], ['C2B', 0.01795], ['10', 0.01501]];
   for (const [node, v] of masses) m.components.push({ type: 'mass', node, mass: Math.round(v * SLINCH * 1e4) / 1e4, label: '' });
   m.components.push({ type: 'support', node: '1', kind: 'anchor', label: 'A1' }, { type: 'support', node: '11', kind: 'anchor', label: 'A11' });
-  // spectre du rapport : période (s), accélération (in/s²)
-  const table = [[0.001698, 145], [0.0286, 380], [0.058, 775], [0.071, 775], [0.091, 440], [0.114, 1188], [0.141, 1188], [0.172, 700], [0.2, 871], [0.25, 871], [0.323, 400]];
-  const points = table.map(([T, a]) => [Math.round(1e5 / T) / 1e5, Math.round((a / G_IN) * 1e6) / 1e6]).sort((a, b) => a[0] - b[0]);
+  const points = nureg1677Spectrum();
   m.loadCases = [
     {
       id: 'S1',
@@ -51,6 +54,83 @@ export function nureg1677p1() {
       dampingLaw: 'constant',
       damping: 2,
       cutoff: 180,
+      maxModes: 60,
+      modal: 'SRSS',
+      directional: 'SRSS',
+      rigid: 'none',
+      interp: 'period',
+      sameHorizontal: true,
+      missingMass: false,
+      levels: [{ level: 'C', enabled: true, factor: 1 }],
+      spectra: Object.fromEntries(['X', 'Y', 'Z'].map((d) => [d, { factor: d === 'Y' ? 0.667 : 1, points: points.map((q) => [...q]) }])),
+    },
+  ];
+  return ensureIds(m);
+}
+
+/**
+ * NUREG/CR-1677 vol. 1, problème 2 (« coffee table ») : cadre rectangulaire de 27,25 × 17,25 in
+ * porté par quatre pieds de 98,625 in encastrés à leur base, en tube 2,375 × 0,154 in sans masse
+ * répartie, 14 masses ponctuelles ; même spectre que le problème 1, facteurs 1 / 0,667 / 1, cinq
+ * modes, SRSS des modes et des directions, sans masse manquante. Structure à double symétrie, avec
+ * deux paires de modes voisins (8,71 / 8,81 Hz et 40,4 / 41,6 Hz).
+ * Données relevées dans le modèle du manuel de vérification de ROHR2 (SIGMA Ingenieurgesellschaft,
+ * cas « Coffee Table », fichier Problem2_0), où les cotes sont en pieds arrondis au millième et les
+ * masses en kilogrammes. Les valeurs retenues ici en sont les valeurs rondes du système in-lb-s :
+ * cotes de 8,625, 17,25, 18,625, 27,25, 30 et 80 in, masses de 0,0447 (mi-hauteur des pieds),
+ * 0,04327 (angles du cadre) et 0,00894 lb·s²/in (nœuds intermédiaires du cadre). Elles redonnent
+ * les cinq fréquences du rapport à 0,002 % près.
+ * Repères : nœuds 1 à 18 du rapport (15 à 18 : pieds encastrés ; 1 à 4 : mi-hauteur ; 5, 7, 10,
+ * 12 : angles du cadre). Axes du rapport conservés (Y vertical).
+ */
+export function nureg1677p2() {
+  const m = emptyModel();
+  m.meta.title = 'NUREG/CR-1677 vol. 1, problème 2 – structure à quatre pieds';
+  m.meta.notes =
+    'Benchmark NRC (BNL, 1980), dit « coffee table ». Cadre de 27,25 × 17,25 in sur quatre pieds de 98,625 in encastrés, tube 2,375 × 0,154 in sans masse, 14 masses ponctuelles ; ' +
+    'spectre du problème 1 (interpolation linéaire en période), facteurs X = 1, Y = 0,667, Z = 1 ; 5 modes, SRSS, sans masse manquante. Références : fréquences 8,712 / 8,806 / 17,508 / 40,367 / 41,626 Hz ; ' +
+    'déplacements du nœud 1 : 5,84 et 5,72 mm suivant X et Z ; du nœud 7 : 11,71 et 11,33 mm. Le rapport regroupe les modes voisins (somme en valeur absolue) : sa composante verticale est plus grande que celle de la SRSS. ' +
+    'La vérification RCC-M n’a pas de sens ici (contrainte admissible fictive).';
+  m.settings = { ...m.settings, vertical: 'Y', meshMaxLength: 5000 };
+  m.materials = [material('NRC2', 'Matériau du problème 2 (E = 27,9·10⁶ psi, sans masse)', 27.9e6 * PSI, 0)];
+  m.sections = [section('P2', 'Tube 2,375" × 0,154"', 2.375 * IN, 0.154 * IN)];
+  const p = pipe({ section: 'P2', material: 'NRC2', T1: 20, P1: 0 });
+  // cotes (in) : X suivant le grand côté du cadre, Z suivant le petit, Y vertical
+  const X = [0, 8.625, 18.625, 27.25];
+  const Z = [0, 8.625, 17.25];
+  const BASE = -80;
+  const MID = -30;
+  const TOP = 18.625;
+  m.nodeCoords = [{ node: '15', x: 0, y: BASE * IN, z: 0 }];
+  // pieds : [base, mi-hauteur, angle du cadre, x, z]
+  const legs = [['15', '1', '7', X[0], Z[0]], ['16', '2', '10', X[3], Z[0]], ['17', '3', '12', X[3], Z[2]], ['18', '4', '5', X[0], Z[2]]];
+  // le premier pied part du nœud placé ; les autres sont placés par le cadre, puis descendus
+  m.components.push(p('15', '1', [0, MID - BASE, 0]), p('1', '7', [0, TOP - MID, 0]));
+  // cadre : 7 – 8 – 9 – 10 – 11 – 12 – 13 – 14 – 5 – 6 – 7
+  m.components.push(
+    p('7', '8', [X[1], 0, 0]), p('8', '9', [X[2] - X[1], 0, 0]), p('9', '10', [X[3] - X[2], 0, 0]),
+    p('10', '11', [0, 0, Z[1]]), p('11', '12', [0, 0, Z[2] - Z[1]]),
+    p('12', '13', [X[2] - X[3], 0, 0]), p('13', '14', [X[1] - X[2], 0, 0]), p('14', '5', [-X[1], 0, 0]),
+    p('5', '6', [0, 0, Z[1] - Z[2]]), p('6', '7', [0, 0, -Z[1]]),
+  );
+  for (const [base, mid, top] of legs.slice(1)) m.components.push(p(top, mid, [0, MID - TOP, 0]), p(mid, base, [0, BASE - MID, 0]));
+  const mass = (node, v) => m.components.push({ type: 'mass', node, mass: Math.round(v * SLINCH * 1e4) / 1e4, label: '' });
+  for (const node of ['1', '2', '3', '4']) mass(node, 0.0447);
+  for (const node of ['5', '7', '10', '12']) mass(node, 0.04327);
+  for (const node of ['6', '8', '9', '11', '13', '14']) mass(node, 0.00894);
+  for (const [base] of legs) m.components.push({ type: 'support', node: base, kind: 'anchor', label: `A${base}` });
+  const points = nureg1677Spectrum();
+  m.loadCases = [
+    {
+      id: 'S1',
+      type: 'seismic',
+      label: 'Séisme (NUREG/CR-1677)',
+      enabled: true,
+      method: 'spectral',
+      dampingLaw: 'constant',
+      damping: 2,
+      // cinq modes : le sixième est à 42,4 Hz
+      cutoff: 42,
       maxModes: 60,
       modal: 'SRSS',
       directional: 'SRSS',
