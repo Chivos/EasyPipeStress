@@ -74,7 +74,8 @@ support constant, cas test complet (collecteur DN200 avec té, réduction,
 robinet, supports variables, éq. (8) jouée), cas non linéaire (appui simple qui
 décolle à chaud, jeu rattrapé, frottement) et cas de validation de la
 littérature : problème de Hovgaard (Code_Aster SSLL101 et SDLX02), Hovgaard à
-masses concentrées (NUREG/CR-1677), ligne BM3 (NUREG/CR-6645), exemple 2 de
+masses concentrées, structure à quatre pieds et ligne à deux robinets
+(NUREG/CR-1677, problèmes 1, 2 et 5), ligne BM3 (NUREG/CR-6645), exemple 2 de
 l'annexe S de l'ASME B31.3 (appui qui décolle) et modes d'un coude mince
 (SDLL14).
 

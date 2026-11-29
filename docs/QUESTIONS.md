@@ -238,3 +238,27 @@ Sans modification tant que le choix n'est pas fait.
 ### 13. Cas de la littérature à ajouter — évolution
 
 NUREG/CR-1677 problèmes 3, 5 et 7 ; cas Code_Aster SSLL106.
+
+Le manuel de vérification de ROHR2 (rév. 1.7) reprend plusieurs de ces cas avec
+leurs fichiers de données. Faits : problèmes 2 (structure à quatre pieds) et 5
+(ligne à deux robinets) du volume 1. Pour le problème 5, trois données ne se
+lisent pas dans le modèle ROHR2 et ont été fixées en comparant les fréquences à
+celles du rapport : l'affectation des deux modules d'élasticité, les directions
+des deux appuis raides et le module des robinets. Le texte du rapport
+(description du problème 5 et listing des données) permettrait de les
+confirmer. Faisables avec l'application actuelle, par ordre d'intérêt :
+
+- portiques de Kleinlogel, formes 1 et 99 (formules closes : dilatation, charge
+  ponctuelle, charge répartie reproduite par le poids de la traverse) ;
+- problème 6 sans regroupement des modes (31 modes, un spectre par direction) ;
+- problème 4 (circuit primaire à deux boucles, 30 modes, valeurs propres quasi
+  doubles) ;
+- NUREG/CR-1677 vol. 2, problèmes 1a, 2a, 3a (spectre enveloppe) ;
+- problème 3 du volume 1 (fréquences seulement : le rapport se contredit sur la
+  direction de deux appuis).
+
+Hors de portée aujourd'hui : regroupement des modes voisins à 10 % (problème
+6b ; le problème 2 montre son effet sur une composante secondaire), mouvements
+d'appuis indépendants (volume 2, variantes b et c), étendue entre deux cas
+d'exploitation (ASME B31.3, annexe S, exemple 3), charges réparties et profilés
+(cas de Timoshenko).
