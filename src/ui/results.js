@@ -608,10 +608,15 @@ function codeTable(app, r, nodeOk, internalChk) {
       internalChk,
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: f.sort, onchange: (e) => app.setUi(() => (f.sort = e.target.checked)) }), ' trier par taux'),
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: f.failOnly, onchange: (e) => app.setUi(() => (f.failOnly = e.target.checked)) }), ' non conformes seulement'),
-      h('span', { class: 'muted' }, `${rows.length} ligne(s)`),
-      rows.length > MAX_ROWS && !f.all
-        ? h('button', { class: 'small ghost', onclick: () => app.setUi(() => (f.all = true)) }, `Afficher les ${rows.length} lignes`)
-        : null,
+      // nombre de lignes du tableau : à droite, à l'écart de la case « non conformes seulement »
+      h(
+        'span',
+        { class: 'toolbar-end' },
+        h('span', { class: 'muted', title: 'Nombre de lignes du tableau pour le critère et les filtres choisis' }, `${rows.length} ligne(s)`),
+        rows.length > MAX_ROWS && !f.all
+          ? h('button', { class: 'small ghost', onclick: () => app.setUi(() => (f.all = true)) }, `Afficher les ${rows.length} lignes`)
+          : null,
+      ),
     ),
     simpleTable(
       ['Critère', 'Cas', 'Nœud', 'Élément', 'Composant', 'σ (MPa)', 'Admissible', 'Taux', 'Détail'],

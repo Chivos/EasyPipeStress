@@ -157,6 +157,7 @@ textarea { width: 100%; font-family: ui-monospace, Menlo, Consolas, monospace; f
 .form .row.check input { justify-self: start; }
 .form .lbl small { color: var(--muted); }
 .toolbar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+.toolbar-end { margin-left: auto; display: flex; gap: 6px; align-items: center; }
 .check { display: inline-flex; align-items: center; gap: 4px; }
 .sep { width: 8px; }
 .quick { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
