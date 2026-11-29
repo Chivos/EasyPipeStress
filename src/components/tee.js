@@ -1,11 +1,12 @@
 // Té (piquage) placé au nœud de jonction de trois tubes. Le té ne modifie pas
 // la géométrie : le nœud reste commun aux trois branches. Il applique, aux
 // extrémités des éléments qui aboutissent au nœud, le facteur d'intensification
-// de contraintes i fourni par le code de vérification (classe 2, équivalent
-// ASME NC-3673.2), calculé avec les dimensions du collecteur, selon le type de té :
-//  - 'welding'      té forgé à souder bout à bout (B16.9) : h = 4,4·e/r
-//  - 'reinforced'   té de fabrication renforcé           : h = (e + e_r/2)^(5/2) / (e^(3/2)·r)
-//  - 'unreinforced' té de fabrication non renforcé       : h = e/r
+// de contraintes i fourni par le code de vérification, calculé avec les dimensions du
+// collecteur, selon le type de té (désignations du RCC-M, figure C 3680.1) :
+//  - 'welding'      té à souder conforme à l'ANSI B16.9   : h = 4,4·t_n/r
+//  - 'reinforced'   piquage renforcé                      : h = (t_n + t_e/2)^(5/2) / (r·t_n^(3/2)),
+//                                                           4,05·t_n/r si t_e > 1,5·t_n
+//  - 'unreinforced' piquage non renforcé                  : h = t_n/r
 //  - 'user'         facteur i saisi par l'utilisateur
 // avec i = 0,9/h^(2/3) ≥ 1 et k = 1 (pas de flexibilité locale).
 
@@ -23,7 +24,7 @@ export const tee = {
   fields: [
     { key: 'node', label: 'Nœud', type: 'node', width: 60 },
     { key: 'teeType', label: 'Type', type: 'select', options: () => Object.keys(TEE_TYPES), optionLabel: (k) => TEE_TYPES[k] ?? k, width: 190 },
-    { key: 'pad', label: 'Renfort e_r', unit: 'mm', type: 'number', width: 80, placeholder: '0', title: 'Épaisseur de la plaque de renfort (té de fabrication renforcé)' },
+    { key: 'pad', label: 'Renfort e_r', unit: 'mm', type: 'number', width: 80, placeholder: '0', title: 'Épaisseur de la pièce de renforcement (té de fabrication renforcé ; « piquage renforcé », tₑ, dans le RCC-M)' },
     { key: 'sif', label: 'i imposé', type: 'number', width: 70, placeholder: 'auto', title: 'Facteur d’intensification imposé (type « SIF imposé »)' },
     { key: 'label', label: 'Repère', type: 'text', width: 90 },
   ],

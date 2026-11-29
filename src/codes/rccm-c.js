@@ -1,6 +1,6 @@
 // RCC-M, volume C (matériels de niveau 2) — tuyauteries, C 3650.
-// Texte suivi : édition 2012, modificatif 2015 (C 3641.1, C 3651 à C 3658 relus sur le
-// texte ; suivi paragraphe par paragraphe dans docs/RCC-M.md). Notations du code :
+// Texte suivi : édition 2012, modificatif 2015 (C 3641.1, C 3651 à C 3658 et C 3680 relus
+// sur le texte ; suivi paragraphe par paragraphe dans docs/RCC-M.md). Notations du code :
 // D_o diamètre extérieur, t_n épaisseur nominale, i indice de contrainte (C 3680).
 //
 // Inéquations implémentées (coefficients des admissibles fixés par le code) :
@@ -27,15 +27,22 @@
 //  tₛ = min(Tᵣ, i·T_b).
 // Épaisseur minimale (méthode `thickness`, si l'option du projet est cochée) :
 //            C 3641.1 (1)  t_m = P·D_o / (2(S + y·P)) + A,  y = 0,4 ; coudes : S/I à l'intrados
-// Indices et facteurs (figures C 3680.1 et 2, non relues — voir docs/RCC-M.md). Coudes : h = t_n·R/r² ;
-// k = 1,65/h ≥ 1 ; i = 0,9/h^(2/3) ≥ 1.
-// Réductions concentriques ASME B16.9 / MSS SP 43 : k = 1, i = 0,5 + 0,01·α·(D₂/t₂)^½, 1 ≤ i ≤ 2,0 (α ≤ 60°,
-// D/t ≤ 100, sinon i = 2,0) ; chaque extrémité vérifiée avec sa propre section.
-// Tés (i = 0,9/h^(2/3) ≥ 1, k = 1) : forgé h = 4,4t_n/r, fabrication renforcé
-// h = (t_n + t_r/2)^(5/2)/(t_n^(3/2)·r), non renforcé h = t_n/r ; l'indice du té
-// s'applique aux extrémités des trois éléments qui aboutissent au nœud.
-// Correction de pression (option) : k/[1 + 6(P/E)(r/t)^(7/3)(R/r)^(1/3)],
-// i/[1 + 3,25(P/E)(r/t)^(5/2)(R/r)^(2/3)].
+// Indices de contrainte i et facteurs de flexibilité k : figure C 3680.1 (domaine
+// D_o/t_n ≤ 100, signalé au-delà), i et k jamais inférieurs à 1 (note 2).
+//  coudes à souder ou tuyauteries cintrées : h = t_n·R/r², k = 1,65/h, i = 0,9/h^(2/3) ;
+//  tés à souder ANSI B16.9 : h = 4,4t_n/r ; piquages renforcés : h = (t_n + t_e/2)^(5/2)/(r·t_n^(3/2)),
+//   et h = 4,05t_n/r quand t_e > 1,5t_n (note 5) ; piquages non renforcés : h = t_n/r ;
+//   k = 1, i = 0,9/h^(2/3), appliqué aux extrémités des trois éléments qui aboutissent au nœud ;
+//  réductions concentriques ANSI B16.9 ou MSS SP 43 : k = 1, i = 0,5 + 0,01·α·(D₂/t₂)^½, 2,0 au
+//   plus, si α ≤ 60° et D/t ≤ 100 aux deux bouts (note 7), sinon 2,0 ; chaque extrémité est
+//   vérifiée avec sa propre section ;
+//  soudures bout à bout des réductions : 1,8 (brutes de soudage) ou 1,0, au choix de l'utilisateur.
+// Lignes de la figure non reprises : coudes à secteurs, piquages de la figure C 3680.2 (indices
+//  distincts pour la tuyauterie principale et la tuyauterie raccordée), liaisons par soudure
+//  d'angle, brasure ou filetage, joints à raccordement progressif, tuyauteries plissées ;
+//  correction c = h^(1/6) ou h^(1/3) des coudes à brides (note 3).
+// Correction de pression des coudes (option, hors figure C 3680.1 : formule des codes ASME) :
+// k/[1 + 6(P/E)(r/t)^(7/3)(R/r)^(1/3)], i/[1 + 3,25(P/E)(r/t)^(5/2)(R/r)^(2/3)].
 
 import { materialAt, refTemperature } from '../core/materials.js';
 import { summarize } from './common.js';
@@ -77,8 +84,8 @@ export function componentFactors({ kind, sec, bend, reducer, P = 0, Ec, params =
     const T = sec.t;
     const r = sec.rm;
     let h;
-    // renfort pris en compte jusqu'à 1,5·e (au-delà : h = 4·e/r, note du tableau des facteurs)
-    if (teeType === 'reinforced') h = (T + Math.min(pad, 1.5 * T) / 2) ** 2.5 / (T ** 1.5 * r);
+    // piquage renforcé : au-delà de t_e = 1,5·t_n, h = 4,05·t_n/r (figure C 3680.1, note 5)
+    if (teeType === 'reinforced') h = pad > 1.5 * T ? (4.05 * T) / r : (T + pad / 2) ** 2.5 / (T ** 1.5 * r);
     else if (teeType === 'unreinforced') h = T / r;
     else h = (4.4 * T) / r;
     const i = teeType === 'user' && sif >= 1 ? sif : Math.max(1, 0.9 / h ** (2 / 3));
@@ -204,12 +211,12 @@ export const rccmC = {
   help: [
     'Texte suivi : RCC-M édition 2012, modificatif 2015. Notations du code : Dₒ diamètre extérieur, tₙ épaisseur nominale, i indice de contrainte (C 3680).',
     'Module Z (C 3658) : π·r²·tₙ (r rayon moyen) ; tronçon réduit d’un té ou piquage réduit : π·r′ₘ²·tₛ, tₛ = min(Tᵣ, i·T_b). Moments résultants √(Mx² + My² + Mz²) à la jonction, branche par branche.',
-    'Coudes : h = tₙR/r², k = 1,65/h, i = 0,9/h^⅔ (≥ 1). Tés : i = 0,9/h^⅔ ≥ 1 avec h = 4,4tₙ/r (forgé), (tₙ + t_r/2)^(5/2)/(tₙ^(3/2)·r) (fabrication renforcé), tₙ/r (non renforcé).',
-    'Non traités : inéquation (9) du déplacement d’ancrage non répétitif (tassement), i·M_D/Z ≤ 3 S_c ; terme de pression alternatif P·d²/(Dₒ² − d²) du C 3651 d) ; déplacements d’ancrage d’origine sismique ; amincissement des cintres dans tₙ.',
+    'Indices i et facteurs k de la figure C 3680.1 (Dₒ/tₙ ≤ 100 ; i et k au moins égaux à 1). Coudes à souder et tuyauteries cintrées : h = tₙR/r², k = 1,65/h, i = 0,9/h^⅔. Tés et piquages : k = 1, i = 0,9/h^⅔ avec h = 4,4tₙ/r (té à souder ANSI B16.9), (tₙ + tₑ/2)^(5/2)/(r·tₙ^(3/2)) (piquage renforcé ; 4,05tₙ/r si tₑ > 1,5tₙ), tₙ/r (piquage non renforcé). Réductions concentriques : i = 0,5 + 0,01·α·√(D₂/t₂), 2,0 au plus.',
+    'Non traités : inéquation (9) du déplacement d’ancrage non répétitif (tassement), i·M_D/Z ≤ 3 S_c ; terme de pression alternatif P·d²/(Dₒ² − d²) du C 3651 d) ; déplacements d’ancrage d’origine sismique ; amincissement des cintres dans tₙ ; coudes à secteurs, coudes à brides (facteur c), piquages de la figure C 3680.2, liaisons par soudure d’angle ou filetage.',
   ],
   params: [
     { key: 'cycles', label: 'Nombre de cycles thermiques équivalents N', type: 'number', title: 'Détermine le facteur de réduction f de SA' },
-    { key: 'pressureCorrection', label: 'Correction de pression sur k et i des coudes', type: 'checkbox' },
+    { key: 'pressureCorrection', label: 'Correction de pression sur k et i des coudes', type: 'checkbox', title: 'Divise k et i des coudes par un terme fonction de la pression. Cette correction ne figure pas dans la figure C 3680.1 du RCC-M (édition 2012) : elle vient des codes ASME. Décochée par défaut.' },
     { key: 'testPressure', label: 'Pression d’essai Pₑ', unit: 'MPa', type: 'number', placeholder: 'non vérifiée', title: 'Situation d’essai (C 3657) : inéquation (11), Pₑ·Dₒ/(2tₙ) ≤ 0,95·S_y, vérifiée sur tous les tubes si une pression est saisie. Vide : non vérifiée.' },
   ],
   componentFactors,
@@ -282,6 +289,7 @@ export const rccmC = {
     const notes = [`Facteur de réduction f = ${f} (N = ${params.cycles || 7000} cycles).`];
     const Pe = +params.testPressure > 0 ? +params.testPressure : 0;
     const levelD = seismicCases.some((c) => (c.level ?? 'D') === 'D');
+    let thin = 0; // points hors du domaine de la figure C 3680.1 (D_o/t_n > 100)
     if (!weightCases.length) notes.push('Aucun cas de poids propre actif : MA = 0.');
 
     mesh.elements.forEach((e, ie) => {
@@ -305,6 +313,7 @@ export const rccmC = {
         const i75 = Math.max(1, 0.75 * fac.i);
         const pTerm = (P) => (P * De) / (4 * t);
         const hoop = (P) => (P * De) / (2 * t);
+        if (De / t > 100) thin++;
         const node = mesh.nodes[end === 0 ? e.n1 : e.n2].label;
         const compLabel = fac.weld ? `Soudure réduction ${node}` : fac === local ? `Té ${node}` : e.kind === 'bend' ? `Coude ${e.bend.node}` : e.kind === 'reducer' ? `${e.reducer.type === 'eccentric' ? 'Réduction exc.' : 'Réduction'} ${e.reducer.label.replace('Réduction ', '')}` : 'Tube';
         const base = { node, elem: e.label, ie, end, comp: compLabel, kind: fac === local ? 'tee' : e.kind };
@@ -460,7 +469,9 @@ export const rccmC = {
     if (levelD) notes.push('Niveau D : éq. (10′) évaluée aux points où la contrainte de pression P·Dₒ/(2tₙ) ne dépasse pas S_h ; éq. (10″) partout où le tube est sous pression.');
     if (Pe > 0) notes.push(`Situation d’essai : éq. (11) avec P_e = ${fr(Pe)} MPa et S_y à ${fr(tRef)} °C.`);
     notes.push('Valeurs matériaux indicatives à confirmer dans l’édition RCC-M applicable.');
-    return { rows, summary, notes, f };
+    const warnings = thin ? [`RCC-M : ${thin} point(s) avec Dₒ/tₙ > 100, hors du domaine des indices de contrainte et facteurs de flexibilité de la figure C 3680.1.`] : [];
+    if (thin) notes.push(warnings[0]);
+    return { rows, summary, notes, warnings, f };
   },
 
   /** Description des cumuls de chargements utilisés par chaque équation. */

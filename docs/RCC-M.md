@@ -105,13 +105,42 @@ choix à connaître), **non traité** (exigence absente de l'application),
 | d) Tés et piquages réduits : pour le tronçon réduit, Z = π·r′ₘ²·t_s, t_s = min(T_r, i·T_b) ; pour la tuyauterie principale, a) et c) | Même formule | conforme |
 | d) Si r′ₘ/r < 0,5, le moment du tronçon raccordé peut être pris à la surface externe de la tuyauterie principale | Moment pris à la jonction (majorant) | conforme (faculté non utilisée) |
 
-### C 3680 — Indices de contrainte et facteurs de flexibilité (texte, sans les figures)
+### C 3680 — Indices de contrainte et facteurs de flexibilité
 
 | Exigence | Application | État |
 |---|---|---|
-| a) Indices et facteurs donnés par les figures C 3680.1 et 2 | Formules du module | **à relire** (figures) |
+| a) Indices et facteurs donnés par les figures C 3680.1 et 2 | Voir le tableau suivant | — |
 | c) Valeurs à employer, sauf justification, comme minimales (indices) ou maximales (facteurs de flexibilité), pour des composants normalisés | Appliqué tel quel ; l'indice d'un té peut être imposé par l'utilisateur | conforme |
 | d) Composant non couvert par la figure C 3680.1 : i = C₂·K₂/2, avec les indices du niveau 1 (B 3680) | Non calculé ; valeur à saisir par l'utilisateur pour un té | non traité |
+
+### Figure C 3680.1 — Indices de contrainte et facteurs de flexibilité
+
+Domaine de la figure : D_o/t_n ≤ 100 (l'application signale les points au-delà).
+
+| Ligne de la figure | Application | État |
+|---|---|---|
+| Coudes à souder ou tuyauteries cintrées : h = t_n·R/r², k = 1,65/h, i = 0,9/h^(2/3) | Mêmes formules | conforme |
+| Coudes à secteurs, rapprochés (s < r(1 + tan θ)) : h = s·t_n·cot θ/(2r²) ; espacés : h = t_n(1 + cot θ)/(2r) ; k = 1,52/h^(5/6), i = 0,9/h^(2/3) | Pas de coude à secteurs | non traité |
+| Tés à souder conformes à l'ANSI B 16.9 : h = 4,4·t_n/r, k = 1, i = 0,9/h^(2/3) | Type « té forgé à souder (B16.9) » | conforme |
+| Piquages renforcés : h = (t_n + t_e/2)^(5/2)/(r·t_n^(3/2)) ; note (5) : h = 4,05·t_n/r quand t_e > 1,5·t_n | Type « té de fabrication renforcé » ; valeur de la note appliquée au-delà de 1,5·t_n | conforme (seuil mis exactement à la valeur de la note) |
+| Piquages non renforcés : h = t_n/r | Type « té de fabrication non renforcé » | conforme |
+| Piquages de la figure C 3680.2 : tuyauterie principale Z = π·R_m²·T_r, i = 0,4·(R_m/T_r)^(2/3)·(r′_m/R_m) ≥ 1,5 ; tuyauterie raccordée Z = π·r′_m²·T′_b, i = 1,5·(R_m/T_r)^(2/3)·(r′_m/R_m)^(1/2)·(T′_b/T_r)·(r′_m/r_p) ; conditions de la note (6), dont R_m/T_r ≤ 50 et r′_m/R_m ≤ 0,5 | Pas de type « piquage » à indices distincts pour le collecteur et la dérivation | non traité |
+| Soudures bout à bout : i = 1,0 si t_n > 4,75 mm et δ/t_n ≤ 0,1 ; sinon 1,0 (affleurée) ou 1,8 (brute de soudage) | Aux extrémités des réductions seulement, au choix de l'utilisateur : 1,8 (défaut) ou 1,0, sans test sur l'épaisseur | hypothèse (majorant par défaut) |
+| Soudure d'angle ou bride emmanchée soudée : 2,1 ; brasure : 2,1 ; soudure d'angle complète : 1,3 ; filetage ou bride filetée : 2,3 | Pas de composant « liaison » | non traité |
+| Joints à raccordement progressif ≤ 30° : 1,3 + 0,0036·D_o/T_n + 3,6·δ/T_n, 1,9 au plus | — | non traité |
+| Réductions concentriques (ANSI B 16.9 ou MSS SP 43) : k = 1, i = 0,5 + 0,01·α·(D₂/t₂)^(1/2), 2,0 au plus | Même formule, α en degrés, D₂ et t₂ au petit bout | conforme |
+| Tuyauteries droites ou cintres plissés : k = 5, i = 2,5 | — | non traité |
+
+| Note de la figure | Application | État |
+|---|---|---|
+| (1) r et t_n sont ceux de la tuyauterie correspondante pour les coudes et les tés | Section du tube pour les coudes (épaisseur propre du coude possible, voir note 9) ; section du collecteur pour les tés | conforme |
+| (2) i et k valent pour une flexion dans un plan quelconque et ne sont jamais inférieurs à 1 ; ils s'appliquent sur l'axe des coudes et au point d'intersection des axes des tés | Appliqué | conforme |
+| (3) Brides à une ou deux extrémités : i et k corrigés par c = h^(1/6) ou h^(1/3) | Pas de correction | non traité |
+| (5) Piquage renforcé, t_e > 1,5·t_n : h = 4,05·t_n/r | Appliqué | conforme |
+| (6) Conditions d'emploi des formules de piquage (renforcement du C 3643, axe normal, espacement, rayons de raccordement, R_m/T_r ≤ 50, r′_m/R_m ≤ 0,5) | Sans objet tant que la ligne « Piquages » n'est pas reprise | non traité |
+| (7) Réductions : α ≤ 60° et réduction concentrique ; D/t ≤ 100 aux deux bouts ; épaisseur du corps au moins égale à t₁, à t₂ dans la partie cylindrique du petit bout | Hors de ces conditions, i = 2,0 avec avertissement ; réduction excentrique : formule appliquée avec avertissement ; épaisseur du corps non contrôlée | conforme (condition c non contrôlée) |
+| (9) Les coudes moulés peuvent être bien plus épais que les tubes ; négliger cette surépaisseur peut fausser le calcul | Une épaisseur propre au coude peut être saisie (h, k, i, raideur et Z) | conforme |
+| Correction de pression de k et i des coudes | Absente de la figure ; proposée en option dans l'application (formule des codes ASME), décochée par défaut | hors code |
 
 ## Paragraphes à relire
 
@@ -119,8 +148,8 @@ choix à connaître), **non traité** (exigence absente de l'application),
 |---|---|
 | C 3641.1 (suite), C 3642 | Valeurs de y ; formule d'intrados des cintres et coudes (facteur I de l'application) |
 | C 3659 | Liaisons à brides |
+| C 3643 | Renforcement des piquages (condition a de la note 6 de la figure C 3680.1) |
 | C 3672, C 3673 | Analyse de flexibilité : module d'élasticité (à froid ou à chaud), déplacements imposés |
-| Figures C 3680.1 et 2 | Indices i et facteurs k : coudes, tés forgés ou de fabrication (plafond du renfort), réductions (notes), piquages, soudures, correction de pression, brides en extrémité de coude |
 | Annexe Z I | S, E, coefficient de dilatation, limites d'élasticité des nuances de la bibliothèque |
 
 ## Évolutions qui découlent du texte
@@ -130,13 +159,21 @@ Par ordre de priorité proposé :
 1. **Inéquation (9)** : cas de chargement « déplacement d'ancrage non
    répétitif » (déplacements imposés aux supports), vérifié par
    i·M_D/Z ≤ 3·S_c.
-2. **Amincissement des cintres** : paramètre d'amincissement garanti des
-   coudes, déduit de t_n dans les inéquations.
-3. **Terme de pression alternatif** P·d²/(D_o² − d²) (C 3651 d), en option.
-4. **Part primaire du séisme** : réduction facultative M_B = τ·M_Dyn,
+2. **Piquages de la figure C 3680.2** : type de té à indices distincts pour
+   la tuyauterie principale et la tuyauterie raccordée.
+3. **Liaisons** : indice imposé à un nœud selon le type de liaison (soudure
+   d'angle 2,1, filetage 2,3, soudure bout à bout 1,0 ou 1,8, raccordement
+   progressif), utile pour les petits diamètres emboîtés-soudés.
+4. **Amincissement des cintres** : paramètre d'amincissement garanti des
+   coudes, déduit de t_n dans les inéquations. En attendant, l'épaisseur
+   propre du coude peut recevoir l'épaisseur amincie (elle sert alors aussi au
+   calcul de h, k et i).
+5. **Coudes à brides** (facteur c de la note 3) et **coudes à secteurs**.
+6. **Terme de pression alternatif** P·d²/(D_o² − d²) (C 3651 d), en option.
+7. **Part primaire du séisme** : réduction facultative M_B = τ·M_Dyn,
    τ = √(0,1·ξ), pour un amortissement de 2 à 5 % (C 3654).
-5. **P_max** distincte de la pression de calcul pour l'inéquation (10).
-6. **Déplacements d'ancrage sismiques** (voir aussi le point 3 de
+8. **P_max** distincte de la pression de calcul pour l'inéquation (10).
+9. **Déplacements d'ancrage sismiques** (voir aussi le point 3 de
    [QUESTIONS.md](QUESTIONS.md)).
-7. **Cycles équivalents** : aide au calcul de N à partir de plusieurs
-   amplitudes de température.
+10. **Cycles équivalents** : aide au calcul de N à partir de plusieurs
+    amplitudes de température.

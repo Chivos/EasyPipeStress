@@ -59,16 +59,21 @@ analyse et dépouillement.
 ### 1.3 Tés
 
 Le té est placé au nœud de jonction de trois tubes ; il ne modifie ni la
-géométrie ni la raideur (k = 1). Son facteur d'intensification de contraintes
-(classe 2, équivalent ASME NC-3673.2, d'après les essais de Markl [3]) s'applique aux
-extrémités des trois éléments qui aboutissent au nœud, le plus pénalisant
-étant retenu si l'élément porte déjà un facteur (coude) :
+géométrie ni la raideur (k = 1). Son indice de contrainte (RCC-M, figure
+C 3680.1, d'après les essais de Markl [3]) s'applique aux extrémités des trois
+éléments qui aboutissent au nœud, le plus pénalisant étant retenu si l'élément
+porte déjà un indice (coude). Avec t_n et r du collecteur :
 
-- té forgé à souder (B16.9) : h = 4,4·eₙ/r ;
-- té de fabrication renforcé : h = (eₙ + e_r/2)^(5/2) / (eₙ^(3/2)·r) ;
-- té de fabrication non renforcé : h = eₙ/r ;
+- té à souder conforme à l'ANSI B16.9 (té forgé) : h = 4,4·t_n/r ;
+- piquage renforcé (té de fabrication renforcé) :
+  h = (t_n + t_e/2)^(5/2) / (r·t_n^(3/2)), et h = 4,05·t_n/r quand l'épaisseur
+  de renforcement t_e dépasse 1,5·t_n (note 5 de la figure) ;
+- piquage non renforcé (té de fabrication non renforcé) : h = t_n/r ;
 - i = 0,9/h^(2/3) ≥ 1, ou valeur imposée par l'utilisateur ;
 - facteur des charges primaires 0,75·i ≥ 1.
+
+La ligne « Piquages » de la même figure (figure C 3680.2 : indices distincts
+pour la tuyauterie principale et la tuyauterie raccordée) n'est pas reprise.
 
 Tronçon rigide de dérivation (option du projet, activée par défaut comme dans
 PIPESTRESS) : la dérivation est rigide de l'axe du collecteur jusqu'à sa paroi
@@ -86,8 +91,8 @@ avec la section exacte de ce point, en particulier le petit bout avec D₂, t₂
 L'axe est la droite entre les deux nœuds : l'excentricité d'une réduction
 excentrique se représente, si on le souhaite, par les composantes DX, DY, DZ.
 
-Facteurs (RCC-M C 3680, ligne « Réductions concentriques (ASME B16.9 ou MSS SP 43) »,
-notes (2) et (7), identique à ASME NC-3673.2(b)-1) : k = 1 et
+Facteurs (RCC-M, figure C 3680.1, ligne « Réductions concentriques (ANSI B 16.9
+ou MSS SP 43) », notes (2) et (7)) : k = 1 et
 i = 0,5 + 0,01·α·(D₂/t₂)^½, avec 1 ≤ i ≤ 2,0, D₂, t₂ au petit bout et α le
 demi-angle du cône en degrés (génératrice inclinée pour une excentrique). La
 formule vaut pour α ≤ 60° et D/t ≤ 100 aux deux extrémités ; hors de ce
@@ -97,8 +102,11 @@ tan α = (D₁ − D₂)/(2L) pour une concentrique, (D₁ − D₂)/L pour une 
 (cône occupant toute la longueur ; saisir α quand la partie conique est plus
 courte que le face-à-face). Soudures bout à bout aux deux extrémités : brutes de
 soudage par défaut (i = 1,8, comme PIPESTRESS), sur les extrémités de tous les
-éléments qui aboutissent à ces nœuds, ou arasées (i = 1,0). Un coude ne peut pas être placé directement
-contre une réduction.
+éléments qui aboutissent à ces nœuds, ou arasées (i = 1,0). La figure C 3680.1
+donne i = 1,0 à une soudure bout à bout, même brute, dès que t_n > 4,75 mm et
+que le défaut d'alignement ne dépasse pas 0,1·t_n ; le défaut d'alignement
+n'étant pas connu du modèle, le choix reste à l'utilisateur. Un coude ne peut
+pas être placé directement contre une réduction.
 
 ### 1.5 Robinets
 
@@ -370,9 +378,8 @@ chaud, déplacements imposés compris). La somme M_A + M_B des moments résultan
 est conservative.
 
 > **Avertissement.** Les paragraphes relus sur le texte sont listés dans
-> [RCC-M.md](RCC-M.md) ; les indices et facteurs (figures C 3680.1 et 2) et
-> l'analyse de flexibilité (C 3672) suivent encore la formulation historique
-> de la classe 2 et restent à confirmer.
+> [RCC-M.md](RCC-M.md) ; l'analyse de flexibilité (C 3672), la suite du
+> C 3641 et les brides (C 3659) restent à relire.
 > Les propriétés matériaux fournies sont indicatives : à remplacer par celles
 > de l'annexe Z I.
 
@@ -558,9 +565,10 @@ Points vérifiés et corrigés lors de l'audit :
   résultants (conservatif) ; M_c calculé avec E à froid.
 
 Relus sur le texte de l'édition 2012, modificatif 2015 : C 3641.1 (formule de
-l'épaisseur) et C 3651 à C 3658 — inéquations (6), (7), (8), (10) aux niveaux
-B, C et D, tableau du facteur f et module Z confirmés ; inéquations (10′),
-(10″) du niveau D et (11) de la situation d'essai ajoutées. Le détail, les
+l'épaisseur), C 3651 à C 3658 et C 3680 avec ses figures — inéquations (6),
+(7), (8), (10) aux niveaux B, C et D, tableau du facteur f, module Z, indices
+des coudes, tés, piquages et réductions confirmés ; inéquations (10′), (10″)
+du niveau D et (11) de la situation d'essai ajoutées. Le détail, les
 paragraphes restant à relire et les exigences non traitées (inéquation (9) du
 déplacement d'ancrage non répétitif, terme de pression alternatif,
 amincissement des cintres, déplacements d'ancrage sismiques, brides) sont

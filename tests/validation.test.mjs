@@ -852,12 +852,32 @@ test('Température de référence 0 °C prise en compte (et non remplacée par 2
   near(nodeDisp(runAnalysis(m), 'T1', '2')[0], 12e-6 * 80 * 1000, 1e-6, 'saisie vide : 20 °C');
 });
 
-test('Té de fabrication renforcé : renfort pris en compte jusqu’à 1,5 e', () => {
+test('RCC-M, figure C 3680.1 : piquage renforcé, h = 4,05 t_n/r au-delà de t_e = 1,5 t_n (note 5)', () => {
   const sec = pipeSection({ od: 168.3, t: 7.11 });
-  const i = (pad) => componentFactors({ kind: 'tee', teeType: 'reinforced', pad, sec }).i;
-  near(i(7.11), 0.9 / ((7.11 * 1.5) ** 2.5 / (7.11 ** 1.5 * sec.rm)) ** (2 / 3), 1e-12, 'renfort = e');
-  near(i(30), i(1.5 * 7.11), 1e-12, 'renfort plafonné à 1,5 e');
-  near(componentFactors({ kind: 'tee', teeType: 'reinforced', pad: 30, sec }).h, (1.75 ** 2.5 * 7.11) / sec.rm, 1e-12, 'h ≈ 4 e/r');
+  const f = (pad) => componentFactors({ kind: 'tee', teeType: 'reinforced', pad, sec });
+  near(f(7.11).i, 0.9 / ((7.11 * 1.5) ** 2.5 / (7.11 ** 1.5 * sec.rm)) ** (2 / 3), 1e-12, 'renfort = t_n');
+  near(f(1.5 * 7.11).h, (1.75 ** 2.5 * 7.11) / sec.rm, 1e-12, 't_e = 1,5 t_n : formule générale');
+  near(f(30).h, (4.05 * 7.11) / sec.rm, 1e-12, 't_e > 1,5 t_n : h = 4,05 t_n/r');
+  // la valeur de la note prolonge la formule générale (1,75^2,5 = 4,051)
+  near(f(30).i, f(1.5 * 7.11).i, 3e-4, 'continuité au seuil');
+  // tés à souder ANSI B16.9 et piquages non renforcés
+  near(componentFactors({ kind: 'tee', teeType: 'welding', sec }).h, (4.4 * 7.11) / sec.rm, 1e-12, 'té à souder');
+  near(componentFactors({ kind: 'tee', teeType: 'unreinforced', sec }).h, 7.11 / sec.rm, 1e-12, 'piquage non renforcé');
+});
+
+test('RCC-M, figure C 3680.1 : domaine D_o/t_n ≤ 100 signalé', () => {
+  const build = (t) => {
+    const m = setup({ density: 7850, maxLen: 500 });
+    m.sections[0].od = 508;
+    m.sections[0].t = t;
+    m.components = ensureIds({ components: [pipe('1', '2', 2000, 0, 0), sup('1', 'anchor')] }).components;
+    m.loadCases = [{ id: 'W', type: 'weight', enabled: true }];
+    return runAnalysis(m);
+  };
+  assert.ok(!build(6.35).warnings.some((w) => /figure C 3680\.1/.test(w)), 'D_o/t_n = 80');
+  const thin = build(4.78);
+  assert.ok(508 / 4.78 > 100);
+  assert.ok(thin.warnings.some((w) => /Dₒ\/tₙ > 100.*figure C 3680\.1/.test(w)), 'D_o/t_n = 106');
 });
 
 test('Contrôle de Sturm : nombre de modes sous une fréquence, modes doubles compris', async () => {

@@ -107,22 +107,34 @@ manquantes lues :
 - paragraphe qui impose le module à froid pour l'étendue de dilatation
   (multiplication par Ec/Eh) : attendu au C 3672, non lu.
 
-### 6. RCC-M : renfort des tés de fabrication — texte manquant
+### 6. RCC-M : renfort des tés de fabrication — résolu
 
-Le renfort est plafonné à 1,5·e dans la formule de h, soit h = 4,05·e/r à
-l'extrême. L'ASME B31.3 (tableau D300, note 10) donne h = 4·e/r au-delà de
-1,5·e, soit moins de 1 % d'écart sur i. À contrôler sur la note correspondante
-du tableau des facteurs du RCC-M.
+La note (5) de la figure C 3680.1 donne h = 4,05·t_n/r quand l'épaisseur de
+renforcement dépasse 1,5·t_n. C'est la valeur appliquée.
 
-### 7. RCC-M : réductions — texte manquant
+### 7. RCC-M : réductions — résolu
 
-Les notes (2) et (7) de la ligne « Réductions concentriques » du tableau des
-indices (figure C 3680.1) n'ont pas été vues. Hypothèses retenues : α ≤ 60° et D/t ≤ 100, sinon i = 2,0.
+Les notes (2) et (7) de la figure C 3680.1 confirment les hypothèses : i au
+moins égal à 1, formule valable pour une réduction concentrique avec α ≤ 60° et
+D/t ≤ 100 aux deux bouts, 2,0 au plus. L'épaisseur du corps de la réduction
+(condition c de la note 7) n'est pas contrôlée.
+
+### 7 bis. RCC-M : soudures bout à bout — à décider
+
+La figure C 3680.1 donne i = 1,0 à une soudure bout à bout, même brute de
+soudage, dès que t_n > 4,75 mm et que le défaut d'alignement ne dépasse pas
+0,1·t_n ; i = 1,8 pour une soudure brute si t_n ≤ 4,75 mm ou si le défaut est
+plus grand. L'application applique 1,8 par défaut aux soudures des réductions
+(comme PIPESTRESS), quelle que soit l'épaisseur, ou 1,0 au choix de
+l'utilisateur. À décider : garder ce majorant par défaut, ou appliquer la
+règle d'épaisseur du code (les cas comparés à PIPESTRESS changeraient).
 
 ### 8. RCC-M : type « piquage » — évolution
 
-Les tés sont forgés, renforcés ou non renforcés. Un type « piquage » distinct
-(avec distinction collecteur / dérivation) n'existe pas.
+Les tés sont forgés, renforcés ou non renforcés. La ligne « Piquages » de la
+figure C 3680.1 (géométrie de la figure C 3680.2) donne des indices distincts
+pour la tuyauterie principale et la tuyauterie raccordée ; les formules sont
+relevées dans [RCC-M.md](RCC-M.md). Type à ajouter.
 
 ### 9. ASME B31.3 : facteur f et contrainte occasionnelle — à décider
 
@@ -142,8 +154,9 @@ sont utilisées telles quelles. Pistes : une colonne par code, ou un calcul de f
 
 - Fluage (σ₅) et mouvement d'ancrage unique non répété (σ₆) : EN 13480-3 et
   CODETI.
-- Brides aux extrémités des coudes, coudes à onglets ou à sections, tés
-  extrudés, piquages forgés : les trois codes.
+- Brides aux extrémités des coudes, coudes à secteurs, tés extrudés, piquages
+  forgés : les trois codes (pour le RCC-M, formules relevées dans
+  [RCC-M.md](RCC-M.md)).
 - Épaisseur minimale du CODETI (section C2, texte non disponible).
 - EN 13480-3 : amendements postérieurs à la version 1 (A4:2021, édition 2024) ;
   ASME B31.3 : éditions 2020 et suivantes (facteurs B31J).
