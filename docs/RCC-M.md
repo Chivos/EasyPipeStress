@@ -144,7 +144,9 @@ choix à connaître), **non traité** (exigence absente de l'application),
 | C 3673.2 e) Calculs de flexibilité avec les dimensions nominales | Dimensions nominales | conforme |
 | C 3673.3 Précontrainte à froid : aucun bénéfice sur l'amplitude des contraintes ; réduction possible des efforts sur les équipements | Pas de précontrainte à froid | non traité |
 | C 3673.4 a) Réactions à chaud R_h = (1 − 2C/3)·(E_h/E_c)·R, R étant la réaction du calcul fait avec E_c | Sans précontrainte (C = 0) : R_h = (E_h/E_c)·R. Module à chaud (défaut) : réactions calculées directement avec E_h, élément par élément ; module à froid : réactions R, majorantes | conforme pour C = 0 |
-| C 3673.4 a) Réactions à froid R_c = max(C·R ; (1 − (S_h/S_E)·(E_c/E_h))·R), si (S_h/S_E)·(E_c/E_h) < 1 | Non calculées | non traité (suite du paragraphe non lue) |
+| C 3673.4 a) Réactions à froid R_c = max(C·R ; (1 − (S_h/S_E)·(E_c/E_h))·R), si (S_h/S_E)·(E_c/E_h) < 1 ; C facteur de précontrainte à froid (0 sans précontrainte, 1 pour 100 %), S_E contrainte de dilatation calculée, R réaction maximale de l'amplitude de dilatation calculée avec E_c | Non calculées : la réaction à froid après relaxation n'est pas donnée | non traité |
+| C 3673.4 b) Précontraintes inégales selon les directions : (11) et (12) inapplicables, analyse d'ensemble avec au plus 2/3 de la précontrainte pour les réactions à chaud | Pas de précontrainte à froid | non traité |
+| C 3673.5 Les déplacements sont déterminés pour évaluer les déplacements empêchés et calculer les supports ; les réactions ne dépassent pas ce que les matériels connectés supportent | Déplacements et efforts sur supports fournis par cas et par combinaison ; la comparaison aux efforts admissibles des matériels reste à l'utilisateur | conforme (résultats fournis) |
 
 ### C 3680 — Indices de contrainte et facteurs de flexibilité
 
@@ -189,7 +191,6 @@ Domaine de la figure : D_o/t_n ≤ 100 (l'application signale les points au-del�
 |---|---|
 | C 3643 | Renforcement des piquages (condition a de la note 6 de la figure C 3680.1) |
 | C 3659 | Liaisons à brides |
-| C 3673.4 (suite) | Définition du facteur C de précontrainte à froid, réactions à froid |
 | Annexe Z I | S (tableaux Z I 1.x), coefficient de dilatation (Z I 7.0), E (Z I 8.0), limites d'élasticité des nuances de la bibliothèque |
 
 ## Évolutions qui découlent du texte
@@ -218,3 +219,5 @@ Par ordre de priorité proposé :
    [QUESTIONS.md](QUESTIONS.md)).
 10. **Cycles équivalents** : aide au calcul de N à partir de plusieurs
     amplitudes de température.
+11. **Réactions à froid après relaxation** (C 3673.4, formule (12)) et
+    précontrainte à froid.
