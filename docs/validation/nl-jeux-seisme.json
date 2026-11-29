@@ -1,0 +1,524 @@
+{
+ "version": 1,
+ "meta": {
+  "title": "Cas « NL-JEUX-SEISME » – jeux dissymétriques, butées à un seul sens, séisme",
+  "author": "",
+  "notes": "Modèle jumeau du jeu de données docs/validation/nl-jeux-seisme.fre. Solveur non linéaire. P265GH, 300 °C, 3 MPa, eau, sans calorifuge. Supports de raideur 1000 kN/mm : B1 appui et bridage (0/2), B2 butée du côté +X (−/4), B3 appui 3 mm sous le tube (3/−), B4 butée X à jeux 2/8. Séisme : spectre d’essai identique dans les trois directions, SRSS, sans masse manquante, modes jusqu’à 100 Hz."
+ },
+ "settings": {
+  "vertical": "Z",
+  "tRef": 20,
+  "meshMaxLength": 500,
+  "bendDivisionAngle": 10,
+  "shear": true,
+  "checkThickness": false,
+  "allowances": false,
+  "bendInnerPoints": false,
+  "thermalModulus": "hot",
+  "teeRigidBranch": true,
+  "solver": "nonlinear"
+ },
+ "materials": [
+  {
+   "id": "Z2CN18-10",
+   "name": "Z2CN18-10 (X2CrNi18-9, ~304L) – valeurs indicatives",
+   "density": 7900,
+   "nu": 0.3,
+   "table": [
+    {
+     "T": 20,
+     "E": 197000,
+     "alpha": 15.3,
+     "S": 115,
+     "Sy": 172
+    },
+    {
+     "T": 100,
+     "E": 191000,
+     "alpha": 16,
+     "S": 115,
+     "Sy": 145
+    },
+    {
+     "T": 150,
+     "E": 187000,
+     "alpha": 16.4,
+     "S": 115,
+     "Sy": 131
+    },
+    {
+     "T": 200,
+     "E": 184000,
+     "alpha": 16.8,
+     "S": 108,
+     "Sy": 121
+    },
+    {
+     "T": 250,
+     "E": 180000,
+     "alpha": 17.2,
+     "S": 102,
+     "Sy": 114
+    },
+    {
+     "T": 300,
+     "E": 176000,
+     "alpha": 17.5,
+     "S": 98,
+     "Sy": 108
+    },
+    {
+     "T": 350,
+     "E": 172000,
+     "alpha": 17.8,
+     "S": 94,
+     "Sy": 104
+    }
+   ]
+  },
+  {
+   "id": "Z2CND17-12",
+   "name": "Z2CND17-12 (X2CrNiMo17-12-2, ~316L) – valeurs indicatives",
+   "density": 7950,
+   "nu": 0.3,
+   "table": [
+    {
+     "T": 20,
+     "E": 197000,
+     "alpha": 15.3,
+     "S": 115,
+     "Sy": 172
+    },
+    {
+     "T": 100,
+     "E": 191000,
+     "alpha": 16,
+     "S": 115,
+     "Sy": 147
+    },
+    {
+     "T": 150,
+     "E": 187000,
+     "alpha": 16.4,
+     "S": 115,
+     "Sy": 134
+    },
+    {
+     "T": 200,
+     "E": 184000,
+     "alpha": 16.8,
+     "S": 112,
+     "Sy": 123
+    },
+    {
+     "T": 250,
+     "E": 180000,
+     "alpha": 17.2,
+     "S": 107,
+     "Sy": 116
+    },
+    {
+     "T": 300,
+     "E": 176000,
+     "alpha": 17.5,
+     "S": 102,
+     "Sy": 110
+    },
+    {
+     "T": 350,
+     "E": 172000,
+     "alpha": 17.8,
+     "S": 99,
+     "Sy": 106
+    }
+   ]
+  },
+  {
+   "id": "P265GH",
+   "name": "P265GH (acier au carbone) – valeurs indicatives",
+   "density": 7850,
+   "nu": 0.3,
+   "table": [
+    {
+     "T": 20,
+     "E": 203000,
+     "alpha": 11.2,
+     "S": 118,
+     "Sy": 265
+    },
+    {
+     "T": 100,
+     "E": 198000,
+     "alpha": 11.7,
+     "S": 118,
+     "Sy": 226
+    },
+    {
+     "T": 150,
+     "E": 195000,
+     "alpha": 12.1,
+     "S": 118,
+     "Sy": 213
+    },
+    {
+     "T": 200,
+     "E": 191000,
+     "alpha": 12.5,
+     "S": 118,
+     "Sy": 192
+    },
+    {
+     "T": 250,
+     "E": 188000,
+     "alpha": 12.9,
+     "S": 118,
+     "Sy": 171
+    },
+    {
+     "T": 300,
+     "E": 184000,
+     "alpha": 13.3,
+     "S": 118,
+     "Sy": 154
+    },
+    {
+     "T": 350,
+     "E": 180000,
+     "alpha": 13.6,
+     "S": 116,
+     "Sy": 141
+    }
+   ]
+  }
+ ],
+ "sections": [
+  {
+   "id": "DN200",
+   "name": "DN200 (219,1 × 8,18)",
+   "od": 219.1,
+   "t": 8.18,
+   "millTol": 12.5,
+   "corrosion": 0,
+   "fluidDensity": 1000,
+   "insulThk": 0,
+   "insulDensity": 0
+  }
+ ],
+ "nodeCoords": [
+  {
+   "node": "10",
+   "x": 0,
+   "y": 0,
+   "z": 0
+  }
+ ],
+ "components": [
+  {
+   "type": "pipe",
+   "n1": "10",
+   "n2": "20",
+   "dx": 0,
+   "dy": 0,
+   "dz": 3000,
+   "section": "DN200",
+   "material": "P265GH",
+   "T1": 300,
+   "P1": 3,
+   "id": "c1"
+  },
+  {
+   "type": "pipe",
+   "n1": "20",
+   "n2": "30",
+   "dx": 2500,
+   "dy": 0,
+   "dz": 0,
+   "section": "DN200",
+   "material": "P265GH",
+   "T1": 300,
+   "P1": 3,
+   "id": "c2"
+  },
+  {
+   "type": "pipe",
+   "n1": "30",
+   "n2": "40",
+   "dx": 3500,
+   "dy": 0,
+   "dz": 0,
+   "section": "DN200",
+   "material": "P265GH",
+   "T1": 300,
+   "P1": 3,
+   "id": "c3"
+  },
+  {
+   "type": "pipe",
+   "n1": "40",
+   "n2": "50",
+   "dx": 0,
+   "dy": 2000,
+   "dz": 0,
+   "section": "DN200",
+   "material": "P265GH",
+   "T1": 300,
+   "P1": 3,
+   "id": "c4"
+  },
+  {
+   "type": "pipe",
+   "n1": "50",
+   "n2": "60",
+   "dx": 0,
+   "dy": 3000,
+   "dz": 0,
+   "section": "DN200",
+   "material": "P265GH",
+   "T1": 300,
+   "P1": 3,
+   "id": "c5"
+  },
+  {
+   "type": "bend",
+   "node": "20",
+   "radiusType": "",
+   "radius": 305,
+   "t": "",
+   "divisions": "",
+   "id": "c6"
+  },
+  {
+   "type": "bend",
+   "node": "40",
+   "radiusType": "",
+   "radius": 305,
+   "t": "",
+   "divisions": "",
+   "id": "c7"
+  },
+  {
+   "type": "support",
+   "node": "10",
+   "kind": "anchor",
+   "label": "PF1",
+   "id": "c8"
+  },
+  {
+   "type": "support",
+   "node": "60",
+   "kind": "anchor",
+   "label": "PF2",
+   "id": "c12"
+  },
+  {
+   "type": "support",
+   "node": "30",
+   "kind": "custom",
+   "dofs": "DZ",
+   "stiffness": 1000000,
+   "gap": "0/2",
+   "preload": "",
+   "imposed": "",
+   "friction": "",
+   "label": "B1",
+   "id": "c13"
+  },
+  {
+   "type": "support",
+   "node": "30",
+   "kind": "custom",
+   "dofs": "DX",
+   "stiffness": 1000000,
+   "gap": "-/4",
+   "preload": "",
+   "imposed": "",
+   "friction": "",
+   "label": "B2",
+   "id": "c14"
+  },
+  {
+   "type": "support",
+   "node": "50",
+   "kind": "custom",
+   "dofs": "DZ",
+   "stiffness": 1000000,
+   "gap": "3/-",
+   "preload": "",
+   "imposed": "",
+   "friction": "",
+   "label": "B3",
+   "id": "c15"
+  },
+  {
+   "type": "support",
+   "node": "50",
+   "kind": "custom",
+   "dofs": "DX",
+   "stiffness": 1000000,
+   "gap": "2/8",
+   "preload": "",
+   "imposed": "",
+   "friction": "",
+   "label": "B4",
+   "id": "c16"
+  }
+ ],
+ "loadCases": [
+  {
+   "id": "W",
+   "type": "weight",
+   "label": "Poids propre",
+   "enabled": true,
+   "fluid": true,
+   "insulation": true
+  },
+  {
+   "id": "P",
+   "type": "pressure",
+   "label": "Pression",
+   "enabled": true
+  },
+  {
+   "id": "T1",
+   "type": "thermal",
+   "label": "Dilatation thermique",
+   "enabled": true
+  },
+  {
+   "id": "S1",
+   "type": "seismic",
+   "label": "Séisme",
+   "enabled": true,
+   "levels": [
+    {
+     "level": "B",
+     "enabled": true,
+     "factor": 1
+    },
+    {
+     "level": "C",
+     "enabled": true,
+     "factor": 1
+    },
+    {
+     "level": "D",
+     "enabled": true,
+     "factor": 1
+    }
+   ],
+   "method": "spectral",
+   "damping": 5,
+   "cutoff": 100,
+   "modal": "SRSS",
+   "directional": "SRSS",
+   "missingMass": false,
+   "rigid": "none",
+   "maxModes": 300,
+   "spectra": {
+    "X": {
+     "factor": 1,
+     "points": [
+      [
+       0.5,
+       0.1
+      ],
+      [
+       3,
+       0.6
+      ],
+      [
+       12,
+       0.6
+      ],
+      [
+       25,
+       0.25
+      ],
+      [
+       33,
+       0.2
+      ],
+      [
+       100,
+       0.2
+      ]
+     ]
+    },
+    "Y": {
+     "factor": 1,
+     "points": [
+      [
+       0.5,
+       0.1
+      ],
+      [
+       3,
+       0.6
+      ],
+      [
+       12,
+       0.6
+      ],
+      [
+       25,
+       0.25
+      ],
+      [
+       33,
+       0.2
+      ],
+      [
+       100,
+       0.2
+      ]
+     ]
+    },
+    "Z": {
+     "factor": 1,
+     "points": [
+      [
+       0.5,
+       0.1
+      ],
+      [
+       3,
+       0.6
+      ],
+      [
+       12,
+       0.6
+      ],
+      [
+       25,
+       0.25
+      ],
+      [
+       33,
+       0.2
+      ],
+      [
+       100,
+       0.2
+      ]
+     ]
+    }
+   },
+   "staticAcc": {
+    "X": 1.5,
+    "Y": 1.5,
+    "Z": 1
+   },
+   "dampingLaw": "constant",
+   "interp": "linear",
+   "sameHorizontal": true
+  }
+ ],
+ "code": {
+  "id": "rccm-c",
+  "params": {
+   "cycles": 7000,
+   "pressureCorrection": false,
+   "testPressure": ""
+  }
+ }
+}

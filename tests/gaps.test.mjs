@@ -211,3 +211,26 @@ test('support à ressort : courses basse et haute indépendantes', () => {
   assert.deepEqual(status(onlyDown), [['stopLow'], ['free']]);
   near(tip(onlyDown, 2), ((delta - f) * KB) / (KB + k), 1e-4, 'montée libre sur le ressort');
 });
+
+test('cas de comparaison « NL-JEUX-SEISME » : chaque support change d’état entre le poids seul et le service', async () => {
+  // modèle jumeau du jeu de données docs/validation/nl-jeux-seisme.fre ; valeurs de la fiche des valeurs attendues
+  const fs = await import('node:fs');
+  const model = normalizeModel(JSON.parse(fs.readFileSync(new URL('../docs/validation/nl-jeux-seisme.json', import.meta.url), 'utf8')));
+  const r = runAnalysis(model);
+  const [cold, service] = r.nonlinear.states;
+  const of = (st) => Object.fromEntries(st.contacts.map((c, i) => [r.mesh.supports[r.nonlinear.contacts[i].support].label, c]));
+  const c = of(cold);
+  const s = of(service);
+  // poids seul : seul l'appui B1 porte ; l'appui B3, placé 3 mm sous le tube, n'est pas atteint (flèche de 2,44 mm)
+  assert.deepEqual(Object.values(c).map((x) => x.status), ['closedMinus', 'open', 'open', 'open']);
+  near(c.B1.force, -6210, 2e-3, 'B1 à froid');
+  near(c.B3.d, -2.441, 2e-3, 'flèche au droit de B3');
+  // service : bridage de B1 à +2 mm, butée B2 à +4 mm, appui B3 à −3 mm, butée B4 du côté +X à 8 mm (et non 2 mm)
+  assert.deepEqual(Object.values(s).map((x) => x.status), ['closedPlus', 'closedPlus', 'closedMinus', 'closedPlus']);
+  for (const [label, d, f] of [['B1', 2, 3521], ['B2', 4, 1592], ['B3', -3, -4511], ['B4', 8, 4288]]) {
+    near(s[label].d, d, 3e-3, `${label} : déplacement au contact`);
+    near(s[label].force, f, 3e-3, `${label} : effort`);
+  }
+  // modal et séisme : les quatre supports sont actifs, sans jeu (premier mode à 9,55 Hz ; 7,5 Hz si B1 seul l'était)
+  near(r.modal.modes[0].freq, 9.552, 2e-3, 'premier mode');
+});

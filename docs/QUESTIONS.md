@@ -205,8 +205,10 @@ sur le calcul statique non linéaire de PIPESTRESS (aide en ligne).
   − et + suivent les axes globaux, comme D1 et D2 d'une carte NRST dont la
   direction est donnée dans le sens positif.
 - **Reste à faire** : comparaison avec PIPESTRESS sur le cas « appui qui décolle,
-  jeu rattrapé », sans puis avec frottement (jeux de données et valeurs attendues
-  prêts).
+  jeu rattrapé », sans puis avec frottement, et sur le cas « NL-JEUX-SEISME »
+  (jeux différents de chaque côté, séisme avec supports non linéaires, modal au
+  module à chaud) ; jeux de données et valeurs attendues prêts dans
+  [validation/](validation/README.md).
 - **Limites** : un seul cas de poids actif, forces nodales en linéaire ;
   frottement compté depuis la position de montage dans chaque état, sans retour
   à froid ; séisme sans frottement.
