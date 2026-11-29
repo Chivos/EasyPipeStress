@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { normalizeModel } from '../src/core/model.js';
 import { runAnalysis } from '../src/analysis.js';
 import { spectrumAt } from '../src/fem/spectral.js';
-import { nureg1677p1, nureg1677p2, bm3, sdll14 } from '../src/core/examples-validation.js';
+import { nureg1677p1, nureg1677p2, nureg1677p5, bm3, sdll14 } from '../src/core/examples-validation.js';
 
 const run = (m) => runAnalysis(normalizeModel(JSON.parse(JSON.stringify(m))));
 const within = (v, ref, tol, msg) => assert.ok(Math.abs(v / ref - 1) < tol, `${msg} : ${v} / ${ref}`);
@@ -75,6 +75,30 @@ test('NUREG/CR-1677 vol. 1, problème 2 : fréquences, double symétrie, déplac
   within(grouped(modal('7', 1)), 2.52e-3, 0.01, 'vertical nœud 7, modes regroupés');
   // les composantes horizontales ne dépendent que d'un mode : le regroupement ne les change pas
   within(grouped(modal('7', 0)), u('7', 0), 1e-3, 'horizontal inchangé');
+});
+
+test('NUREG/CR-1677 vol. 1, problème 5 : onze fréquences et déplacements d’une ligne à deux robinets', () => {
+  const r = run(nureg1677p5());
+  const f = r.modal.modes.map((x) => x.freq);
+  // fréquences du rapport (EPIPE) : la septième est à 1 % (22,34 contre 22,58 Hz), les autres à moins de 0,7 %
+  const nrc = [4.04, 4.26, 9.12, 11.12, 17.11, 18.17, 22.58, 27.19, 28.01, 37.98, 40.97];
+  nrc.forEach((v, k) => within(f[k], v, k === 6 ? 0.011 : 0.007, `mode ${k + 1} (rapport)`));
+  assert.ok(Math.sqrt(nrc.reduce((s, v, k) => s + (f[k] / v - 1) ** 2, 0) / nrc.length) < 0.005, 'écart quadratique sur les onze fréquences');
+  // fréquences du manuel de vérification de ROHR2, dont le modèle a fourni les données
+  [4.03, 4.26, 9.12, 11.19, 17.07, 18.15, 22.36, 27.31, 28.06, 38.16, 41.03].forEach((v, k) => within(f[k], v, 0.006, `mode ${k + 1} (ROHR2)`));
+  const S = r.cases[0];
+  assert.equal(S.info.modesUsed, 11, 'onze modes retenus (le douzième est à 49,6 Hz)');
+  assert.ok(f[11] > 49 && f[11] < 50);
+  // tube sans masse : la masse du modèle est celle des quatorze masses ponctuelles (38,53 lb·s²/in)
+  within(r.modal.totalMass[0], 38.53231 * 0.17512684, 1e-5, 'masse totale (t)');
+  // déplacements du rapport (in) aux nœuds 8 (B7B), 15 et 23 ; composante verticale Y à 1 % près
+  const u = (n, d) => S.u[r.mesh.nodeIndex.get(n) * 6 + d] / IN;
+  for (const [n, ref] of [['B7B', [8.933e-2, 9.116e-3, 4.588e-2]], ['15', [4.878e-2, 3.149e-2, 2.805e-2]], ['23', [2.873e-3, 4.484e-3, 9.589e-3]]]) {
+    ref.forEach((v, d) => within(u(n, d), v, d === 1 ? 0.012 : 0.006, `déplacement ${n} ${'XYZ'[d]}`));
+  }
+  // les coudes B6 et B7 se suivent sans partie droite : un seul nœud au raccord, qui porte masse et appui
+  assert.ok(r.mesh.nodes.some((n) => n.label === 'B6B') && !r.mesh.nodes.some((n) => n.label === 'B7A'));
+  assert.equal(r.mesh.nodeIndex.get('B7A') ?? r.mesh.nodeIndex.get('B6B'), r.mesh.nodeIndex.get('B6B'));
 });
 
 test('NUREG/CR-6645, ligne BM3 : 14 fréquences et réactions (SRSS + masse manquante)', () => {

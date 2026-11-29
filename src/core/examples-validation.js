@@ -146,6 +146,106 @@ export function nureg1677p2() {
 }
 
 /**
+ * NUREG/CR-1677 vol. 1, problème 5 : ligne réelle entre deux ancrages, en tube de 14 in puis de
+ * 12,75 in à paroi épaisse, dix coudes, deux robinets avec leur tige, cinq supports intermédiaires ;
+ * quatorze masses ponctuelles (tube sans masse répartie), spectre propre au problème, facteurs
+ * 1 / 0,667 / 1, onze modes, SRSS des modes et des directions, sans masse manquante.
+ * Les robinets sont des tubes épais dont le module est multiplié par trois (pratique de l'époque).
+ * Données relevées dans le modèle du manuel de vérification de ROHR2 (SIGMA Ingenieurgesellschaft,
+ * fichier Problem5_1) : cotes en pieds arrondis au millième, masses, raideurs et spectre.
+ * Trois points ne s'y lisent pas et ont été fixés en comparant les fréquences à celles du rapport
+ * (écart quadratique de 0,4 % pour la combinaison retenue, plus de 1,2 % pour les autres) :
+ *  - le module de 26,2·10⁶ psi va à la ligne de 14 in, celui de 25,2·10⁶ psi au tube épais de 12,75 in ;
+ *  - l'appui raide du nœud 18 bloque Y et Z, celui du nœud 7 bloque Y ;
+ *  - le module des robinets est pris à trois fois 26,2·10⁶ psi (effet inférieur à 0,1 %).
+ * Repères : nœuds du rapport, sauf sur les coudes, où chaque coude porte le numéro de son premier
+ * nœud (coude B4 : nœuds 4 = B4A et 5 = B4B). Les coudes B6 et B7 se suivent sans partie droite :
+ * le nœud 7 est B6B. De même 2 = B2A, 3 = B2B, 6 = B6A, 8 = B7B, 9 = B9A, 10 = B9B, 13 = B13A,
+ * 14 = B13B, 16 = B16A, 17 = B16B, 30 = B30A, 31 = B30B, 32 = B32A. Axes du rapport (Y vertical).
+ */
+export function nureg1677p5() {
+  const m = emptyModel();
+  m.meta.title = 'NUREG/CR-1677 vol. 1, problème 5 – ligne à deux robinets';
+  m.meta.notes =
+    'Benchmark NRC (BNL, 1980), tiré d’une ligne réelle. Tube 14" × 0,438" puis 12,75" × 1,312", dix coudes, deux robinets (tubes épais à module triplé) avec leur tige, ancrages aux nœuds 1 et 33, ' +
+    'appuis raides aux nœuds 7 (Y) et 18 (Y, Z), ressorts verticaux aux nœuds 13, 25 et 31 ; tube sans masse, 14 masses ponctuelles. Spectre du problème (interpolation linéaire en période), facteurs X = 1, Y = 0,667, Z = 1 ; 11 modes, SRSS, sans masse manquante. ' +
+    'Références : fréquences 4,04 / 4,26 / 9,12 / 11,12 / 17,11 / 18,17 / 22,58 / 27,19 / 28,01 / 37,98 / 40,97 Hz ; déplacements des nœuds 8 (B7B), 15 et 23. Nœuds des coudes : 4 = B4A, 5 = B4B, 7 = B6B, etc. ' +
+    'La vérification RCC-M n’a pas de sens ici (contrainte admissible fictive).';
+  m.settings = { ...m.settings, vertical: 'Y', meshMaxLength: 5000, bendDivisionAngle: 5 };
+  m.materials = [
+    material('NRC5A', 'Ligne de 14" (E = 26,2·10⁶ psi, sans masse)', 26.2e6 * PSI, 0),
+    material('NRC5B', 'Tube épais de 12,75" et tiges (E = 25,2·10⁶ psi, sans masse)', 25.2e6 * PSI, 0),
+    material('NRC5V', 'Corps de robinet (module triplé : 78,6·10⁶ psi, sans masse)', 78.6e6 * PSI, 0),
+  ];
+  m.sections = [
+    section('T14', 'Tube 14" × 0,438"', 14 * IN, 0.438 * IN),
+    section('T12', 'Tube 12,75" × 0,375"', 12.75 * IN, 0.375 * IN),
+    section('T12E', 'Tube 12,75" × 1,312"', 12.75 * IN, 1.312 * IN),
+    section('TIGE', 'Tige de robinet 12,75" × 2"', 12.75 * IN, 2 * IN),
+  ];
+  // coordonnées (in) des nœuds et des sommets de coudes (B…)
+  const P = {
+    1: [0, 0, 0], B2: [21, 0, -4.92], B4: [47.4, 0, -4.92], B6: [47.4, 0, -100.92], B7: [89.4, 0, -100.92], B9: [89.4, 0, -4.92],
+    11: [146.4, 0, -4.92], 12: [206.4, 0, -4.92], B13: [266.4, 0, -4.92], 15: [266.4, 0, -72.48], B16: [266.4, 0, -96.48],
+    18: [323.28, -13.68, -154.56], 19: [327.96, -14.76, -159.36], 20: [336.816, -16.944, -168.396], B20: [342.144, -18.264, -173.856],
+    21: [349.884, -18.264, -173.856], 22: [370.884, -18.264, -173.856], 23: [370.884, 30.696, -173.856], 24: [391.884, -18.264, -173.856],
+    25: [404.844, -18.264, -173.856], 26: [417.804, -18.264, -173.856], 27: [438.804, -18.264, -173.856], 28: [438.804, 30.696, -173.856],
+    29: [459.804, -18.264, -173.856], B30: [479.808, -18.264, -173.856], B32: [519.84, -18.264, -215.04], 33: [519.84, -0.264, -215.04],
+  };
+  // tubes : [de, à, section, matériau] ; les nœuds 20 et 21 sont les points de tangence du coude B20
+  const line = [
+    ['1', 'B2', 'T14', 'NRC5A'], ['B2', 'B4', 'T14', 'NRC5A'], ['B4', 'B6', 'T14', 'NRC5A'], ['B6', 'B7', 'T14', 'NRC5A'], ['B7', 'B9', 'T14', 'NRC5A'],
+    ['B9', '11', 'T14', 'NRC5A'], ['11', '12', 'T14', 'NRC5A'], ['12', 'B13', 'T14', 'NRC5A'], ['B13', '15', 'T14', 'NRC5A'], ['15', 'B16', 'T14', 'NRC5A'],
+    ['B16', '18', 'T14', 'NRC5A'], ['18', '19', 'T14', 'NRC5A'], ['19', '20', 'T14', 'NRC5A'], ['20', 'B20', 'T12', 'NRC5A'], ['B20', '21', 'T12', 'NRC5A'],
+    ['21', '22', 'T12E', 'NRC5V'], ['22', '24', 'T12E', 'NRC5V'], ['24', '25', 'T12E', 'NRC5B'], ['25', '26', 'T12E', 'NRC5B'],
+    ['26', '27', 'T12E', 'NRC5V'], ['27', '29', 'T12E', 'NRC5V'], ['29', 'B30', 'T12E', 'NRC5B'], ['B30', 'B32', 'T12E', 'NRC5B'], ['B32', '33', 'T12E', 'NRC5B'],
+    ['22', '23', 'TIGE', 'NRC5B'], ['27', '28', 'TIGE', 'NRC5B'],
+  ];
+  for (const [a, b, sec, mat] of line) {
+    m.components.push({ type: 'pipe', n1: a, n2: b, dx: (P[b][0] - P[a][0]) * IN, dy: (P[b][1] - P[a][1]) * IN, dz: (P[b][2] - P[a][2]) * IN, section: sec, material: mat, T1: 20, P1: 0 });
+  }
+  // coudes : rayon de 21 in sur la ligne de 14 in, de 18 in sur celle de 12,75 in
+  for (const node of ['B2', 'B4', 'B6', 'B7', 'B9', 'B13', 'B16']) m.components.push({ type: 'bend', node, radiusType: '', radius: 21 * IN, t: '', divisions: '' });
+  for (const node of ['B20', 'B30', 'B32']) m.components.push({ type: 'bend', node, radiusType: '', radius: 18 * IN, t: '', divisions: '' });
+  // masses (lb·s²/in) : nœuds 4, 7, 10, 11, 12, 13, 15, 18, 22 et 27 (robinets), 23 et 28 (têtes de tige), 25, 31
+  const masses = [['B4A', 2.81159], ['B6B', 4.04317], ['B9B', 2.54889], ['11', 1.40629], ['12', 1.45029], ['B13A', 1.86849], ['15', 2.85658], ['18', 2.02459],
+    ['22', 6.78566], ['23', 0.63406], ['25', 0.77519], ['27', 6.95386], ['28', 0.63406], ['B30B', 3.73959]];
+  for (const [node, v] of masses) m.components.push({ type: 'mass', node, mass: Math.round(v * SLINCH * 1e4) / 1e4, label: '' });
+  m.components.push({ type: 'support', node: '1', kind: 'anchor', label: 'A1' }, { type: 'support', node: '33', kind: 'anchor', label: 'A33' });
+  // appuis élastiques (lb/in) : nœud, directions, raideur
+  const LBIN = LBF / IN; // N/mm par lb/in
+  for (const [node, dofs, k, label] of [['B6B', 'DY', 1e7, 'R7'], ['B13A', 'DY', 430, 'R13'], ['18', 'DY DZ', 1e7, 'R18'], ['25', 'DY', 800, 'R25'], ['B30B', 'DY', 600, 'R31']]) {
+    m.components.push({ type: 'support', node, kind: 'custom', dofs, stiffness: Math.round(k * LBIN * 1e4) / 1e4, preload: '', imposed: '', label });
+  }
+  // spectre du problème : période (s), accélération (in/s²)
+  const table = [[0.001, 37.0944], [0.025, 37.0944], [0.085, 46.368], [0.14, 115.92], [0.155, 309.12], [0.1551, 425.04], [0.19, 425.04], [0.191, 185.472], [0.2, 115.92], [0.25, 46.368], [0.33, 27.8208], [0.6, 9.2736], [1, 4.6368]];
+  const points = table.map(([T, a]) => [Math.round(1e5 / T) / 1e5, Math.round((a / G_IN) * 1e6) / 1e6]).sort((a, b) => a[0] - b[0]);
+  m.loadCases = [
+    {
+      id: 'S1',
+      type: 'seismic',
+      label: 'Séisme (NUREG/CR-1677)',
+      enabled: true,
+      method: 'spectral',
+      dampingLaw: 'constant',
+      damping: 2,
+      // onze modes : le douzième est à 49,6 Hz
+      cutoff: 42,
+      maxModes: 60,
+      modal: 'SRSS',
+      directional: 'SRSS',
+      rigid: 'none',
+      interp: 'period',
+      sameHorizontal: true,
+      missingMass: false,
+      levels: [{ level: 'C', enabled: true, factor: 1 }],
+      spectra: Object.fromEntries(['X', 'Y', 'Z'].map((d) => [d, { factor: d === 'Y' ? 0.667 : 1, points: points.map((q) => [...q]) }])),
+    },
+  ];
+  return ensureIds(m);
+}
+
+/**
  * Ligne BM3 de NUREG/CR-6645 (Morante, Wang, BNL, 1999), reprise par Code_Aster
  * SDLL149 et le manuel de vérification ANSYS : trois diamètres, dix coudes, trois
  * ancrages, sept appuis élastiques ; spectre à 1 % suivant X, 14 modes, SRSS et

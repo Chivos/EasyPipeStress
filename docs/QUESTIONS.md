@@ -240,11 +240,14 @@ Sans modification tant que le choix n'est pas fait.
 NUREG/CR-1677 problèmes 3, 5 et 7 ; cas Code_Aster SSLL106.
 
 Le manuel de vérification de ROHR2 (rév. 1.7) reprend plusieurs de ces cas avec
-leurs fichiers de données. Fait : problème 2 du volume 1 (structure à quatre
-pieds). Faisables avec l'application actuelle, par ordre d'intérêt :
+leurs fichiers de données. Faits : problèmes 2 (structure à quatre pieds) et 5
+(ligne à deux robinets) du volume 1. Pour le problème 5, trois données ne se
+lisent pas dans le modèle ROHR2 et ont été fixées en comparant les fréquences à
+celles du rapport : l'affectation des deux modules d'élasticité, les directions
+des deux appuis raides et le module des robinets. Le texte du rapport
+(description du problème 5 et listing des données) permettrait de les
+confirmer. Faisables avec l'application actuelle, par ordre d'intérêt :
 
-- NUREG/CR-1677 vol. 1, problème 5 (11 modes, deux matériaux, robinets en tubes
-  épais à module multiplié par 3) ;
 - portiques de Kleinlogel, formes 1 et 99 (formules closes : dilatation, charge
   ponctuelle, charge répartie reproduite par le poids de la traverse) ;
 - problème 6 sans regroupement des modes (31 modes, un spectre par direction) ;
