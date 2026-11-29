@@ -3,9 +3,11 @@
 Application web d'**analyse de flexibilité des tuyauteries** qui fonctionne
 entièrement dans le navigateur : modélisation 3D, calcul par éléments finis de
 poutres, chargements poids propre, pression, dilatation thermique et séisme
-(spectral ou statique), puis dépouillement selon le **RCC-M, sous-section C
-(classe 2), §C 3650** : équations (6) poids propre + pression, (7) dilatation,
-(8) = (6) + (7) et (10B), (10C), (10D) séisme par niveau de critère. D'autres
+(spectral ou statique), puis dépouillement selon le **RCC-M édition 2012,
+modificatif 2015, volume C (niveau 2), C 3650** : inéquations (6) poids propre
++ pression, (7) dilatation, (8) = (6) + (7), (10) séisme aux niveaux de
+critères B, C, D, (10′) et (10″) du niveau D, (11) en situation d'essai
+([suivi de conformité au texte](docs/RCC-M.md)). D'autres
 codes peuvent être choisis dans l'onglet Code : **EN 13480-3:2017** (version 1, article
 12), **ASME B31.3-2012** et **CODETI 2006** Division 1 (section C3).
 
@@ -22,7 +24,7 @@ exportables/importables en JSON.
    (forgé, de fabrication renforcé ou non, ou SIF imposé). Tableaux éditables
    des tubes (section, matériau, températures et pressions de service et de
    calcul), des coudes (rayon saisi ou normalisé ASME B16.9, épaisseur), des
-   réductions concentriques ou excentriques (facteur i du RCC-M C 3673) et des
+   réductions concentriques ou excentriques (facteur i du RCC-M C 3680) et des
    tés. Sections normalisées ASME B36.10M / B36.19M proposées par catalogue.
    Une modification de section, de matériau, de T ou de P d'un tube est reportée
    sur les lignes suivantes qui avaient la même valeur (option). La vue 3D
@@ -49,7 +51,8 @@ exportables/importables en JSON.
    100-40-40/SRSS, ou statique équivalente).
 4. **Code** : choix du code (RCC-M classe 2 par défaut, CODETI, EN 13480-3,
    ASME B31.3), ses paramètres (nombre de cycles, coefficients des
-   admissibles par équation et par niveau, correction de pression des coudes),
+   admissibles par équation et par niveau, correction de pression des coudes,
+   pression d'essai),
    les équations vérifiées (formules) et le cumul des chargements, dans deux
    volets repliés par défaut. La colonne S
    des matériaux est la contrainte admissible du code retenu. La vérification d'épaisseur minimale
@@ -124,6 +127,7 @@ src/
                             formules (math.js)
 tests/                      validation analytique et non-régression
 docs/THEORIE.md             formulation et références bibliographiques
+docs/RCC-M.md               suivi de conformité au texte du RCC-M (édition 2012, modificatif 2015)
 docs/QUESTIONS.md           questions ouvertes (décisions, textes manquants, évolutions)
 docs/validation/            cas de comparaison à supports non linéaires (jeux de données, valeurs attendues)
 ```

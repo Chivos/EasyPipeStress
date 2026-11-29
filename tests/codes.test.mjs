@@ -520,5 +520,6 @@ test('tous les codes : synthèse ordonnée, cumuls décrits, RCC-M inchangé par
     assert.equal(new Set(names).size, names.length, `${code.id} : noms uniques`);
   }
   const r = run(exampleModel());
-  assert.deepEqual(r.check.summary.governing.map((g) => g.eq), ['6', '7', '10B', '10C', '10D']);
+  // niveau D : inéquations (10′) (moments seuls) et (10″) (contrainte de pression) du C 3656
+  assert.deepEqual(r.check.summary.governing.map((g) => g.eq), ['6', '7', '10B', '10C', '10D', '10′D', '10″D']);
 });

@@ -84,7 +84,7 @@ test('Chargement : paramètres de code obsolètes supprimés', () => {
   const raw = JSON.parse(JSON.stringify(exampleModel()));
   raw.code.params = { ...raw.code.params, levelB_kY: '', k6: 2, shMinusSL: true };
   const m = normalizeModel(raw);
-  assert.deepEqual(Object.keys(m.code.params).sort(), ['cycles', 'pressureCorrection']);
+  assert.deepEqual(Object.keys(m.code.params).sort(), ['cycles', 'pressureCorrection', 'testPressure']);
 });
 
 test('Catalogue ASME : épaisseurs B36.10M / B36.19M et rayons de coudes B16.9', async () => {

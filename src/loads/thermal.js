@@ -3,7 +3,7 @@
 // des supports (mouvements de piquages). Module (option du projet) :
 //  - 'hot' (défaut, comme PIPESTRESS) : raideur au module à chaud Eh de chaque
 //    tube → déplacements et réactions réels à chaud ; le code ramène l'étendue de
-//    moments à Ec (× Ec/Eh par élément, RCC-M C 3653.3 / ASME NC-3653.3) ;
+//    moments à Ec (× Ec/Eh par élément : S_E se calcule avec Ec, RCC-M C 3672.3) ;
 //  - 'cold' : raideur au module à froid Ec → contraintes directement à Ec,
 //    réactions « à froid » (majorées de Ec/Eh).
 

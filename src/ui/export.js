@@ -47,7 +47,7 @@ function codeSheets(r) {
   return [...groups].map(([eq, list]) => {
     const thick = eq === 'e';
     const head = thick
-      ? ['Nœud', 'Élément', 'Composant', 'eₘ requise (mm)', 'e disponible (mm)', 'Taux', 'P (MPa)', 'S (MPa)', 'I']
+      ? ['Nœud', 'Élément', 'Composant', 'Épaisseur requise (mm)', 'Épaisseur disponible (mm)', 'Taux', 'P (MPa)', 'S (MPa)', 'I']
       : ['Critère', 'Cas', 'Nœud', 'Élément', 'Composant', 'σ (MPa)', 'Admissible (MPa)', 'Taux', 'Couvert par', 'i', '0,75i', 'Z (mm³)', 'P (MPa)', 'M_A (N·m)', 'M_B (N·m)', 'M_C (N·m)', 'S_A (MPa)'];
     const rows = [head];
     for (const x of list) {

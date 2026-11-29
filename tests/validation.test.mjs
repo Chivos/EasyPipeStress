@@ -250,6 +250,45 @@ test('Épaisseur minimale : désactivée par défaut, activable dans le projet',
   near(row.stress, (5 * 168.3) / (2 * (100 + 0.4 * 5)), 1e-12, 'e_m');
 });
 
+test('RCC-M C 3641.1 et C 3642 : y des tuyaux épais, majoration à l’intrados des cintres et coudes', () => {
+  // coude DN150 de rayon 229 mm : K = R / rayon intérieur, épaisseur du tuyau droit × (K − 0,5)/(K − 1)
+  const m = setup();
+  m.settings.checkThickness = true;
+  m.sections[0].corrosion = 1;
+  m.components = ensureIds({ components: [pipe('1', '2', 2000, 0, 0, { P1: 5 }), pipe('2', '3', 0, 2000, 0, { P1: 5 }), { type: 'bend', node: '2', radius: 229 }, sup('1', 'anchor'), sup('3', 'anchor')] }).components;
+  m.loadCases = [{ id: 'W', type: 'weight', enabled: true }];
+  const straight = (5 * 168.3) / (2 * (100 + 0.4 * 5));
+  const K = 229 / (168.3 / 2 - 7.11);
+  const I = (K - 0.5) / (K - 1);
+  let rows = runAnalysis(m).check.rows.filter((x) => x.eq === 'e');
+  const tube = rows.find((x) => x.kind !== 'bend');
+  const bend = rows.find((x) => x.kind === 'bend');
+  near(tube.stress, straight, 1e-12, 'tuyau droit, formule (1)');
+  near(bend.stress, I * straight, 1e-12, 'intrados du coude');
+  near(bend.detail.K, K, 1e-12, 'K = R / rayon intérieur');
+  assert.ok(I > 1 && I < (4 * 229 / 168.3 - 1) / (4 * 229 / 168.3 - 2), 'moins sévère qu’avec le rayon extérieur');
+  // avec la surépaisseur : la majoration porte sur l'épaisseur de la formule (1), surépaisseur comprise
+  m.settings.allowances = true;
+  rows = runAnalysis(m).check.rows.filter((x) => x.eq === 'e');
+  near(rows.find((x) => x.kind === 'bend').stress, I * (straight + 1), 1e-12, 'coude avec surépaisseur');
+
+  // tuyau épais : D_o/t_m < 6 → y = d/(d + D_o), formule (4)
+  const thick = setup();
+  thick.settings.checkThickness = true;
+  thick.sections[0].od = 60.3;
+  thick.sections[0].t = 11.07;
+  thick.components = ensureIds({ components: [pipe('1', '2', 1000, 0, 0, { P1: 50 }), sup('1', 'anchor')] }).components;
+  thick.loadCases = [{ id: 'W', type: 'weight', enabled: true }];
+  const t04 = (50 * 60.3) / (2 * (100 + 0.4 * 50));
+  assert.ok(60.3 / t04 < 6, 'cas d’un tuyau épais');
+  const d = 60.3 - 2 * 11.07;
+  const y = d / (d + 60.3);
+  const row = runAnalysis(thick).check.rows.find((x) => x.eq === 'e');
+  near(row.detail.y, y, 1e-12, 'y de la formule (4)');
+  near(row.stress, (50 * 60.3) / (2 * (100 + y * 50)), 1e-12, 't_m avec y = d/(d + D_o)');
+  assert.ok(y < 0.4 && row.stress > t04, 'plus sévère que y = 0,4');
+});
+
 test('Séisme : spectre horizontal commun aux deux directions horizontales', () => {
   const m = setup({ density: 0, maxLen: 500 });
   m.components = ensureIds({ components: [pipe('1', '2', 0, 0, 2000), sup('1', 'anchor'), { type: 'mass', node: '2', mass: 1000 }] }).components;
@@ -286,7 +325,62 @@ test('Séisme : niveaux 10B, 10C, 10D, même spectre et coefficients propres', (
   near(d.allow, 2.4 * 100, 1e-12, 'admissible D');
   assert.ok(!r.check.rows.some((x) => x.eq === '10C'));
   const comb = r.code.combinations({ model: m }).map((c) => c.eq);
-  assert.deepEqual(comb, ['(6)', '(10B)', '(10D)']);
+  assert.deepEqual(comb, ['(6)', '(10B)', '(10D)', '(10′D)', '(10″D)']);
+});
+
+test('RCC-M C 3656 et C 3657 : (10′) moments seuls et (10″) pression au niveau D, (11) en situation d’essai', () => {
+  const De = 168.3;
+  const t = 7.11;
+  const build = (P, params = {}) => {
+    const m = setup({ density: 0, maxLen: 500 });
+    m.code = { id: 'rccm-c', params };
+    m.components = ensureIds({ components: [pipe('1', '2', 2000, 0, 0, { P1: P }), sup('1', 'anchor'), { type: 'mass', node: '2', mass: 1000 }] }).components;
+    m.loadCases = [
+      { id: 'S1', type: 'seismic', enabled: true, method: 'static', directional: 'SRSS', staticAcc: { Z: 1 }, levels: [{ level: 'B', enabled: true, factor: 1 }, { level: 'D', enabled: true, factor: 1 }] },
+    ];
+    return runAnalysis(m);
+  };
+  const sp = pipeSection({ od: De, t });
+  const Z = Math.PI * sp.rm ** 2 * sp.t;
+  const MB = 9806.65 * 2000;
+  const at = (r, eq) => r.check.rows.find((x) => x.eq === eq && x.node === '1');
+
+  // pression faible : P·D_o/(2t_n) = 59,2 MPa ≤ S_h = 100 MPa
+  const low = build(5);
+  const hoop = (5 * De) / (2 * t);
+  assert.ok(hoop <= 100);
+  near(at(low, '10D').stress, hoop / 2 + MB / Z, 1e-3, '(10) niveau D');
+  near(at(low, '10D').allow, 240, 1e-12, 'admissible (10) niveau D');
+  near(at(low, '10′D').stress, MB / Z, 1e-3, '(10′) : moments seuls, 0,75i = 1');
+  near(at(low, '10′D').allow, 190, 1e-12, 'admissible (10′) = 1,9 S_h');
+  assert.equal(at(low, '10′D').case, 'S1-D');
+  near(at(low, '10″D').stress, hoop, 1e-12, '(10″) : P·D_o/(2t_n)');
+  near(at(low, '10″D').allow, 200, 1e-12, 'admissible (10″) = 2 S_h');
+  // ici le moment domine (plus de 3,8 fois le terme de pression) : (10′) est la plus chargée des deux
+  assert.ok(at(low, '10′D').ratio > at(low, '10D').ratio);
+  // rien de tel aux autres niveaux
+  assert.ok(!low.check.rows.some((x) => x.eq === '10′B' || x.eq === '10″B'));
+  assert.ok(!low.check.rows.some((x) => x.eq === '11'), 'pas de pression d’essai : (11) non vérifiée');
+
+  // pression forte : P·D_o/(2t_n) = 118 MPa > S_h → (10′) sans objet, (10″) reste due
+  const high = build(10);
+  assert.ok((10 * De) / (2 * t) > 100);
+  assert.ok(!high.check.rows.some((x) => x.eq === '10′D'));
+  near(at(high, '10″D').stress, (10 * De) / (2 * t), 1e-12, '(10″) pression forte');
+  assert.ok(at(high, '10D'));
+
+  // sans pression : (10′) due, (10″) sans objet
+  const none = build(0);
+  near(at(none, '10′D').stress, MB / Z, 1e-3, '(10′) sans pression');
+  assert.ok(!none.check.rows.some((x) => x.eq === '10″D'));
+
+  // situation d'essai : P_e·D_o/(2t_n) ≤ 0,95 S_y (S_y = 200 MPa à 20 °C)
+  const test11 = build(5, { testPressure: 7.5 });
+  near(at(test11, '11').stress, (7.5 * De) / (2 * t), 1e-12, '(11) contrainte');
+  near(at(test11, '11').allow, 0.95 * 200, 1e-12, '(11) admissible');
+  assert.equal(at(test11, '11').case, 'Pe');
+  const comb = test11.code.combinations({ model: normalizeModel({ ...emptyModel(), code: { id: 'rccm-c', params: { testPressure: 7.5 } } }) }).map((c) => c.eq);
+  assert.ok(comb.includes('(11)'));
 });
 
 // ---------------------------------------------------------------- audit
@@ -797,12 +891,32 @@ test('Température de référence 0 °C prise en compte (et non remplacée par 2
   near(nodeDisp(runAnalysis(m), 'T1', '2')[0], 12e-6 * 80 * 1000, 1e-6, 'saisie vide : 20 °C');
 });
 
-test('Té de fabrication renforcé : renfort pris en compte jusqu’à 1,5 e', () => {
+test('RCC-M, figure C 3680.1 : piquage renforcé, h = 4,05 t_n/r au-delà de t_e = 1,5 t_n (note 5)', () => {
   const sec = pipeSection({ od: 168.3, t: 7.11 });
-  const i = (pad) => componentFactors({ kind: 'tee', teeType: 'reinforced', pad, sec }).i;
-  near(i(7.11), 0.9 / ((7.11 * 1.5) ** 2.5 / (7.11 ** 1.5 * sec.rm)) ** (2 / 3), 1e-12, 'renfort = e');
-  near(i(30), i(1.5 * 7.11), 1e-12, 'renfort plafonné à 1,5 e');
-  near(componentFactors({ kind: 'tee', teeType: 'reinforced', pad: 30, sec }).h, (1.75 ** 2.5 * 7.11) / sec.rm, 1e-12, 'h ≈ 4 e/r');
+  const f = (pad) => componentFactors({ kind: 'tee', teeType: 'reinforced', pad, sec });
+  near(f(7.11).i, 0.9 / ((7.11 * 1.5) ** 2.5 / (7.11 ** 1.5 * sec.rm)) ** (2 / 3), 1e-12, 'renfort = t_n');
+  near(f(1.5 * 7.11).h, (1.75 ** 2.5 * 7.11) / sec.rm, 1e-12, 't_e = 1,5 t_n : formule générale');
+  near(f(30).h, (4.05 * 7.11) / sec.rm, 1e-12, 't_e > 1,5 t_n : h = 4,05 t_n/r');
+  // la valeur de la note prolonge la formule générale (1,75^2,5 = 4,051)
+  near(f(30).i, f(1.5 * 7.11).i, 3e-4, 'continuité au seuil');
+  // tés à souder ANSI B16.9 et piquages non renforcés
+  near(componentFactors({ kind: 'tee', teeType: 'welding', sec }).h, (4.4 * 7.11) / sec.rm, 1e-12, 'té à souder');
+  near(componentFactors({ kind: 'tee', teeType: 'unreinforced', sec }).h, 7.11 / sec.rm, 1e-12, 'piquage non renforcé');
+});
+
+test('RCC-M, figure C 3680.1 : domaine D_o/t_n ≤ 100 signalé', () => {
+  const build = (t) => {
+    const m = setup({ density: 7850, maxLen: 500 });
+    m.sections[0].od = 508;
+    m.sections[0].t = t;
+    m.components = ensureIds({ components: [pipe('1', '2', 2000, 0, 0), sup('1', 'anchor')] }).components;
+    m.loadCases = [{ id: 'W', type: 'weight', enabled: true }];
+    return runAnalysis(m);
+  };
+  assert.ok(!build(6.35).warnings.some((w) => /figure C 3680\.1/.test(w)), 'D_o/t_n = 80');
+  const thin = build(4.78);
+  assert.ok(508 / 4.78 > 100);
+  assert.ok(thin.warnings.some((w) => /Dₒ\/tₙ > 100.*figure C 3680\.1/.test(w)), 'D_o/t_n = 106');
 });
 
 test('Contrôle de Sturm : nombre de modes sous une fréquence, modes doubles compris', async () => {
