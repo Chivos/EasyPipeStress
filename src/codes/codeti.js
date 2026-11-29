@@ -141,11 +141,13 @@ const spec = {
   defaults: DEFAULT_PARAMS,
   maxDmOverE: 100,
   sym: { U: 'Coefficient de réduction U', D: 'D_o', e: 'e_f', fh: 'f_chaud', fhot: 'f_chaud', fa: 'f_a', pTerm: 'p·D_o/(4e_f)', faFormula: 'f_a = U(1,25 f_froid + 0,25 f_chaud)·E_chaud/E_froid' },
+  // mêmes symboles dans la notation de ui/math.js
+  tex: { fh: 'f_{chaud}', fa: 'f_a', faFormula: String.raw`f_a = U (1,25 f_{froid} + 0,25 f_{chaud}) \frac{E_{chaud}}{E_{froid}}` },
   eq: {
-    sus: { id: 'c1', ref: '(C3.3.2)', name: 'σ₁', label: 'σ₁ charges permanentes (C3.3.2)', formula: 'σ₁ = p·D_o/(4e_f) + 0,75i·M_A/Z ≤ f_chaud' },
-    occ: { id: 'c2', ref: '(C3.3.3)', name: 'σ₂', label: 'σ₂ charges occasionnelles (C3.3.3)', formula: 'σ₂ = p·D_o/(4e_f) + 0,75i·M_A/Z + 0,75i·M_B/Z ≤ k·f_chaud' },
-    exp: { id: 'c3', ref: '(C3.3.4-1)', name: 'σ₃', label: 'σ₃ étendue de variation (C3.3.4-1)', formula: 'σ₃ = i·M_C/Z ≤ f_a = U(1,25 f_froid + 0,25 f_chaud)·E_chaud/E_froid' },
-    comb: { id: 'c4', ref: '(C3.3.4-2)', name: 'σ₄', label: 'σ₄ permanentes + dilatation (C3.3.4-2)', formula: 'σ₄ = p·D_o/(4e_f) + 0,75i·M_A/Z + i·M_C/Z ≤ f_chaud + f_a' },
+    sus: { id: 'c1', ref: '(C3.3.2)', name: 'σ₁', label: 'σ₁ charges permanentes (C3.3.2)', formula: 'σ₁ = p·D_o/(4e_f) + 0,75i·M_A/Z ≤ f_chaud', math: String.raw`\sigma_1 = \frac{p D_o}{4 e_f} + \frac{0,75 i M_A}{Z} \le f_{chaud}` },
+    occ: { id: 'c2', ref: '(C3.3.3)', name: 'σ₂', label: 'σ₂ charges occasionnelles (C3.3.3)', formula: 'σ₂ = p·D_o/(4e_f) + 0,75i·M_A/Z + 0,75i·M_B/Z ≤ k·f_chaud', math: String.raw`\sigma_2 = \frac{p D_o}{4 e_f} + \frac{0,75 i M_A}{Z} + \frac{0,75 i M_B}{Z} \le k f_{chaud}` },
+    exp: { id: 'c3', ref: '(C3.3.4-1)', name: 'σ₃', label: 'σ₃ étendue de variation (C3.3.4-1)', formula: 'σ₃ = i·M_C/Z ≤ f_a = U(1,25 f_froid + 0,25 f_chaud)·E_chaud/E_froid', math: String.raw`\sigma_3 = \frac{i M_C}{Z} \le f_a` },
+    comb: { id: 'c4', ref: '(C3.3.4-2)', name: 'σ₄', label: 'σ₄ permanentes + dilatation (C3.3.4-2)', formula: 'σ₄ = p·D_o/(4e_f) + 0,75i·M_A/Z + i·M_C/Z ≤ f_chaud + f_a', math: String.raw`\sigma_4 = \frac{p D_o}{4 e_f} + \frac{0,75 i M_A}{Z} + \frac{i M_C}{Z} \le f_{chaud} + f_a` },
   },
   rangeFactor: (params) => rangeReductionFactor(+params.cycles || 7000),
   levelsFor,
@@ -184,10 +186,10 @@ export const codeti = {
   levelsTitle: 'Niveaux sismiques vérifiés (σ₂, éq. C3.3.3)',
   levelsHelp: 'Le coefficient k de l’admissible de chaque niveau (1,5 pour le SMHV, 1,8 pour le SMS…) se choisit dans l’onglet Code.',
   equations: [
-    { ref: '(C3.3.2)', name: 'Charges permanentes : poids + pression', formula: `${spec.eq.sus.formula}   (0,75i ≥ 1)` },
-    { ref: '(C3.3.3)', name: 'Charges occasionnelles ou exceptionnelles : séisme', formula: `${spec.eq.occ.formula} ; M_B = séisme × coefficient du niveau` },
-    { ref: '(C3.3.4-1)', name: 'Étendue de variation de contrainte', formula: spec.eq.exp.formula },
-    { ref: '(C3.3.4-2)', name: 'Permanentes + dilatation, si σ₃ > f_a', formula: spec.eq.comb.formula },
+    { ref: '(C3.3.2)', name: 'Charges permanentes : poids + pression', formula: `${spec.eq.sus.formula}   (0,75i ≥ 1)`, math: [spec.eq.sus.math], where: [String.raw`0,75 i \ge 1`] },
+    { ref: '(C3.3.3)', name: 'Charges occasionnelles ou exceptionnelles : séisme', formula: `${spec.eq.occ.formula} ; M_B = séisme × coefficient du niveau`, math: [spec.eq.occ.math], note: '$M_B$ : moment du séisme, multiplié par le coefficient du niveau ; $k$ : coefficient du niveau (onglet Chargements).' },
+    { ref: '(C3.3.4-1)', name: 'Étendue de variation de contrainte', formula: spec.eq.exp.formula, math: [spec.eq.exp.math], where: [spec.tex.faFormula] },
+    { ref: '(C3.3.4-2)', name: String.raw`Permanentes + dilatation, si $\sigma_3 > f_a$`, formula: spec.eq.comb.formula, math: [spec.eq.comb.math] },
   ],
   help: [
     'e_f : épaisseur de référence des contraintes (C3.2.6.3), prise égale à l’épaisseur nominale, diminuée de la surépaisseur de corrosion si l’option « tolérance et corrosion » du projet est cochée ; la flexibilité est calculée en épaisseur nominale (C3.2.1.4). Module Z = π(D_o⁴ − D_i⁴)/(32D_o) ; dérivation réduite : π/4·d_m²·e_x, e_x = min(e_f ; i·e_b). M_C : étendue ramenée au module à froid (moments calculés à chaud × E_froid/E_chaud), f_a portant E_chaud/E_froid.',

@@ -137,11 +137,36 @@ export const rccmC = {
   levelsTitle: 'Niveaux de critère vérifiés (éq. 10)',
   levelsHelp: 'Les admissibles par niveau sont fixés par le code (onglet Code).',
   /** Équations affichées dans l'onglet Code. */
+  // formula : écriture en ligne (texte) ; math, where : mêmes formules dans la notation de ui/math.js
   equations: [
-    { ref: '(6)', name: 'Poids propre + pression', formula: 'S_L = P·Dₑ/(4eₙ) + 0,75i·M_A/Z ≤ 1,0·S_h   (0,75i ≥ 1)' },
-    { ref: '(7)', name: 'Dilatation thermique', formula: 'S_E = i·M_C/Z ≤ S_A = f(1,25 S_c + 0,25 S_h)' },
-    { ref: '(8)', name: '(6) + (7), si (7) non satisfaite', formula: 'P·Dₑ/(4eₙ) + 0,75i·M_A/Z + i·M_C/Z ≤ S_h + S_A' },
-    { ref: '(10B) (10C) (10D)', name: 'Séisme, par niveau de critère', formula: 'P·Dₑ/(4eₙ) + 0,75i·(M_A + M_B)/Z ≤ k·S_h  (B : 1,2 — C : 1,8 — D : 2,4) ; M_B = séisme × coefficient du niveau' },
+    {
+      ref: '(6)',
+      name: 'Poids propre + pression',
+      formula: 'S_L = P·Dₑ/(4eₙ) + 0,75i·M_A/Z ≤ 1,0·S_h   (0,75i ≥ 1)',
+      math: [String.raw`S_L = \frac{P D_e}{4 e_n} + 0,75 i \frac{M_A}{Z} \le 1,0 S_h`],
+      where: [String.raw`0,75 i \ge 1`],
+    },
+    {
+      ref: '(7)',
+      name: 'Dilatation thermique',
+      formula: 'S_E = i·M_C/Z ≤ S_A = f(1,25 S_c + 0,25 S_h)',
+      math: [String.raw`S_E = \frac{i M_C}{Z} \le S_A`],
+      where: [String.raw`S_A = f (1,25 S_c + 0,25 S_h)`],
+    },
+    {
+      ref: '(8)',
+      name: '(6) + (7), si (7) non satisfaite',
+      formula: 'P·Dₑ/(4eₙ) + 0,75i·M_A/Z + i·M_C/Z ≤ S_h + S_A',
+      math: [String.raw`\frac{P D_e}{4 e_n} + 0,75 i \frac{M_A}{Z} + \frac{i M_C}{Z} \le S_h + S_A`],
+    },
+    {
+      ref: '(10B) (10C) (10D)',
+      name: 'Séisme, par niveau de critère',
+      formula: 'P·Dₑ/(4eₙ) + 0,75i·(M_A + M_B)/Z ≤ k·S_h  (B : 1,2 — C : 1,8 — D : 2,4) ; M_B = séisme × coefficient du niveau',
+      math: [String.raw`\frac{P D_e}{4 e_n} + 0,75 i \frac{M_A + M_B}{Z} \le k S_h`],
+      where: [String.raw`k = 1,2 \text{ (B)} \quad 1,8 \text{ (C)} \quad 2,4 \text{ (D)}`],
+      note: '$M_B$ : moment du séisme, multiplié par le coefficient du niveau.',
+    },
   ],
   help: [
     'Module Z (C 3658) : π·r²·eₙ (r rayon moyen) ; tronçon réduit d’un té ou piquage réduit : π·r′ₘ²·tₛ, tₛ = min(Tᵣ, i·T_b). Moments résultants √(Mx² + My² + Mz²) à la jonction, branche par branche.',
@@ -161,6 +186,8 @@ export const rccmC = {
   thickness: {
     ref: 'RCC-M C 3641',
     formula: 'eₘ = P·Dₑ / [2(S/I + 0,4P)] + c ≤ eₙ(1 − tol) ; I = (4R/Dₑ − 1)/(4R/Dₑ − 2) à l’intrados des coudes',
+    math: [String.raw`e_m = \frac{P D_e}{2 (S/I + 0,4 P)} + c \le e_n (1 - \text{tol})`],
+    where: [String.raw`I = \frac{4R/D_e - 1}{4R/D_e - 2} \text{ à l’intrados des coudes}`],
     compute(e, model) {
       const De = e.sec.od;
       const S = materialAt(e.mat, e.Td).S;
@@ -349,17 +376,19 @@ export const rccmC = {
 
   /** Description des cumuls de chargements utilisés par chaque équation. */
   combinations({ model }) {
+    const fr = (v) => String(v).replace('.', ',');
+    const kS = (k) => (k === 1 ? 'S_h' : `${fr(k)} S_h`);
     const active = model.loadCases.filter((c) => c.enabled !== false);
     const W = active.filter((c) => c.type === 'weight').map((c) => c.id);
     const T = active.filter((c) => c.type === 'thermal').map((c) => c.id);
     const S = active.filter((c) => c.type === 'seismic');
     const w = W.join(' + ') || '(aucun poids)';
     const out = [
-      { eq: '(6)', name: 'Poids propre + pression', loads: `${w} ; pression P`, rule: 'M_A = moment résultant du poids propre ; terme de pression P·Dₑ/(4eₙ)', allow: `${K6}·Sh` },
+      { eq: '(6)', name: 'Poids propre + pression', loads: `${w} ; pression P`, rule: 'M_A = moment résultant du poids propre ; terme de pression P·Dₑ/(4eₙ)', allow: `${K6}·Sh`, allowMath: kS(K6) },
     ];
     for (const t of T) {
-      out.push({ eq: '(7)', name: 'Dilatation thermique', loads: `${t} (étendue depuis l’état froid, déplacements imposés compris)`, rule: 'M_C = moment résultant de l’étendue de dilatation, sans poids ni pression', allow: 'S_A = f(1,25 Sc + 0,25 Sh)' });
-      out.push({ eq: '(8)', name: '(6) + (7), si (7) non satisfaite', loads: `${w} + P + ${t}`, rule: 'contraintes de (6) et de (7) additionnées', allow: 'Sh + S_A' });
+      out.push({ eq: '(7)', name: 'Dilatation thermique', loads: `${t} (étendue depuis l’état froid, déplacements imposés compris)`, rule: 'M_C = moment résultant de l’étendue de dilatation, sans poids ni pression', allow: 'S_A = f(1,25 Sc + 0,25 Sh)', allowMath: 'S_A = f (1,25 S_c + 0,25 S_h)' });
+      out.push({ eq: '(8)', name: '(6) + (7), si (7) non satisfaite', loads: `${w} + P + ${t}`, rule: 'contraintes de (6) et de (7) additionnées', allow: 'Sh + S_A', allowMath: 'S_h + S_A' });
     }
     for (const s of S) {
       for (const lv of seismicLevels(s).filter((x) => x.enabled !== false)) {
@@ -370,6 +399,7 @@ export const rccmC = {
           loads: `${w} + P + ${s.id}-${String(lv.name ?? '').trim() || lv.level} (= ${num(lv.factor, 1)} × ${s.id})`,
           rule: `M_A + M_B (somme des moments résultants) ; M_B = réponse sismique ${s.method === 'static' ? 'statique équivalente' : `spectrale ${s.modal ?? 'CQC'}`}, directions ${s.directional ?? 'SRSS'}, × ${num(lv.factor, 1)}`,
           allow: `${lim.kS}·Sh`,
+          allowMath: kS(lim.kS),
         });
       }
     }

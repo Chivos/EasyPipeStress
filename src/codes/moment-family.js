@@ -233,14 +233,15 @@ export function momentCombinations(spec, { model }, code) {
   const { w, T, S } = activeLoads(model);
   const q = spec.eq;
   const s = spec.sym;
-  const out = [{ eq: q.sus.ref, name: 'Charges permanentes : poids + pression', loads: `${w} ; pression P`, rule: `${m('M_A')} du poids propre ; terme de pression ${s.pTerm}`, allow: s.fh }];
+  const t = spec.tex ?? {};
+  const out = [{ eq: q.sus.ref, name: 'Charges permanentes : poids + pression', loads: `${w} ; pression P`, rule: `${m('M_A')} du poids propre ; terme de pression ${s.pTerm}`, allow: s.fh, allowMath: t.fh }];
   for (const x of S(code)) {
     const lv = levels[x.lv.level];
-    out.push({ eq: q.occ.ref, name: `Charges occasionnelles — ${lv.label}`, loads: `${w} + P + ${x.id} (= ${x.factor} × ${x.s.id})`, rule: `contraintes de M_A et de M_B additionnées ; M_B = ${x.rule}`, allow: `${String(lv.k).replace('.', ',')}·${s.fh}` });
+    out.push({ eq: q.occ.ref, name: `Charges occasionnelles — ${lv.label}`, loads: `${w} + P + ${x.id} (= ${x.factor} × ${x.s.id})`, rule: `contraintes de M_A et de M_B additionnées ; M_B = ${x.rule}`, allow: `${String(lv.k).replace('.', ',')}·${s.fh}`, allowMath: t.fh && `${String(lv.k).replace('.', ',')} ${t.fh}` });
   }
-  for (const t of T) {
-    out.push({ eq: q.exp.ref, name: 'Étendue de dilatation', loads: `${t} (étendue depuis l’état froid, déplacements imposés compris)`, rule: `${m('M_C')} de l’étendue de dilatation, sans poids ni pression`, allow: s.faFormula });
-    out.push({ eq: q.comb.ref, name: `Permanentes + dilatation, si ${q.exp.name} non satisfaite`, loads: `${w} + P + ${t}`, rule: 'contraintes des charges permanentes et de la dilatation additionnées', allow: `${s.fhot} + ${s.fa}` });
+  for (const tc of T) {
+    out.push({ eq: q.exp.ref, name: 'Étendue de dilatation', loads: `${tc} (étendue depuis l’état froid, déplacements imposés compris)`, rule: `${m('M_C')} de l’étendue de dilatation, sans poids ni pression`, allow: s.faFormula, allowMath: t.faFormula });
+    out.push({ eq: q.comb.ref, name: `Permanentes + dilatation, si ${q.exp.name} non satisfaite`, loads: `${w} + P + ${tc}`, rule: 'contraintes des charges permanentes et de la dilatation additionnées', allow: `${s.fhot} + ${s.fa}`, allowMath: t.fh && `${t.fh} + ${t.fa}` });
   }
   return out;
 }

@@ -152,11 +152,13 @@ export function rangeAllowable({ U, fc, fh: f, ratio, hot }) {
 const spec = {
   defaults: DEFAULT_PARAMS,
   sym: { U: 'Facteur de réduction U', D: 'd_o', e: 'e_n', fh: 'f_f', fhot: 'f_f', fa: 'f_a', pTerm: 'p_c·d_o/(4e_n)', faFormula: 'f_a = U(1,25 f_c + 0,25 f_h)·E_h/E_c' },
+  // mêmes symboles dans la notation de ui/math.js
+  tex: { fh: 'f_f', fa: 'f_a', faFormula: String.raw`f_a = U (1,25 f_c + 0,25 f_h) \frac{E_h}{E_c}` },
   eq: {
-    sus: { id: 's1', ref: '(12.3.2-1)', name: 'σ₁', label: 'σ₁ charges permanentes (12.3.2-1)', formula: 'σ₁ = p_c·d_o/(4e_n) + 0,75i·M_A/Z ≤ f_f' },
-    occ: { id: 's2', ref: '(12.3.3-1)', name: 'σ₂', label: 'σ₂ charges occasionnelles (12.3.3-1)', formula: 'σ₂ = p_c·d_o/(4e_n) + 0,75i·M_A/Z + 0,75i·M_B/Z ≤ k·f_f' },
-    exp: { id: 's3', ref: '(12.3.4-1)', name: 'σ₃', label: 'σ₃ étendue de dilatation (12.3.4-1)', formula: 'σ₃ = i·M_C/Z ≤ f_a = U(1,25 f_c + 0,25 f_h)·E_h/E_c' },
-    comb: { id: 's4', ref: '(12.3.4-2)', name: 'σ₄', label: 'σ₄ permanentes + dilatation (12.3.4-2)', formula: 'σ₄ = p_c·d_o/(4e_n) + 0,75i·M_A/Z + i·M_C/Z ≤ f_f + f_a' },
+    sus: { id: 's1', ref: '(12.3.2-1)', name: 'σ₁', label: 'σ₁ charges permanentes (12.3.2-1)', formula: 'σ₁ = p_c·d_o/(4e_n) + 0,75i·M_A/Z ≤ f_f', math: String.raw`\sigma_1 = \frac{p_c d_o}{4 e_n} + \frac{0,75 i M_A}{Z} \le f_f` },
+    occ: { id: 's2', ref: '(12.3.3-1)', name: 'σ₂', label: 'σ₂ charges occasionnelles (12.3.3-1)', formula: 'σ₂ = p_c·d_o/(4e_n) + 0,75i·M_A/Z + 0,75i·M_B/Z ≤ k·f_f', math: String.raw`\sigma_2 = \frac{p_c d_o}{4 e_n} + \frac{0,75 i M_A}{Z} + \frac{0,75 i M_B}{Z} \le k f_f` },
+    exp: { id: 's3', ref: '(12.3.4-1)', name: 'σ₃', label: 'σ₃ étendue de dilatation (12.3.4-1)', formula: 'σ₃ = i·M_C/Z ≤ f_a = U(1,25 f_c + 0,25 f_h)·E_h/E_c', math: String.raw`\sigma_3 = \frac{i M_C}{Z} \le f_a` },
+    comb: { id: 's4', ref: '(12.3.4-2)', name: 'σ₄', label: 'σ₄ permanentes + dilatation (12.3.4-2)', formula: 'σ₄ = p_c·d_o/(4e_n) + 0,75i·M_A/Z + i·M_C/Z ≤ f_f + f_a', math: String.raw`\sigma_4 = \frac{p_c d_o}{4 e_n} + \frac{0,75 i M_A}{Z} + \frac{i M_C}{Z} \le f_f + f_a` },
   },
   rangeFactor: (params) => rangeReductionFactor(+params.cycles || 7000),
   levelsFor,
@@ -192,10 +194,10 @@ export const en13480 = {
   levelsTitle: 'Niveaux sismiques vérifiés (σ₂, éq. 12.3.3-1)',
   levelsHelp: 'Le coefficient k de l’admissible de chaque niveau se choisit dans l’onglet Code.',
   equations: [
-    { ref: spec.eq.sus.ref, name: 'Charges permanentes : poids + pression', formula: `${spec.eq.sus.formula}   (0,75i ≥ 1)` },
-    { ref: spec.eq.occ.ref, name: 'Charges occasionnelles ou exceptionnelles : séisme', formula: `${spec.eq.occ.formula} ; M_B = séisme × coefficient du niveau` },
-    { ref: spec.eq.exp.ref, name: 'Étendue de contrainte de dilatation', formula: spec.eq.exp.formula },
-    { ref: spec.eq.comb.ref, name: 'Permanentes + dilatation, si σ₃ > f_a', formula: spec.eq.comb.formula },
+    { ref: spec.eq.sus.ref, name: 'Charges permanentes : poids + pression', formula: `${spec.eq.sus.formula}   (0,75i ≥ 1)`, math: [spec.eq.sus.math], where: [String.raw`0,75 i \ge 1`] },
+    { ref: spec.eq.occ.ref, name: 'Charges occasionnelles ou exceptionnelles : séisme', formula: `${spec.eq.occ.formula} ; M_B = séisme × coefficient du niveau`, math: [spec.eq.occ.math], note: '$M_B$ : moment du séisme, multiplié par le coefficient du niveau ; $k$ : coefficient du niveau (onglet Chargements).' },
+    { ref: spec.eq.exp.ref, name: 'Étendue de contrainte de dilatation', formula: spec.eq.exp.formula, math: [spec.eq.exp.math], where: [spec.tex.faFormula] },
+    { ref: spec.eq.comb.ref, name: String.raw`Permanentes + dilatation, si $\sigma_3 > f_a$`, formula: spec.eq.comb.formula, math: [spec.eq.comb.math] },
   ],
   help: [
     'Module Z = π(d_o⁴ − d_i⁴)/(32d_o) ; tubulure réduite : π/4·d_m,b²·e_x, e_x = min(e_n ; i·e_n,b). Moments résultants √(Mx² + My² + Mz²) à la jonction, branche par branche. M_C : étendue calculée aux modules des températures correspondantes (module à chaud), E_h/E_c porté par f_a. Corrosion (§12.3.1) : si l’option « tolérance et corrosion » du projet est cochée, les contraintes et les coefficients i sont calculés avec e_n − c₀.',
@@ -207,6 +209,8 @@ export const en13480 = {
   thickness: {
     ref: 'EN 13480-3 §6.1',
     formula: 'e = p_c·D_o/(2f·z + p_c) + c ≤ e_n(1 − tol) ; intrados des coudes : e·(R/D_o − 0,25)/(R/D_o − 0,5) ; z = 1',
+    math: [String.raw`e = \frac{p_c D_o}{2 f z + p_c} + c \le e_n (1 - \text{tol})`],
+    where: [String.raw`e_{int} = e \cdot \frac{R/D_o - 0,25}{R/D_o - 0,5} \text{ à l’intrados des coudes}`, 'z = 1'],
     compute(e, model) {
       const Do = e.sec.od;
       const f = materialAt(e.mat, e.Td).S;
