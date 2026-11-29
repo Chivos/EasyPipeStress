@@ -36,7 +36,7 @@ const folds = (() => {
 })();
 const openHelp = new Set();
 
-/** Carte repliable, repliée par défaut. */
+/** Carte repliable, repliée par défaut. Ses textes d'aide se lisent une fois le volet ouvert, sans bouton (i). */
 function fold(key, title, ...content) {
   const onToggle = (e) => {
     folds[key] = e.currentTarget.open;
@@ -52,12 +52,13 @@ function fold(key, title, ...content) {
 /**
  * Masque les textes d'aide d'un panneau et place un bouton (i) dans le titre qui les précède
  * (titre de carte, sous-titre, en-tête de cas de charge). Le bouton affiche ou masque l'aide ;
- * son infobulle en donne le texte. Les aides marquées `data-keep` restent visibles.
+ * son infobulle en donne le texte. Restent visibles les aides marquées `data-keep` et celles
+ * d'un volet repliable : déjà replié par défaut, il montre tout son contenu à l'ouverture.
  */
 function tuckHelp(root, scope) {
   const groups = new Map();
   for (const p of root.querySelectorAll('.help')) {
-    if (p.dataset.keep !== undefined) continue;
+    if (p.dataset.keep !== undefined || p.closest('details.fold')) continue;
     // titre le plus proche : parmi les éléments qui précèdent, en remontant d'un niveau à la fois
     let head = null;
     for (let el = p; el && el !== root && !head; el = el.parentElement) {
@@ -936,7 +937,7 @@ function combinationsSection(code, model) {
       rows.map((r) =>
         h(
           'div',
-          { class: 'cumul', title: r.rule },
+          { class: 'cumul' },
           h('div', { class: 'eq-head' }, h('span', { class: 'eq-ref' }, r.eq), h('span', {}, r.name)),
           h(
             'div',
