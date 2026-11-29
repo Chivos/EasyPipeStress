@@ -160,6 +160,7 @@ sur le calcul statique non linéaire de PIPESTRESS (aide en ligne).
   équations où il intervient sont vérifiées aussi dans cette configuration
   (cas W(T1), lignes W(T1)+P…). Validé sur l'exemple 2 de l'annexe S de l'ASME
   B31.3-2012, livré comme exemple.
+  Les équations concernées restent à décider (point 12 bis).
 - **Fait (jeux par côté)** : jeu différent de chaque côté d'une direction
   bloquée, butée à un seul sens, appui placé sous le tube ; les supports à
   ressort avaient déjà une course haute et une course basse séparées. Les côtés
@@ -171,6 +172,28 @@ sur le calcul statique non linéaire de PIPESTRESS (aide en ligne).
 - **Limites** : un seul cas de poids actif, forces nodales en linéaire ;
   frottement compté depuis la position de montage dans chaque état, sans retour
   à froid ; séisme sans frottement.
+
+### 12 bis. Poids en configuration de service : équations concernées — à décider
+
+Avec le solveur non linéaire, quand le supportage change entre l'état froid et
+le service, toutes les équations où le poids intervient sont vérifiées deux
+fois : avec le poids à froid (lignes `W+P…`) et avec le poids recalculé dans la
+configuration de service (lignes `W(T1)+P…`). La synthèse montre donc deux
+lignes pour l'équation des charges permanentes, mais aussi pour chaque niveau
+de l'équation du séisme (RCC-M : éq. (6) et (10B), (10C), (10D)) et pour le
+cumul permanentes + dilatation (éq. (8)), ce qui surprend à la lecture.
+
+Options :
+
+1. garder les deux lignes pour chaque équation (état actuel) ;
+2. une seule ligne par équation dans la synthèse, celle de la configuration la
+   plus sévère, le détail des deux configurations restant dans les tableaux ;
+3. limiter la configuration de service à l'équation des charges permanentes
+   (éq. (6) du RCC-M et ses équivalents). C'est le périmètre de l'exemple 2 de
+   l'annexe S de l'ASME B31.3, qui ne traite que S_L ; le séisme est par
+   ailleurs calculé en linéaire, tous supports actifs. **Option recommandée.**
+
+Sans modification tant que le choix n'est pas fait.
 
 ## Validation
 
