@@ -50,7 +50,8 @@ exportables/importables en JSON.
 4. **Code** : choix du code (RCC-M classe 2 par défaut, CODETI, EN 13480-3,
    ASME B31.3), ses paramètres (nombre de cycles, coefficients des
    admissibles par équation et par niveau, correction de pression des coudes),
-   les équations vérifiées et le tableau du cumul des chargements. La colonne S
+   les équations vérifiées (formules) et le cumul des chargements, dans deux
+   volets repliés par défaut. La colonne S
    des matériaux est la contrainte admissible du code retenu. La vérification d'épaisseur minimale
    par tenue à la pression seule est une option de l'onglet Projet (désactivée
    par défaut).
@@ -59,6 +60,9 @@ exportables/importables en JSON.
    déplacements, d'efforts sur supports et d'efforts internes, **note de calcul**
    imprimable, **export Excel** (choix des contenus : une feuille par équation,
    par support, par cas de déplacements et d'efforts, modes propres).
+
+Dans les onglets de saisie, les explications sont masquées : le bouton (i)
+placé à côté d'un titre les affiche (ou les donne en infobulle au survol).
 
 Le bouton **Exemple** propose plusieurs modèles : ligne DN150 inox entre trois
 piquages (té, robinet, masse, déplacement imposé), ligne DN100 × 3,6 inox,
@@ -116,7 +120,8 @@ src/
              moment-family.js  shared.js  common.js
   analysis.js               orchestration (utilisable hors navigateur)
   nonlinear.js              calcul statique non linéaire par états (expérimental)
-  ui/                       vue 3D canvas, panneaux, résultats, note de calcul
+  ui/                       vue 3D canvas, panneaux, résultats, note de calcul,
+                            formules (math.js)
 tests/                      validation analytique et non-régression
 docs/THEORIE.md             formulation et références bibliographiques
 docs/QUESTIONS.md           questions ouvertes (décisions, textes manquants, évolutions)

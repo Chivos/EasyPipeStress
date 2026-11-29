@@ -17,12 +17,96 @@ import { PIPE_SIZES, schedulesOf } from '../core/pipeCatalog.js';
 import { fmt } from '../core/units.js';
 import { splitPipe, proposeLabels, SPLIT_TOL } from '../core/edit.js';
 import { showModal } from './results.js';
+import { mathNode, mathTextNode } from './math.js';
 
 const section = (title, ...content) => h('section', { class: 'card' }, h('h3', {}, title), ...content);
+// Texte d'aide : masqué par défaut, affiché par le bouton (i) du titre qui le précède (tuckHelp).
+// `keep` : texte toujours visible.
 const help = (...t) => h('p', { class: 'help' }, ...t);
 
+// État d'interface des volets repliables et des aides, hors de l'étude : les volets sont
+// mémorisés dans le navigateur, les aides restent ouvertes le temps de la session.
+const FOLD_KEY = 'easypipestress:folds';
+const folds = (() => {
+  try {
+    return JSON.parse(localStorage.getItem(FOLD_KEY) ?? '{}');
+  } catch {
+    return {};
+  }
+})();
+const openHelp = new Set();
+
+/** Carte repliable, repliée par défaut. */
+function fold(key, title, ...content) {
+  const onToggle = (e) => {
+    folds[key] = e.currentTarget.open;
+    try {
+      localStorage.setItem(FOLD_KEY, JSON.stringify(folds));
+    } catch {
+      /* stockage indisponible : état non mémorisé */
+    }
+  };
+  return h('details', { class: 'card fold', open: folds[key] === true, ontoggle: onToggle }, h('summary', {}, h('h3', {}, title)), ...content);
+}
+
+/**
+ * Masque les textes d'aide d'un panneau et place un bouton (i) dans le titre qui les précède
+ * (titre de carte, sous-titre, en-tête de cas de charge). Le bouton affiche ou masque l'aide ;
+ * son infobulle en donne le texte. Les aides marquées `data-keep` restent visibles.
+ */
+function tuckHelp(root, scope) {
+  const groups = new Map();
+  for (const p of root.querySelectorAll('.help')) {
+    if (p.dataset.keep !== undefined) continue;
+    // titre le plus proche : parmi les éléments qui précèdent, en remontant d'un niveau à la fois
+    let head = null;
+    for (let el = p; el && el !== root && !head; el = el.parentElement) {
+      for (let sib = el.previousElementSibling; sib && !head; sib = sib.previousElementSibling) {
+        if (sib.matches('h3, h4, summary, .card-head')) head = sib;
+      }
+    }
+    if (!head) continue;
+    if (!groups.has(head)) groups.set(head, []);
+    groups.get(head).push(p);
+  }
+  let n = 0;
+  for (const [head, list] of groups) {
+    const key = `${scope}|${n++}|${head.textContent.slice(0, 40)}`;
+    const show = (open) => {
+      for (const p of list) p.hidden = !open;
+      btn.setAttribute('aria-expanded', String(open));
+      btn.classList.toggle('on', open);
+    };
+    const btn = h(
+      'button',
+      {
+        class: 'info',
+        type: 'button',
+        title: list.map((p) => p.textContent).join('\n\n'),
+        'aria-label': 'Aide',
+        onclick: (e) => {
+          // dans le titre d'un volet repliable : ne pas replier le volet
+          e.preventDefault();
+          e.stopPropagation();
+          const open = !openHelp.has(key);
+          if (open) openHelp.add(key);
+          else openHelp.delete(key);
+          show(open);
+        },
+      },
+      'i',
+    );
+    // dans le titre lui-même (h3 d'un volet repliable compris) ; avant le bouton de suppression d'un en-tête de cas
+    const host = head.matches('summary') ? head.querySelector('h3') ?? head : head;
+    if (head.matches('.card-head')) host.insertBefore(btn, host.lastElementChild);
+    else host.append(btn);
+    show(openHelp.has(key));
+  }
+  return root;
+}
+
 // ---------------------------------------------------------------- Projet
-export function renderProject(app) {
+function projectPanel(app) {
   const m = app.state.model;
   const set = (fn) => app.update(fn);
   const settingsFields = [
@@ -400,7 +484,7 @@ function nextNodeId(model, from) {
   return String(Math.floor(max / 10) * 10 + 10);
 }
 
-export function renderGeometry(app) {
+function geometryPanel(app) {
   const m = app.state.model;
   const q = app.state.quick;
   const LINE_TYPES = ['pipe', 'valve', 'reducer'];
@@ -584,7 +668,7 @@ function supportFamilyTable(app, family) {
   ];
 }
 
-export function renderSupports(app) {
+function supportsPanel(app) {
   return h(
     'div',
     {},
@@ -594,7 +678,7 @@ export function renderSupports(app) {
 }
 
 // ---------------------------------------------------------------- Chargements
-export function renderLoads(app) {
+function loadsPanel(app) {
   const m = app.state.model;
   const cards = m.loadCases.map((lc, li) => {
     const type = loadTypes.has(lc.type) ? loadTypes.get(lc.type) : null;
@@ -808,7 +892,7 @@ function spectrumSvg(points) {
 }
 
 // ---------------------------------------------------------------- Code
-export function renderCode(app) {
+function codePanel(app) {
   const m = app.state.model;
   const code = codes.has(m.code.id) ? codes.get(m.code.id) : null;
   return h(
@@ -822,23 +906,15 @@ export function renderCode(app) {
         { style: { maxWidth: '100%' }, onchange: (e) => app.update((mm) => (mm.code = { id: e.target.value, params: { ...(codes.get(e.target.value).defaults ?? {}) } })) },
         codes.list().map((c) => h('option', { value: c.id, selected: c.id === m.code.id }, c.label)),
       ),
-      code ? help(code.reference) : null,
+      code ? h('p', { class: 'help', dataset: { keep: '' } }, code.reference) : null,
       code?.caveat ? h('div', { class: 'alert warn' }, code.caveat) : null,
       code ? fieldForm(code.params, m.code.params, (k, v) => app.update((mm) => (mm.code.params[k] = v)), { model: m, focusPrefix: 'code' }) : null,
     ),
     code?.equations
-      ? section(
+      ? fold(
+          'equations',
           `Équations vérifiées (${code.short ?? code.label})`,
-          h(
-            'table',
-            { class: 'eqs' },
-            h(
-              'tbody',
-              {},
-              code.thickness ? eqRow(code.thickness.ref, 'Épaisseur minimale — tenue à la pression seule (option de l’onglet Projet)', code.thickness.formula) : null,
-              code.equations.map((q) => eqRow(q.ref, q.name, q.formula)),
-            ),
-          ),
+          h('div', { class: 'eqs' }, code.thickness ? equationBlock({ ...code.thickness, name: 'Épaisseur minimale — tenue à la pression seule (option de l’onglet Projet)' }) : null, code.equations.map(equationBlock)),
           (code.help ?? []).map((t) => help(t)),
         )
       : null,
@@ -849,21 +925,47 @@ export function renderCode(app) {
 function combinationsSection(code, model) {
   if (!code?.combinations) return null;
   const rows = code.combinations({ model });
-  return section(
+  return fold(
+    'combinations',
     'Cumul des chargements',
     help('Chargements élémentaires combinés dans chaque équation, d’après les cas actifs de l’onglet Chargements.'),
+    // une ligne par cumul, écrite comme une inégalité : chargements cumulés ≤ admissible
     h(
       'div',
-      { class: 'grid-wrap' },
-      h(
-        'table',
-        { class: 'grid compact' },
-        h('thead', {}, h('tr', {}, ['Éq.', 'Cumul', 'Règle de combinaison', 'Admissible'].map((t) => h('th', {}, t)))),
-        h('tbody', {}, rows.map((r) => h('tr', {}, h('td', {}, h('b', {}, r.eq)), h('td', {}, h('b', {}, r.name), h('br'), r.loads), h('td', { class: 'muted' }, r.rule), h('td', {}, r.allow)))),
+      { class: 'cumuls' },
+      rows.map((r) =>
+        h(
+          'div',
+          { class: 'cumul', title: r.rule },
+          h('div', { class: 'eq-head' }, h('span', { class: 'eq-ref' }, r.eq), h('span', {}, r.name)),
+          h(
+            'div',
+            { class: 'cumul-body' },
+            r.loadsMath ? mathTextNode(r.loadsMath, { class: 'loads' }) : h('div', { class: 'loads' }, r.loads),
+            h('div', { class: 'allow' }, r.allowMath ? mathNode(String.raw`\le ${r.allowMath}`, { display: false }) : `≤ ${r.allow}`),
+          ),
+          h('p', { class: 'help' }, r.rule),
+        ),
       ),
     ),
     help('Déplacements et efforts sur supports : cas élémentaires, combinaison de service poids + dilatation (somme algébrique) et séisme par niveau (enveloppe).'),
   );
 }
 
-const eqRow = (ref, name, formula) => h('tr', {}, h('th', {}, ref), h('td', {}, h('b', {}, name), h('br'), h('code', {}, formula)));
+/** Une équation du code : repère, intitulé, formule, puis définitions (« avec ») et remarque. */
+function equationBlock(q) {
+  return h(
+    'div',
+    { class: 'eq' },
+    h('div', { class: 'eq-head' }, h('span', { class: 'eq-ref' }, q.ref), mathTextNode(q.name, { class: 'eq-name' }, 'span')),
+    q.math ? q.math.map((f) => h('div', { class: 'eq-main' }, mathNode(f))) : h('div', { class: 'eq-main' }, h('code', {}, q.formula)),
+    q.where?.length ? h('div', { class: 'eq-where' }, h('span', { class: 'muted' }, 'avec'), h('div', { class: 'eq-terms' }, q.where.map((f) => mathNode(f, { display: false })))) : null,
+    q.note ? mathTextNode(q.note, { class: 'eq-note muted' }) : null,
+  );
+}
+
+export const renderProject = (app) => tuckHelp(projectPanel(app), 'project');
+export const renderGeometry = (app) => tuckHelp(geometryPanel(app), 'geometry');
+export const renderSupports = (app) => tuckHelp(supportsPanel(app), 'supports');
+export const renderLoads = (app) => tuckHelp(loadsPanel(app), 'loads');
+export const renderCode = (app) => tuckHelp(codePanel(app), 'code');

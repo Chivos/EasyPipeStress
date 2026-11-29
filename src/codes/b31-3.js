@@ -154,10 +154,28 @@ export const b313 = {
   levelsTitle: 'Séisme : charge occasionnelle (§302.3.6)',
   levelsHelp: 'Un seul critère occasionnel pour ce code (admissible 1,33·S_h) : le premier niveau coché est vérifié.',
   equations: [
-    { ref: '(23a)', name: 'Charges permanentes : poids + pression', formula: 'S_L = √[(|S_a| + S_b)² + (2S_t)²] ≤ S_h ; S_a = F_a/A_p, S_b = √[(I_i·M_i)² + (I_o·M_o)²]/Z, S_t = M_t/(2Z) ; I = max(1 ; 0,75i)' },
-    { ref: '(17)', name: 'Étendue des contraintes de dilatation', formula: 'S_E = √[(|S_a| + S_b)² + (2S_t)²] ≤ S_A = f(1,25 S_c + 0,25 S_h)   (1a) ; S_b = √[(i_i·M_i)² + (i_o·M_o)²]/Z' },
-    { ref: '(1b)', name: 'Admissible étendu, si (1a) non satisfaite', formula: 'S_E ≤ S_A = f[1,25(S_c + S_h) − S_L]' },
-    { ref: '§302.3.6', name: 'Charges occasionnelles : séisme', formula: 'S_L + S_occ ≤ 1,33·S_h ; S_occ calculée comme S_L avec les efforts du séisme' },
+    {
+      ref: '(23a)',
+      name: 'Charges permanentes : poids + pression',
+      formula: 'S_L = √[(|S_a| + S_b)² + (2S_t)²] ≤ S_h ; S_a = F_a/A_p, S_b = √[(I_i·M_i)² + (I_o·M_o)²]/Z, S_t = M_t/(2Z) ; I = max(1 ; 0,75i)',
+      math: [String.raw`S_L = \sqrt{(|S_a| + S_b)^2 + (2 S_t)^2} \le S_h`],
+      where: [String.raw`S_a = \frac{F_a}{A_p}`, String.raw`S_b = \frac{\sqrt{(I_i M_i)^2 + (I_o M_o)^2}}{Z}`, String.raw`S_t = \frac{M_t}{2 Z}`, String.raw`I = \max(1 ; 0,75 i)`],
+    },
+    {
+      ref: '(17)',
+      name: 'Étendue des contraintes de dilatation',
+      formula: 'S_E = √[(|S_a| + S_b)² + (2S_t)²] ≤ S_A = f(1,25 S_c + 0,25 S_h)   (1a) ; S_b = √[(i_i·M_i)² + (i_o·M_o)²]/Z',
+      math: [String.raw`S_E = \sqrt{(|S_a| + S_b)^2 + (2 S_t)^2} \le S_A`],
+      where: [String.raw`S_A = f (1,25 S_c + 0,25 S_h) \quad \text{(1a)}`, String.raw`S_b = \frac{\sqrt{(i_i M_i)^2 + (i_o M_o)^2}}{Z}`],
+    },
+    { ref: '(1b)', name: 'Admissible étendu, si (1a) non satisfaite', formula: 'S_E ≤ S_A = f[1,25(S_c + S_h) − S_L]', math: [String.raw`S_E \le S_A = f [1,25 (S_c + S_h) - S_L]`] },
+    {
+      ref: '§302.3.6',
+      name: 'Charges occasionnelles : séisme',
+      formula: 'S_L + S_occ ≤ 1,33·S_h ; S_occ calculée comme S_L avec les efforts du séisme',
+      math: [String.raw`S_L + S_{occ} \le 1,33 S_h`],
+      note: '$S_{occ}$ : calculée comme $S_L$, avec les efforts du séisme.',
+    },
   ],
   help: [
     'Module Z = π(D⁴ − d⁴)/(32D) ; flexion du tronçon réduit d’un té ou piquage réduit : Z_e = π·r₂²·T_s, T_s = min(T_h ; i_i·T_b) (torsion rapportée au module du tube). M_i, M_o : flexions dans le plan et hors plan du coude ou du té ; F_a : effort normal (charges permanentes : effet de fond P·A_f compris).',
@@ -169,6 +187,8 @@ export const b313 = {
   thickness: {
     ref: 'B31.3 §304.1.2',
     formula: 't_m = P·D / [2(S/I + 0,4P)] + c ≤ T(1 − tol) ; I = (4R₁/D − 1)/(4R₁/D − 2) à l’intrados des coudes ; E = W = 1',
+    math: [String.raw`t_m = \frac{P D}{2 (S/I + 0,4 P)} + c \le T (1 - \text{tol})`],
+    where: [String.raw`I = \frac{4R_1/D - 1}{4R_1/D - 2} \text{ à l’intrados des coudes}`, 'E = W = 1'],
     compute(e, model) {
       const D = e.sec.od;
       const S = materialAt(e.mat, e.Td).S;
@@ -375,12 +395,12 @@ export const b313 = {
 
   combinations({ model }) {
     const { w, T, S } = activeLoads(model);
-    const out = [{ eq: '(23a)', name: 'Charges permanentes', loads: `${w} ; pression P`, rule: 'efforts du poids propre + effet de fond P·A_f ; indices I = max(1 ; 0,75i)', allow: 'S_h' }];
+    const out = [{ eq: '(23a)', name: 'Charges permanentes', loads: `${w} ; pression P`, rule: 'efforts du poids propre + effet de fond P·A_f ; indices I = max(1 ; 0,75i)', allow: 'S_h', allowMath: 'S_h' }];
     for (const t of T) {
-      out.push({ eq: '(17)', name: 'Étendue de dilatation', loads: `${t} (étendue depuis l’état froid, déplacements imposés compris)`, rule: 'efforts de la dilatation seule, facteurs i_i, i_o', allow: 'S_A = f(1,25 S_c + 0,25 S_h)' });
-      out.push({ eq: '(1b)', name: 'Admissible étendu, si (1a) non satisfaite', loads: `${t} ; S_L de ${w} + P`, rule: 'même S_E, admissible augmenté de la marge S_h − S_L', allow: 'f[1,25(S_c + S_h) − S_L]' });
+      out.push({ eq: '(17)', name: 'Étendue de dilatation', loads: `${t} (étendue depuis l’état froid, déplacements imposés compris)`, rule: 'efforts de la dilatation seule, facteurs i_i, i_o', allow: 'S_A = f(1,25 S_c + 0,25 S_h)', allowMath: 'S_A = f (1,25 S_c + 0,25 S_h)' });
+      out.push({ eq: '(1b)', name: 'Admissible étendu, si (1a) non satisfaite', loads: `${t} ; S_L de ${w} + P`, loadsMath: `${t} ; $S_L$ de ${w} + P`, rule: 'même S_E, admissible augmenté de la marge S_h − S_L', allow: 'f[1,25(S_c + S_h) − S_L]', allowMath: 'f [1,25 (S_c + S_h) - S_L]' });
     }
-    for (const x of S(this)) out.push({ eq: '§302.3.6', name: 'Charges occasionnelles', loads: `${w} + P + ${x.id} (= ${x.factor} × ${x.s.id})`, rule: `S_L + S_occ (somme des contraintes) ; S_occ : ${x.rule}`, allow: '1,33·S_h' });
+    for (const x of S(this)) out.push({ eq: '§302.3.6', name: 'Charges occasionnelles', loads: `${w} + P + ${x.id} (= ${x.factor} × ${x.s.id})`, rule: `S_L + S_occ (somme des contraintes) ; S_occ : ${x.rule}`, allow: '1,33·S_h', allowMath: '1,33 S_h' });
     return out;
   },
 };

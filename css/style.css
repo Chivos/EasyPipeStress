@@ -179,10 +179,36 @@ tr.clickable { cursor: pointer; }
 tr.clickable:hover td { background: var(--accent-soft); }
 .grid-wrap > button { margin-top: 6px; }
 .pill { display: inline-block; min-width: 42px; text-align: center; color: #fff; border-radius: 10px; padding: 1px 6px; font-weight: 600; }
-table.eqs { width: 100%; border-collapse: collapse; font-size: 12px; }
-table.eqs th { text-align: left; vertical-align: top; padding: 4px 8px 4px 0; color: var(--accent); white-space: nowrap; }
-table.eqs td { padding: 4px 0; border-bottom: 1px solid var(--border); }
-table.eqs code { font-size: 12px; }
+/* Équations du code (onglet Code) : repère et intitulé, formule, définitions */
+.eqs .eq { padding: 8px 0 9px; border-bottom: 1px solid var(--border); overflow-x: auto; }
+.eqs .eq:last-child { border-bottom: 0; }
+.eq-head { display: flex; gap: 8px; align-items: baseline; font-size: 12px; margin-bottom: 6px; }
+.eq-ref { color: var(--accent); font-weight: 700; white-space: nowrap; }
+.eq-name { font-weight: 600; }
+.eq-main { padding: 2px 0 2px 6px; }
+.eq-where { display: flex; align-items: baseline; gap: 14px; padding: 6px 0 0 6px; font-size: 12px; }
+.eq-terms { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; }
+.eq-where > .muted { font-style: italic; }
+.eq-note { padding: 5px 0 0 6px; font-size: 12px; }
+/* Cumuls de chargements : chargements cumulés ≤ admissible */
+.cumul { padding: 7px 0 8px; border-bottom: 1px solid var(--border); }
+.cumul:last-child { border-bottom: 0; }
+.cumul .eq-head { margin-bottom: 3px; }
+.cumul-body { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; padding-left: 6px; }
+.cumul-body .loads { flex: 1 1 150px; font-weight: 600; }
+.cumul-body .allow { margin-left: auto; white-space: nowrap; }
+.cumul .help { margin: 4px 0 0 6px; }
+
+/* Volets repliables et bouton d'aide (i) */
+details.fold > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 6px; }
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary::before { content: '▸'; color: var(--muted); font-size: 12px; width: 10px; }
+details.fold[open] > summary::before { content: '▾'; }
+details.fold > summary h3 { margin: 0; flex: 1; }
+details.fold[open] > summary { margin-bottom: 8px; }
+button.info { display: inline-flex; justify-content: center; align-items: center; gap: 0; width: 18px; height: 18px; padding: 0; margin-left: 6px; border-radius: 50%; border: 1px solid var(--border); background: transparent; color: var(--muted); font: italic 700 12px/1 Georgia, 'Times New Roman', serif; vertical-align: 2px; cursor: pointer; flex: none; }
+button.info:hover, button.info.on { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+.card-head button.info { margin-left: 0; }
 .verdict { padding: 8px 10px; border-radius: 6px; font-weight: 600; margin-bottom: 8px; }
 .verdict.ok { background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--ok); }
 .verdict.ko { background: color-mix(in srgb, var(--danger) 15%, transparent); color: var(--danger); }
@@ -244,3 +270,30 @@ footer#status .status-link.warn { color: var(--warn, #b7791f); }
 .split-dialog .row { display: grid; grid-template-columns: 150px 1fr; align-items: center; gap: 8px; margin: 6px 0; }
 .split-dialog .row input, .split-dialog .row select { width: 100%; }
 .split-dialog p.err { color: var(--danger); }
+
+/* Formules (src/ui/math.js) : fractions superposées, racines, indices */
+.math { font-family: Cambria, 'STIX Two Text', 'Times New Roman', 'Liberation Serif', serif; font-size: 1.15em; white-space: nowrap; line-height: 1.25; }
+.math.display { display: inline-block; font-size: 1.25em; }
+.math i { font-style: italic; }
+.math .mt { font-style: normal; }
+.math .mt.fn { margin-right: 0.08em; }
+.math .mo.rel { margin: 0 0.3em; }
+.math .mo.bin { margin: 0 0.22em; }
+.math .mo.sep { margin-right: 0.35em; }
+.math .mo.dot { margin: 0 0.2em; }
+.math .msp { display: inline-block; }
+.math .mg { white-space: nowrap; }
+.math .mf.tall { display: inline-block; vertical-align: middle; font-size: 1.9em; font-weight: 300; line-height: 1; transform: scaleX(0.7); margin: 0 -0.08em; }
+.math .frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; margin: 0 0.12em; text-align: center; }
+.math .frac > .num { padding: 0 0.2em 0.05em; white-space: nowrap; }
+.math .frac > .den { padding: 0.05em 0.2em 0; white-space: nowrap; border-top: 1px solid currentColor; align-self: stretch; }
+.math:not(.display) .frac { font-size: 0.82em; }
+.math .frac .frac { font-size: 0.85em; }
+.math .sqrt { display: inline-flex; align-items: stretch; vertical-align: middle; margin: 0 0.1em 0 0.05em; }
+.math .sqrt > .rad { width: 0.62em; flex: none; height: auto; overflow: visible; }
+.math .sqrt > .radicand { display: block; border-top: 1px solid currentColor; padding: 0.14em 0.15em 0.02em 0.1em; white-space: nowrap; }
+.math sub, .math sup { font-size: 0.72em; line-height: 0; }
+.math sub { vertical-align: -0.35em; }
+.math sup { vertical-align: 0.6em; }
+.math .ss { display: inline-flex; flex-direction: column; vertical-align: middle; line-height: 1.05; margin-top: -0.1em; }
+.math .ss > sup, .math .ss > sub { vertical-align: baseline; line-height: 1.05; font-size: 0.72em; }
