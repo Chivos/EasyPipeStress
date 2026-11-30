@@ -4,7 +4,7 @@
 import { h, download } from './ui/dom.js';
 import { Viewer } from './ui/viewer.js';
 import { renderProject, renderGeometry, renderSupports, renderLoads, renderCode } from './ui/panels.js';
-import { renderResultsPanel, renderBottom, BOTTOM_TABS, buildScene, displayCases, showModal, PROPERTY_MODES } from './ui/results.js';
+import { renderResultsPanel, renderBottom, BOTTOM_TABS, buildScene, displayCases, showModal, PROPERTY_MODES, modalSetsOf } from './ui/results.js';
 import { buildReport } from './ui/report.js';
 import { exampleModel, emptyModel, normalizeModel } from './core/model.js';
 import { initSplitters, initGridKeys } from './ui/layout.js';
@@ -267,7 +267,12 @@ function renderViewToolbar() {
     if (r.check) {
       for (const eq of [...new Set(r.check.rows.map((x) => x.eq))]) opts.push([`ratio:${eq}`, eq === 'e' ? 'Taux : épaisseur' : `Taux : ${eqName(r.code, eq)}`]);
     }
-    r.modal?.modes.slice(0, 30).forEach((m, k) => opts.push([`mode:${k}`, `Mode ${k + 1} – ${m.freq.toFixed(2)} Hz`]));
+    // modes propres : un jeu, ou un par état de départ du séisme (solveur temporel)
+    const sets = modalSetsOf(r);
+    for (const set of sets) {
+      const tag = sets.length > 1 ? ` (${set.label.replace('séisme parti de ', 'départ ')})` : '';
+      set.modal.modes.slice(0, sets.length > 1 ? 20 : 30).forEach((m, k) => opts.push([`mode:${set.prefix}${k}`, `Mode ${k + 1}${tag} – ${m.freq.toFixed(2)} Hz`]));
+    }
     // solveur temporel : séisme rejoué, pour chaque niveau (deux niveaux de même coefficient ont le même mouvement)
     for (const c of r.cases) if (c.history) opts.push([`seismic:${c.id}`, `Séisme animé ${c.id} – ${c.label}`]);
   }

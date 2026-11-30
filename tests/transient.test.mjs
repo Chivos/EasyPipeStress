@@ -491,3 +491,30 @@ test('efforts totaux sous séisme temporel : minimum et maximum réels depuis ch
   const c1 = g.cases.find((x) => x.id === 'S1-C'), d2 = g.cases.find((x) => x.id === 'S1-D');
   c1.extremes[0].hi.supportLoads.forEach((v, i) => near(v, 0.5 * d2.extremes[0].hi.supportLoads[i], 1e-12, `extrême ${i}`, 1e-12));
 });
+
+test('modes propres affichés : ceux du calcul, un jeu par état de départ du séisme', async () => {
+  const { modalSetsOf } = await import('../src/ui/results.js');
+  // solveur non linéaire (séisme spectral) : un seul jeu, tous supports à contact actifs
+  const a = runAnalysis(example('nonlinear'));
+  assert.equal(a.modalSets, null);
+  assert.deepEqual(modalSetsOf(a).map((s) => [s.label, s.prefix]), [['', '']]);
+  // solveur temporel : deux états de départ aux contacts différents, deux jeux de modes
+  const b = runAnalysis(example('nonlinear', (m) => (m.settings.solver = 'transient')));
+  assert.deepEqual(b.modalSets.map((s) => s.states), [['W'], ['W+T1']]);
+  assert.equal(b.modal, b.modalSets[0].modal);
+  assert.deepEqual(modalSetsOf(b).map((s) => [s.label, s.prefix]), [['séisme parti de W', '0.'], ['séisme parti de W+T1', '1.']]);
+  const f1 = (modal) => modal.modes[0].freq;
+  // à froid le jeu est ouvert, en service un appui est décollé : dans les deux cas la tuyauterie est
+  // moins tenue qu'avec tous ses supports actifs, sa première fréquence est plus basse
+  assert.ok(f1(b.modalSets[0].modal) < f1(a.modal) - 0.1 && f1(b.modalSets[1].modal) < f1(a.modal) - 0.1, `${f1(b.modalSets[0].modal)}, ${f1(b.modalSets[1].modal)} pour ${f1(a.modal)}`);
+  assert.ok(Math.abs(f1(b.modalSets[0].modal) - f1(b.modalSets[1].modal)) > 0.1);
+  // ce sont bien les modes du calcul : même nombre que la base de chaque départ
+  const s = b.cases.find((c) => c.type === 'seismic');
+  assert.deepEqual(b.modalSets.map((x) => x.modal.modes.filter((md) => md.freq <= s.info.cutoff).length), s.info.bases.map((x) => x.modes));
+  // modèle sans support à contact : un seul jeu, identique à celui du solveur linéaire
+  const lin = runAnalysis(example('dn150'));
+  const th = runAnalysis(example('dn150', (m) => (m.settings.solver = 'transient')));
+  assert.equal(th.modalSets.length, 1);
+  assert.deepEqual(modalSetsOf(th).map((x) => x.prefix), ['']);
+  th.modal.modes.forEach((md, k) => near(md.freq, lin.modal.modes[k].freq, 1e-9, `mode ${k + 1}`));
+});

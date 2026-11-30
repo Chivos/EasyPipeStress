@@ -105,6 +105,8 @@ export function runAnalysis(model, options = {}) {
   const contacts = contactFindings({ mesh, cases, nonlinear: nonlinear ? { contacts: nonlinear.contacts, states: nonlinear.states } : null });
   warnings.push(...resultDiagnostics({ mesh, cases, contacts }));
   const modal = cases.find((c) => c.modal)?.modal ?? null;
+  // solveur temporel : un jeu de modes par état de départ du séisme
+  const modalSets = cases.find((c) => c.modalSets)?.modalSets ?? null;
   let check = code ? code.check({ model, mesh, cases }) : null;
   if (check?.warnings?.length) warnings.push(...check.warnings);
   // les équations où le poids intervient sont vérifiées aussi dans chaque configuration de service
@@ -124,7 +126,7 @@ export function runAnalysis(model, options = {}) {
     }
   }
   const configurations = (nonlinear?.configurations ?? []).map(({ id, weight, states, thermal, changes }) => ({ id, weight, states, thermal, changes }));
-  return { mesh, sys, dynSys: ctx.dynSys ?? sys, contacts, nonlinear: nonlinear ? { contacts: nonlinear.contacts, states: nonlinear.states, configurations } : null, cases, modal, check, code, warnings, elapsed: Date.now() - t0 };
+  return { mesh, sys, dynSys: ctx.dynSys ?? sys, contacts, nonlinear: nonlinear ? { contacts: nonlinear.contacts, states: nonlinear.states, configurations } : null, cases, modal, modalSets, check, code, warnings, elapsed: Date.now() - t0 };
 }
 
 /**

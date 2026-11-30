@@ -5,7 +5,7 @@
 import { eqName } from '../codes/common.js';
 import { h, download } from './dom.js';
 import { buildXlsx } from '../core/xlsx.js';
-import { displayCases, pointResults, supportPoint, forcePoint, modalSums, showModal, frameAxes, LOCAL_FRAME_HELP } from './results.js';
+import { displayCases, pointResults, supportPoint, forcePoint, modalSums, modalSetsOf, showModal, frameAxes, LOCAL_FRAME_HELP } from './results.js';
 import { SUPPORT_KINDS } from '../components/support.js';
 
 /** Contenus exportables : [clé, libellé, disponible ?] */
@@ -151,14 +151,16 @@ function forceSheets(r) {
 }
 
 function modeSheet(r) {
-  const md = r.modal;
-  const tot = md.totalMass;
-  const pct = (v, d) => r3((100 * v) / (tot[d] || 1), 2);
-  const cum = [0, 0, 0];
-  const sums = modalSums(md);
-  return {
-    name: 'Modes propres',
-    rows: [
+  const tot = r.modal.totalMass;
+  const rows = [];
+  // un tableau par jeu de modes (solveur temporel : un par état de départ du séisme)
+  for (const set of modalSetsOf(r)) {
+    const md = set.modal;
+    const pct = (v, d) => r3((100 * v) / (md.totalMass[d] || 1), 2);
+    const cum = [0, 0, 0];
+    const sums = modalSums(md);
+    if (set.label) rows.push([`Modes — ${set.label}`]);
+    rows.push(
       ['Mode', 'f (Hz)', 'T (s)', 'Γx', 'Γy', 'Γz', '%X', '%Y', '%Z', 'ΣX %', 'ΣY %', 'ΣZ %'],
       ...md.modes.map((m, k) => {
         m.effMass.forEach((v, d) => (cum[d] += v));
@@ -167,9 +169,10 @@ function modeSheet(r) {
       ['Σ', null, null, null, null, null, ...sums.eff.map(pct), ...sums.eff.map(pct)],
       ['Supports rigides', null, null, null, null, null, ...sums.supported.map(pct)],
       [],
-      ['Masse globale (kg)', r3(tot[0] * 1000, 1)],
-    ],
-  };
+    );
+  }
+  rows.push(['Masse globale (kg)', r3(tot[0] * 1000, 1)]);
+  return { name: 'Modes propres', rows };
 }
 
 /** Feuilles du classeur pour les contenus choisis. */

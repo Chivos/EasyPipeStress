@@ -1055,6 +1055,15 @@ réel avant séisme : ses modes portent l'amortissement modal du cas, et tant
 qu'aucun contact ne change d'état le calcul est exactement linéaire. Deux états
 qui laissent les mêmes contacts actifs partagent le même système.
 
+Les modes propres affichés avec ce solveur (carte « Analyse modale », onglet
+« Modes propres », vue 3D, note de calcul, export) sont ceux de ces systèmes
+de base, un jeu par configuration de départ : ce sont les modes du calcul. Les
+modes « tous supports à contact actifs » du calcul spectral n'y figurent pas.
+Entre deux changements d'état, la tuyauterie a bien des fréquences propres,
+celles de sa configuration du moment ; elles ne sont ni recalculées ni
+affichées, le changement de configuration étant porté par les efforts de
+contact (ci-dessous).
+
 Le mouvement est projeté sur une base réduite (méthode des vecteurs de Ritz
 dépendant du chargement, Wilson, Yuan et Dickens [18]) :
 
