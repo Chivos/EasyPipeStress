@@ -172,3 +172,36 @@ test('supports non linéaires : listings du logiciel de référence (docs/valida
   const sag = get(free, 'cas 1 DZ point 40');
   assert.ok(sag.app / sag.ref > 0.975 && sag.app / sag.ref < 0.985, `flèche : ${sag.app} / ${sag.ref}`);
 });
+
+test('supports non linéaires : listings complets (comparaison-listings.mjs), collecteur et jeux dissymétriques', async () => {
+  const { compareHeader, compareGaps, tolerance, summary, teeIndices, listing } = await import('../docs/validation/comparaison-listings.mjs');
+  const within = (rows, filter, what) => {
+    const list = rows.filter((r) => !r.indicatif && r.conc != null && filter(r));
+    assert.ok(list.length > 0, what);
+    for (const r of list) assert.ok(Math.abs(r.conc - r.ref) <= tolerance(r), `${what}, ${r.group}, ${r.label} : ${r.conc} / ${r.ref}`);
+    return list.length;
+  };
+  // jeux dissymétriques, séisme au module à chaud : tout le listing est retrouvé dans la même discrétisation
+  const G = compareGaps();
+  assert.equal(within(G.rows, () => true, 'NL-JEUX-SEISME'), G.rows.filter((r) => !r.indicatif).length);
+  assert.ok(G.rows.length > 850);
+  // le calcul normal (poids réparti) s'en écarte de 2 à 3 % sur le poids, les points de masse étant espacés d'un mètre
+  const worst = (rows, filter, k) => Math.max(...summary(rows).filter(filter).map((s) => s[k].rel));
+  assert.ok(worst(G.rows, () => true, 'app') < 0.035);
+  // collecteur : tous les cas statiques et les 36 fréquences dans la même discrétisation
+  const H = compareHeader();
+  const dynamic = (r) => /^Cas (70|500|510) /.test(r.group);
+  assert.ok(within(H.rows, (r) => !dynamic(r), 'NL-COLLECTEUR') > 3300);
+  assert.equal(H.rows.filter((r) => r.kind === 'fréquence').length, 36);
+  // séisme CQC avec masse manquante : écart résiduel connu (docs/validation/comparaison-collecteur.md, point 10)
+  assert.ok(worst(H.rows, (s) => /^Cas (70|500|510) /.test(s.group), 'conc') < 0.02);
+  assert.ok(worst(H.rows, (s) => /^Cas (70|500|510) /.test(s.group), 'app') < 0.02);
+  // calcul normal : points de masse resserrés (MP=400), statique à moins de 1 %
+  assert.ok(worst(H.rows, (s) => !/^Cas (70|500|510) |Fréquences/.test(s.group), 'app') < 0.01);
+  // états de contact identiques dans les deux calculs
+  for (const r of [...G.rows, ...H.rows].filter((x) => x.exact)) assert.equal(r.app, r.ref, `${r.group}, ${r.label}`);
+  // variante « piquage » de la figure C 3680.2 : indices retenus par le logiciel de référence
+  const T = teeIndices(listing('nl-collecteur-piquage'));
+  assert.equal(T.type, 'BRANCH CONN');
+  assert.deepEqual([T.run.i, T.run.i75, T.branch.i, T.branch.i75], [1.5, 1.125, 3.266, 2.449]);
+});

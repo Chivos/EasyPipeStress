@@ -2,10 +2,11 @@
 
 Jeux de données pour le logiciel de comparaison et valeurs attendues calculées
 par l'application, pour valider le solveur non linéaire (§ 7 de
-[THEORIE.md](../THEORIE.md)). La comparaison est faite pour les deux premiers
-jeux de données et pour le modal du troisième : résultats dans
-[comparaison.md](comparaison.md). Reste à comparer : les essais 1 et 2 du cas
-« NL-JEUX-SEISME » (point 12 de [QUESTIONS.md](../QUESTIONS.md)).
+[THEORIE.md](../THEORIE.md)). Les cinq jeux de données ont été exécutés ;
+résultats dans [comparaison.md](comparaison.md) (cas « NL-APPUI-JEU », sans et
+avec frottement), [comparaison-jeux-seisme.md](comparaison-jeux-seisme.md) et
+[comparaison-collecteur.md](comparaison-collecteur.md). Un seul point reste
+ouvert : le cumul CQC avec masse manquante du séisme du collecteur (1,5 %).
 
 | Fichier | Contenu |
 |---|---|
@@ -18,12 +19,23 @@ jeux de données et pour le modal du troisième : résultats dans
 | `nl-jeux-seisme-valeurs-attendues.md` | Valeurs attendues des trois essais, avec ce que donnerait chaque hypothèse contraire (côtés des jeux inversés, supports inactifs en séisme, modal au module à froid) |
 | `nl-jeux-seisme.json` | Modèle jumeau de ce cas, à ouvrir dans l'application (bouton Ouvrir) |
 | `valeurs-attendues-jeux.mjs` | Script qui réécrit cette fiche et ce modèle : `node docs/validation/valeurs-attendues-jeux.mjs` |
+| `nl-collecteur.fre` | Collecteur DN200 à trois dérivations (té forgé, piquage renforcé, piquage non renforcé), cinq supports non linéaires frottants, deux supports variables, un support constant, trois dispositifs auto-bloquants ; statique non linéaire, modal et séisme spectral |
+| `nl-collecteur-piquage.fre` | Même jeu de données, la purge DN80 déclarée en piquage de la figure C 3680.2 (`TE=0`), type que l'application n'a pas encore |
+| `nl-collecteur-valeurs-attendues.md` | Valeurs attendues du cas « NL-COLLECTEUR », efforts dans la convention du logiciel de comparaison (action du support sur la tuyauterie) |
+| `valeurs-attendues-collecteur.mjs` | Script qui réécrit ces deux jeux de données et cette fiche, après avoir contrôlé que leurs coordonnées sont celles du modèle : `node docs/validation/valeurs-attendues-collecteur.mjs` |
+| `listings/*.json` | Valeurs relevées dans les listings du logiciel de comparaison (points, déplacements, supports, efforts et contraintes par élément, fréquences) : repères et nombres seulement |
+| `lire-listing.mjs` | Outil qui produit ces fichiers à partir de la sortie d'un calcul : `node docs/validation/lire-listing.mjs sortie.txt > docs/validation/listings/cas.json` |
+| `comparaison-collecteur.md`, `comparaison-jeux-seisme.md` | Comparaison complète de ces deux cas : chaque valeur du listing face au calcul normal et au calcul dans la même discrétisation |
+| `comparaison-listings.mjs` | Script qui réécrit ces deux fiches : `node docs/validation/comparaison-listings.mjs` |
 | `comparaison.md` | Résultats de la comparaison : valeurs des listings du logiciel de comparaison, valeurs de l'application, écarts et leur origine |
 | `comparaison.mjs` | Script qui réécrit cette fiche (`node docs/validation/comparaison.mjs`) ; contient les valeurs relevées dans les listings et le calcul « poids concentré aux points de masse » |
 
 Le modèle jumeau est l'exemple « Cas non linéaire – appui qui décolle, jeu
 rattrapé, frottement » de l'application (bouton Exemple). Pour la variante sans
 frottement, vider la colonne « Frottement μ » des trois supports.
+
+Le modèle jumeau du cas « NL-COLLECTEUR » est l'exemple « Cas non linéaire –
+collecteur à trois dérivations, ressorts, auto-bloquants ».
 
 Chaque jeu de données contient deux cas linéaires et un modal (les supports non
 linéaires y agissent comme des blocages ordinaires), pour contrôler d'abord que
@@ -34,7 +46,7 @@ Les valeurs principales des fiches sont figées par les tests
 (`tests/friction.test.mjs`, et `tests/gaps.test.mjs` pour le cas
 « NL-JEUX-SEISME ») : si un test échoue après une modification du solveur,
 relancer les scripts et relire les fiches. Les valeurs des listings sont
-rejouées par `tests/reference.test.mjs`.
+rejouées par `tests/reference.test.mjs`, pour les cinq jeux de données.
 
 ## Ce que la première exécution a établi
 
@@ -58,17 +70,53 @@ Exécution du 30/11/2026 (détail dans [comparaison.md](comparaison.md)) :
 - en modal et dans les cas linéaires, les supports non linéaires agissent dans
   les deux sens, sans jeu, avec la raideur `SP` ; `FREQ RF=2` prend bien le
   module du cas 2 (300 °C) ;
-- les cartes `SPEC` doivent suivre toutes les cartes d'analyse (`FREQ`, `RCAS`,
-  `LCAS`, `NCAS`, `CCAS`, `CSTR`) et précéder les cartes de structure : placées
-  juste après `RCAS`, elles arrêtent le calcul sur l'erreur 2 « ANALYSIS
-  CONTROL CARD MISSING OR OUT OF ORDER ». `nl-jeux-seisme.fre` est corrigé.
+- les cartes d'analyse doivent se suivre dans un ordre imposé : `FREQ`, `LCAS`,
+  `NCAS`, `RCAS`, `CCAS`, `CSTR`, puis `SPEC`, avant les cartes de structure
+  (aide en ligne, début du chapitre « Analysis Cards »). Une carte `RCAS`
+  placée avant une carte `LCAS` ou `NCAS`, ou une carte `SPEC` avant la
+  dernière carte `CSTR`, arrête le calcul sur l'erreur 2 « ANALYSIS CONTROL
+  CARD MISSING OR OUT OF ORDER ». C'est ce qui a arrêté `nl-jeux-seisme.fre`
+  deux fois (la première correction ne déplaçait que `SPEC`) et la première
+  exécution de `nl-collecteur.fre`. Les jeux de données sont corrigés, et
+  `tests/gaps.test.mjs` contrôle cet ordre sur tous les fichiers `.fre`.
 
-Pour le cas « NL-JEUX-SEISME », restent à contrôler à la prochaine exécution :
+## Ce que les exécutions suivantes ont établi
 
-- les cartes du séisme (`RCAS`, `SPEC`, `CSTR` 410 à 412) n'ont pas encore été
-  exécutées jusqu'au bout. Si le calcul s'arrête sur une autre erreur de
-  saisie, les supprimer laisse intact l'essai 1 ;
-- la butée B2 n'a de raideur que du côté + (`K1=0.`) : vérifier qu'elle est
-  bien libre vers −X dans le cas 100 ;
-- le poids étant concentré aux points de masse dans le logiciel de comparaison,
-  attendre 2 % d'écart sur les déplacements dus au poids seul (cas 100).
+Cas « NL-JEUX-SEISME » et « NL-COLLECTEUR » (détail dans les deux fiches de
+comparaison) :
+
+- la convention des côtés d'un jeu est la même : `D1` du côté −, `D2` du côté +
+  de la direction du support ;
+- en dynamique, tous les supports non linéaires agissent dans les deux sens et
+  sans jeu ; les dispositifs auto-bloquants sont libres en statique et actifs
+  en dynamique ; le poids d'un cas non linéaire se cumule au séisme par
+  `CSTR ME=3` ;
+- dans un cas non linéaire de poids, supports variables et constants agissent
+  par leur précharge et leur raideur, comme dans l'application ;
+- té forgé (`TE=1`), piquage renforcé (`TE=3 PD=`) et piquage non renforcé
+  (`TE=3`) : mêmes indices et mêmes modules que l'application. Piquage de la
+  figure C 3680.2 (`TE=0`) : i = 1,5 pour le collecteur, 3,266 pour la
+  dérivation DN80 sur DN200, valeurs de la figure ;
+- le logiciel de comparaison concentre le poids par défaut (`LOAD MODEL :
+  LUMPED BODY LOADS` dans son rapport P-1). L'option `BL=3` de la carte `TITL`
+  le répartit en statique, comme l'application ;
+- un robinet y est un tube de même rayon moyen et d'épaisseur multipliée par
+  `TH` : l'inertie de flexion est multipliée par 11,9 (DN150) ou 14,3 (DN80)
+  pour `TH=10`, par 10 dans l'application ; sa masse est concentrée en son
+  milieu, répartie sur sa longueur dans l'application ;
+- le module à froid du facteur E_froid/E_chaud est pris à 21,1 °C (202 931 MPa
+  pour 203 000 à 20 °C) : 0,03 % d'écart sur l'éq. (7) du cas de dilatation
+  linéaire.
+
+Pour comparer sans cet effet de discrétisation, `comparaison-listings.mjs`
+recoupe le modèle de l'application aux points de masse du listing et y
+concentre poids et masses (réglage `bodyLoads: 'lumped'` du modèle, sans saisie
+dans l'interface). Dans cette même discrétisation, tous les résultats statiques
+et les fréquences sont retrouvés à l'arrondi du listing.
+
+Point ouvert : le séisme du collecteur (CQC, correction de masse manquante)
+s'écarte de 1,5 % sur les réactions, alors que celui du cas « NL-JEUX-SEISME »
+(cumul quadratique, sans masse manquante) concorde à 0,1 %. Pour trancher à une
+prochaine exécution : `BT=5.` sur la carte `SPEC` (amortissement du cumul CQC,
+absent du jeu de données), `GC=1` sur la carte `TITL` (réponses imprimées mode
+par mode), et `BL=3` pour répartir le poids.

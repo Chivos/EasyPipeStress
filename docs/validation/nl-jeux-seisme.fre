@@ -9,14 +9,13 @@ TITL CV=10 MD=1 HS=1 PR=0
 *  3. MODAL AU MODULE DU CAS DE REFERENCE A 300 C : CARTE FREQ RF=2
 * VALEURS ATTENDUES : NL-JEUX-SEISME-VALEURS-ATTENDUES.MD
 * ====================================================================
-* -------------------- ANALYSE MODALE ET SEISME
+* ORDRE IMPOSE DES CARTES D ANALYSE : FREQ, LCAS, NCAS, RCAS, CCAS,
+* CSTR, PUIS SPEC
+* -------------------- ANALYSE MODALE
 * (en dynamique et dans les cas LCAS, les NRST agissent comme des RSTN
 *  de raideur SP : blocage dans les deux sens, sans jeu)
 * RF=2 : le modal prend le module du cas 2, dont OPER est a 300 C
 FREQ RF=2 FR=100 MP=100 RP=0 TI=/MODAL - MODULE DU CAS 2/
-* cas 30 : meme spectre suivant X, Y et Z ; SU=3 = SRSS des modes et
-* des directions ; LO=1 = sans correction de masse manquante
-RCAS CA=30 EV=1 TY=1 SU=3 LO=1 FX=1. FY=1. FZ=1. TI=/SEISME SPECTRAL SRSS/
 * -------------------- CAS LINEAIRES DE REFERENCE
 LCAS CA=1 TY=3 EQ=2 TI=/PP+P LINEAIRE/
 LCAS CA=2 TY=0 EQ=7 TI=/THERMIQUE LINEAIRE/
@@ -25,6 +24,10 @@ LCAS CA=2 TY=0 EQ=7 TI=/THERMIQUE LINEAIRE/
 * cas 101 : poids + dilatation a 300 C (la temperature vient de OPER CA=101)
 NCAS CA=100 TY=3 EQ=2 TI=/PP SEUL A FROID - MA/
 NCAS CA=101 TY=3 EQ=2 TI=/PP + DILATATION 300C/
+* -------------------- SEISME SPECTRAL
+* cas 30 : meme spectre suivant X, Y et Z ; SU=3 = SRSS des modes et
+* des directions ; LO=1 = sans correction de masse manquante
+RCAS CA=30 EV=1 TY=1 SU=3 LO=1 FX=1. FY=1. FZ=1. TI=/SEISME SPECTRAL SRSS/
 * -------------------- COMBINAISONS
 * etendue de dilatation = difference entre les deux etats non lineaires
 CCAS CA=200 RF=100 ME=9 EQ=7 OP=6 C1=100 C2=101 TI=/ETENDUE 100-101 - MC/
@@ -35,8 +38,6 @@ CSTR CA=410 RF=101 ME=3 EQ=3 MA=100 MB=30 TI=/EQ 10 NIVEAU B/
 CSTR CA=411 RF=101 ME=3 EQ=4 MA=100 MB=30 TI=/EQ 10 NIVEAU C/
 CSTR CA=412 RF=101 ME=3 EQ=5 MA=100 MB=30 TI=/EQ 10 NIVEAU D/
 * -------------------- SPECTRE DE REPONSE
-* (les cartes SPEC viennent apres toutes les cartes d analyse et avant
-*  les cartes de structure)
 * spectre : frequence (Hz) / acceleration (g), interpolation lineaire
 SPEC EV=1 FP=0 ME=1 TI=/SPECTRE D ESSAI/
      LV=1

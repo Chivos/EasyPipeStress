@@ -74,6 +74,8 @@ export function emptyModel() {
   return {
     version: MODEL_VERSION,
     meta: { title: 'Nouvelle étude', author: '', notes: '' },
+    // réglage sans saisie dans l'interface : bodyLoads = 'lumped' concentre le poids et les masses aux
+    // nœuds (comparaisons avec un logiciel qui procède ainsi, voir loads/common.js) ; absent : poids réparti
     settings: { vertical: 'Z', tRef: 20, meshMaxLength: 500, bendDivisionAngle: 10, shear: true, checkThickness: false, allowances: false, bendInnerPoints: true, thermalModulus: 'hot', teeRigidBranch: true, solver: 'linear' },
     materials: structuredClone(DEFAULT_MATERIALS),
     sections: structuredClone(DEFAULT_SECTIONS),

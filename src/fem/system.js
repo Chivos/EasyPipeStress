@@ -136,12 +136,8 @@ export class FeSystem {
 
   /** Masses nodales concentrées (translations) : éléments + masses ponctuelles. */
   lumpedMass() {
-    const { mesh, n } = this;
-    const m = new Float64Array(n);
-    for (const e of mesh.elements) {
-      const me = (e.mpl.metal + e.mpl.fluid + e.mpl.insul) * e.massLength;
-      for (const node of [e.n1, e.n2]) for (let a = 0; a < 3; a++) m[node * 6 + a] += me / 2;
-    }
+    const { mesh } = this;
+    const m = elementNodalMasses(mesh);
     for (const pm of mesh.pointMasses) for (let a = 0; a < 3; a++) m[pm.node * 6 + a] += pm.m;
     return m;
   }
@@ -370,6 +366,32 @@ export class FeSystem {
     }
     return pairs;
   }
+}
+
+/**
+ * Masse des éléments ramenée aux nœuds (translations) : chaque élément pour moitié à ses deux
+ * nœuds. Avec le réglage « charges concentrées » (settings.bodyLoads = 'lumped', voir
+ * loads/common.js), un coude est compté d'un bloc, pour moitié à chacune de ses extrémités,
+ * comme le fait un logiciel qui le modélise par un seul élément.
+ * @param parts masses linéiques prises en compte { metal, fluid, insul }
+ */
+export function elementNodalMasses(mesh, parts = { metal: true, fluid: true, insul: true }) {
+  const m = new Float64Array(mesh.nodes.length * 6);
+  let ends = null; // coude → [premier nœud, dernier nœud]
+  if (mesh.lumpedLoads) {
+    ends = new Map();
+    for (const e of mesh.elements) {
+      if (!e.bend) continue;
+      const v = ends.get(e.bend);
+      if (v) v[1] = e.n2;
+      else ends.set(e.bend, [e.n1, e.n2]);
+    }
+  }
+  for (const e of mesh.elements) {
+    const me = ((parts.metal ? e.mpl.metal : 0) + (parts.fluid ? e.mpl.fluid : 0) + (parts.insul ? e.mpl.insul : 0)) * e.massLength;
+    for (const node of ends && e.bend ? ends.get(e.bend) : [e.n1, e.n2]) for (let a = 0; a < 3; a++) m[node * 6 + a] += me / 2;
+  }
+  return m;
 }
 
 export function elemDofs(e) {

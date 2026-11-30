@@ -142,6 +142,13 @@ figure C 3680.1 (géométrie de la figure C 3680.2) donne des indices distincts
 pour la tuyauterie principale et la tuyauterie raccordée ; les formules sont
 relevées dans [RCC-M.md](RCC-M.md). Type à ajouter.
 
+La variante « piquage » du cas « NL-COLLECTEUR » (`BRAN TE=0`, purge DN80 sur
+collecteur DN200) donne les indices retenus par PIPESTRESS : i = 1,5 pour le
+collecteur (minimum de la figure, la formule donnant 0,87), i = 3,266 pour la
+dérivation, Z = π·r′ₘ²·T′_b = 29 998 mm³ pour la dérivation, avec T′_b et r_p
+pris au tube de dérivation. Ce sont les valeurs de notre relevé de la figure :
+le type peut être ajouté sur cette base, avec une référence pour le tester.
+
 ### 9. ASME B31.3 : facteur f et contrainte occasionnelle — à décider
 
 - f est plafonné à 1,0. Le code admet f_m = 1,2 pour les aciers à
@@ -217,12 +224,27 @@ sur le calcul statique non linéaire de PIPESTRESS (aide en ligne).
   le fait pour un cas de dilatation linéaire. L'application applique le facteur
   E_froid/E_chaud dans les deux situations (RCC-M C 3672.3) : ses contraintes
   d'étendue sont supérieures de 10,3 % sur ce cas. Choix conservé.
-- **Reste à faire** : essais 1 et 2 du cas « NL-JEUX-SEISME » (jeux différents
-  de chaque côté, séisme avec supports non linéaires). Le premier calcul s'est
-  arrêté sur l'ordre des cartes `SPEC`, corrigé depuis ; son analyse modale
-  avait tourné et confirme l'essai 3 (modal au module à chaud, supports actifs
-  dans les deux sens). Jeu de données et valeurs attendues dans
-  [validation/](validation/README.md).
+- **Fait (cas « NL-JEUX-SEISME » et « NL-COLLECTEUR »)** : exécutés et comparés
+  valeur par valeur ([validation/comparaison-jeux-seisme.md](validation/comparaison-jeux-seisme.md),
+  [validation/comparaison-collecteur.md](validation/comparaison-collecteur.md)).
+  Mêmes états de contact, convention des côtés d'un jeu confirmée, supports
+  actifs sans jeu en dynamique, supports à ressort et auto-bloquants conformes,
+  té forgé, piquage renforcé et piquage non renforcé aux mêmes indices. Dans la
+  même discrétisation que PIPESTRESS (poids et masses concentrés aux points de
+  masse, réglage `bodyLoads: 'lumped'` sans saisie dans l'interface), tous les
+  résultats statiques et les fréquences sont retrouvés à l'arrondi du listing.
+- **Point ouvert (séisme du collecteur)** : avec le cumul CQC et la correction
+  de masse manquante, les réactions sismiques s'écartent de 1,5 % (3,6 % sur la
+  réaction axiale d'un ancrage), alors que le cumul quadratique sans masse
+  manquante du cas « NL-JEUX-SEISME » concorde à 0,1 %. L'amortissement du
+  cumul CQC n'est pas donné dans le jeu de données (champ `BT` de `SPEC`). À
+  trancher par une exécution avec `BT=5.` et `TITL GC=1`.
+- **Écarts de modélisation relevés, sans modification pour le moment** :
+  robinet = tube de même rayon moyen et d'épaisseur × `TH` dans PIPESTRESS
+  (inertie de flexion × 11,9 à 14,3 pour `TH=10`), raideur × 10 uniforme dans
+  l'application ; masse du robinet concentrée en son milieu dans PIPESTRESS,
+  répartie sur sa longueur dans l'application (2,7 % sur un mode local) ;
+  module à froid pris à 21,1 °C dans PIPESTRESS (0,03 %).
 - **Limites** : un seul cas de poids actif, forces nodales en linéaire ;
   frottement compté depuis la position de montage dans chaque état, sans retour
   à froid ; séisme sans frottement.

@@ -605,6 +605,8 @@ Vérifications numériques (tests automatiques) :
 | ASME B31.3-2012, annexe S, exemple 1 : ligne plane DN400 × 9,53 entre deux ancrages, deux coudes LR, calorifuge, eau, 260 °C et 3 450 kPa, raidissement des coudes par la pression | tableaux S301.5.1, S301.5.2 et S301.6 du code | réactions du cas de service < 0,3 % (FY de l'ancrage 50 : 0,6 %) ; déplacements à 0,1 mm près ; S_L aux cinq points < 0,3 % (99,1 contre 99,2 MPa au nœud 20) ; masse totale 0,1 %. L'étendue S_E du tableau S301.7 est donnée sans la contrainte axiale, que l'éq. (17) de l'édition 2012 ajoute |
 | ASME B31.3-2012, annexe S, exemple 2 (solveur non linéaire) : même ligne doublée par symétrie, appui Y+ central, 288 °C et 3 795 kPa | tableaux S302.5.1 et S302.6.3.1 du code | appui du nœud 50 décollé en service (19 mm) ; réactions du cas de service < 0,3 % ; S_L appui retiré (condition 3) aux cinq points < 0,2 % : 129,8 contre 129,98 MPa au nœud 20, au-dessus de S_h = 124,5 MPa, alors que le calcul à froid donne 103,2 MPa |
 | Cas non linéaire « appui qui décolle, jeu rattrapé », sans puis avec frottement μ = 0,3 (exemple livré et jeux de données de `docs/validation/`) : états de poids seul à froid et de poids + dilatation, étendue, base linéaire, modal | PIPESTRESS | mêmes états de contact (appui décollé de 7,05 mm, jeu de 5 mm rattrapé) ; dilatation linéaire < 0,2 % ; efforts de dilatation de l'état de service < 0,2 % ; forces de frottement en glissement < 0,5 % ; fréquences < 1,3 % ; poids : flèches 2 %, appuis 0,5 %, PIPESTRESS concentrant le poids aux points de masse. Avec le poids et les masses concentrés aux mêmes points, le listing est retrouvé à son arrondi près et les dix premières fréquences à 0,05 Hz près (`docs/validation/comparaison.md`) |
+| Cas « NL-JEUX-SEISME » (`docs/validation/`) : jeux différents de chaque côté, butée à un seul sens, appui placé sous le tube ; séisme spectral sur le modèle à supports non linéaires ; modal au module à 300 °C | PIPESTRESS | mêmes zones de contact, efforts < 0,5 % ; séisme et éq. (10) aux niveaux B, C, D < 0,4 % ; dans la même discrétisation, les 898 valeurs du listing à son arrondi près (`comparaison-jeux-seisme.md`) |
+| Cas « NL-COLLECTEUR » (exemple livré) : collecteur DN200 à trois dérivations (té forgé, piquage renforcé, piquage non renforcé), cinq supports non linéaires frottants, supports variables et constant, auto-bloquants, séisme CQC avec masse manquante | PIPESTRESS | mêmes états de contact ; efforts de service < 0,1 % ; frottement à 4 N près ; poids < 0,6 % (points de masse resserrés) ; indices et modules des dérivations identiques ; 36 modes, fréquences < 0,8 % sauf un mode local (2,7 %) ; séisme : déplacements 0,2 %, moments 0,4 %, réactions 1,5 % (point ouvert). Dans la même discrétisation, 3 400 valeurs statiques et les 36 fréquences à l'arrondi du listing (`comparaison-collecteur.md`) |
 | Fréquence propre d'une console | 1,875²/2π·√(EI/mL⁴) | < 0,5 % |
 | Oscillateur simple, spectre plat | m·Sa·L | < 10⁻⁴ |
 | Masse manquante, modes tronqués | réponse statique rigide | < 10⁻⁶ |
@@ -624,6 +626,12 @@ comme les masses du calcul dynamique. C'est l'origine des écarts de l'ordre de
 ci-dessus, et d'écarts plus grands sur les petites valeurs (réaction d'un
 ancrage peu chargé). La comparaison du cas non linéaire le démontre : le même
 modèle, poids concentré aux mêmes points, redonne le listing à son arrondi près.
+C'est un choix de PIPESTRESS (« lumped body loads », option `BL` de la carte
+`TITL` ; `BL=3` répartit le poids en statique). Pour les comparaisons, le modèle
+de l'application accepte le réglage `settings.bodyLoads = 'lumped'`, sans saisie
+dans l'interface : le poids de chaque élément est alors concentré pour moitié à
+ses deux nœuds, un coude étant compté d'un bloc, et les masses du calcul
+dynamique suivent la même règle. Le poids réparti reste le calcul normal.
 
 Choix de modélisation conformes à la pratique : masses concentrées en
 translation (inertie de rotation négligée), raideur à E froid, supports
@@ -643,7 +651,7 @@ tés. Les autres codes (`tests/codes.test.mjs`) sont contrôlés sur des cas
 calculables à la main : σ₁ et S_L d'une console sous poids et pression, flexions
 dans le plan / hors plan d'un coude, admissibles (1a)/(1b), f_a et rapport
 E_h/E_c, coefficients k, tableau C3.2.6-1 et méthode alternative du CODETI. Les cas de la littérature (`tests/reference.test.mjs`) sont rejoués à
-chaque exécution : NUREG/CR-1677 problèmes 1, 2 et 5, ligne BM3, SDLL14, listings du cas non linéaire de `docs/validation/` ; les exemples 1
+chaque exécution : NUREG/CR-1677 problèmes 1, 2 et 5, ligne BM3, SDLL14, listings des cinq jeux de données de `docs/validation/` ; les exemples 1
 et 2 de l'annexe S de l'ASME B31.3-2012 le sont dans `tests/sustained.test.mjs`.
 
 ### 5.4 Avertissements de validité

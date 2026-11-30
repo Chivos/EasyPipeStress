@@ -352,7 +352,9 @@ export function buildMesh(model, { factors = genericFactors, tolerant = false } 
   for (const c of model.components) if (!components.has(c.type)) warnings.push(`Composant de type inconnu « ${c.type} » ignoré.`);
 
   if (!elements.length) errors.push('Le modèle ne contient aucun élément de tuyauterie.');
-  const mesh = { nodes, nodeIndex, elements, springs, supports, pointMasses, tees, corners, up, nodeElems, errors, warnings };
+  // charges de volume concentrées aux nœuds (réglage de comparaison, voir loads/common.js)
+  const lumpedLoads = model.settings?.bodyLoads === 'lumped';
+  const mesh = { nodes, nodeIndex, elements, springs, supports, pointMasses, tees, corners, up, nodeElems, lumpedLoads, errors, warnings };
   if (errors.length && !tolerant) throw new ModelError(errors, warnings);
   return mesh;
 }
