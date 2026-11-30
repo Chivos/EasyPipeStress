@@ -66,6 +66,27 @@ linéaire par morceaux (méthode ADAMOS de PIPESTRESS : modes réévalués à ch
 choc ou relâchement), avec des accélérogrammes en donnée d'entrée. Non prévue
 dans le découpage du solveur non linéaire (point 12).
 
+### 3 ter. Cumul CQC et masse manquante : écart avec PIPESTRESS — à vérifier
+
+Sur le cas « NL-COLLECTEUR » (cumul CQC des modes, correction de masse
+manquante), les réactions sismiques s'écartent de 1,5 % de la plus grande
+(3,6 % sur la réaction axiale de l'ancrage PF1) et l'éq. (10) de 0,9 %, alors
+que les 36 fréquences concordent à 0,06 Hz dans la même discrétisation et que
+le séisme du cas « NL-JEUX-SEISME » (cumul quadratique, sans masse manquante)
+concorde à 0,1 %. L'écart vient donc du cumul CQC ou de la correction de masse
+manquante ; aucune des règles essayées (amortissement de 1 à 7 %, couplage des
+seuls modes voisins, Rosenblueth) ne retrouve toutes les valeurs. Détail dans
+[validation/comparaison-collecteur.md](validation/comparaison-collecteur.md).
+
+À faire : relancer `nl-collecteur.fre` dans PIPESTRESS avec
+
+- `BT=5.` sur la carte `SPEC` : amortissement du cumul CQC, absent du jeu de
+  données actuel ;
+- `GC=1` sur la carte `TITL` : impression des réponses mode par mode et des
+  solutions rigides (cas 901 à 939), pour comparer terme à terme ;
+- `BL=3` sur la carte `TITL`, à cette occasion : poids réparti en statique,
+  comme l'application, ce qui supprime l'écart de discrétisation sur le poids.
+
 ## Codes de vérification
 
 ### 4. CODETI : module d'élasticité de l'étendue M_C — décidé
@@ -135,7 +156,7 @@ plus grand. L'application applique 1,8 par défaut aux soudures des réductions
 l'utilisateur. À décider : garder ce majorant par défaut, ou appliquer la
 règle d'épaisseur du code (les cas comparés à PIPESTRESS changeraient).
 
-### 8. RCC-M : type « piquage » — évolution
+### 8. RCC-M : type « piquage » de la figure C 3680.2 — évolution, référence disponible
 
 Les tés sont forgés, renforcés ou non renforcés. La ligne « Piquages » de la
 figure C 3680.1 (géométrie de la figure C 3680.2) donne des indices distincts
@@ -148,6 +169,14 @@ collecteur (minimum de la figure, la formule donnant 0,87), i = 3,266 pour la
 dérivation, Z = π·r′ₘ²·T′_b = 29 998 mm³ pour la dérivation, avec T′_b et r_p
 pris au tube de dérivation. Ce sont les valeurs de notre relevé de la figure :
 le type peut être ajouté sur cette base, avec une référence pour le tester.
+
+À faire : ajouter le type à la liste des tés (indices distincts pour le
+collecteur et pour la dérivation, module de la dérivation Z = π·r′ₘ²·T′_b,
+conditions d'emploi R_m/T_r ≤ 50 et r′_m/R_m ≤ 0,5 signalées), puis rejouer le
+listing `validation/listings/nl-collecteur-piquage.json`, dont seules les
+contraintes au point 80 diffèrent du jeu principal. À préciser à ce moment-là :
+le minimum de l'indice de la dérivation (non atteint dans ce cas), et le
+traitement des autres codes, qui n'ont pas ce type.
 
 ### 9. ASME B31.3 : facteur f et contrainte occasionnelle — à décider
 
@@ -237,8 +266,8 @@ sur le calcul statique non linéaire de PIPESTRESS (aide en ligne).
   de masse manquante, les réactions sismiques s'écartent de 1,5 % (3,6 % sur la
   réaction axiale d'un ancrage), alors que le cumul quadratique sans masse
   manquante du cas « NL-JEUX-SEISME » concorde à 0,1 %. L'amortissement du
-  cumul CQC n'est pas donné dans le jeu de données (champ `BT` de `SPEC`). À
-  trancher par une exécution avec `BT=5.` et `TITL GC=1`.
+  cumul CQC n'est pas donné dans le jeu de données (champ `BT` de `SPEC`).
+  Suivi au point 3 ter.
 - **Écarts de modélisation relevés, sans modification pour le moment** :
   robinet = tube de même rayon moyen et d'épaisseur × `TH` dans PIPESTRESS
   (inertie de flexion × 11,9 à 14,3 pour `TH=10`), raideur × 10 uniforme dans
@@ -247,7 +276,8 @@ sur le calcul statique non linéaire de PIPESTRESS (aide en ligne).
   module à froid pris à 21,1 °C dans PIPESTRESS (0,03 %).
 - **Limites** : un seul cas de poids actif, forces nodales en linéaire ;
   frottement compté depuis la position de montage dans chaque état, sans retour
-  à froid ; séisme sans frottement.
+  à froid ; séisme sans frottement ; fins de course des supports à ressort
+  ignorées en séisme (point 12 ter).
 
 ### 12 bis. Poids en configuration de service : équations concernées — à décider
 
@@ -270,6 +300,45 @@ Options :
    ailleurs calculé en linéaire, tous supports actifs. **Option recommandée.**
 
 Sans modification tant que le choix n'est pas fait.
+
+### 12 ter. Support à ressort en butée sous séisme — à décider
+
+Constat. En statique, le solveur non linéaire arrête un support variable ou
+constant sur ses fins de course (butée rigide, effort repris affiché). En
+séisme, il n'en tient pas compte : l'analyse spectrale est linéaire, le support
+y reste un ressort de raideur k (sans raideur pour un support constant), qu'il
+soit déjà en butée en service ou que le déplacement sismique lui fasse
+atteindre sa butée. Un avertissement le signale (« Course de support à ressort
+dépassée sous séisme »), sans effet sur les résultats. Vérifié sur le
+collecteur : avec une course de 6 mm, V2 est en butée basse en service
+(9,1 kN sur la butée) et son effort sismique reste celui du ressort libre
+(276 N).
+
+Ce qu'une analyse spectrale ne peut pas faire : suivre un support qui change
+d'état pendant le séisme (chocs, butée à un seul sens). C'est le domaine de
+l'analyse temporelle non linéaire (point 3 bis), non prévue.
+
+Ce qui est faisable dans le cadre spectral, par ordre de coût :
+
+1. **Support déjà en butée en service** : le compter bloqué en séisme (blocage
+   vertical rigide dans le système dynamique), comme les jeux fermés et les
+   appuis simples, qui y sont déjà comptés actifs. C'est une mise en cohérence
+   plus qu'une évolution.
+2. **Butée atteinte sous séisme** (déplacement de service ± déplacement
+   sismique supérieur à la course) : second calcul spectral avec les supports
+   concernés bloqués, et enveloppe des deux calculs (support libre, support
+   bloqué) pour les efforts, les contraintes et les réactions. C'est
+   l'alternative déjà notée au point 12 pour les supports sous séisme.
+3. Analyse temporelle avec contacts : seule réponse exacte, hors du périmètre
+   actuel.
+
+Limites des options 1 et 2 : la butée est prise dans les deux sens (une butée
+basse retient aussi vers le haut), l'effet de choc n'est pas représenté, et
+l'enveloppe peut être nettement majorante sur la réaction du support.
+
+À décider : mettre en œuvre l'option 1, l'option 2, ou s'en tenir à
+l'avertissement en considérant qu'un support à ressort qui atteint sa butée
+sous séisme est d'abord un défaut de choix du support (course insuffisante).
 
 ## Validation
 
