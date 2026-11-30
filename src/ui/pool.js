@@ -48,6 +48,7 @@ function call(slot, shared, set) {
  * résultats dans `collector.results`. Rejette si les tâches de fond ne sont pas disponibles :
  * l'appelant calcule alors sur la page.
  * @param onProgress (jeux terminés, total)
+ * @returns {{ tasks, cores }} tâches de fond menées de front, cœurs annoncés par le navigateur
  */
 export async function runSets(collector, onProgress) {
   const pool = open();
@@ -78,5 +79,7 @@ export async function runSets(collector, onProgress) {
     throw err;
   }
   for (const [key, list] of results) collector.results.set(key, list);
+  const most = Math.max(...collector.pending.map((p) => p.count));
   collector.pending.length = 0;
+  return { tasks: Math.min(pool.length, most), cores: navigator.hardwareConcurrency || 0 };
 }

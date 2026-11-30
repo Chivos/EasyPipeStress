@@ -235,6 +235,7 @@ export function renderResultsPanel(app) {
       h('button', { class: 'primary wide', onclick: () => app.run() }, r ? 'Relancer le calcul' : 'Lancer le calcul'),
       st.runError ? h('div', { class: 'alert error' }, h('b', {}, 'Calcul impossible'), h('pre', {}, st.runError)) : null,
       r ? h('p', { class: 'muted' }, `${r.mesh.nodes.length} nœuds, ${r.mesh.elements.length} éléments, ${r.sys.n} DDL — ${r.elapsed} ms`) : h('p', { class: 'muted' }, 'Aucun résultat : modifiez le modèle puis lancez le calcul.'),
+      r && timingText(r) ? h('p', { class: 'muted' }, timingText(r)) : null,
       r?.warnings?.length ? h('div', { class: 'alert warn' }, h('ul', {}, r.warnings.map((w) => h('li', {}, w)))) : null,
     ),
   );
@@ -568,6 +569,21 @@ export function configurationTexts(r) {
     }
   };
   return configurations.map((cf) => `${cf.id} : poids seul, supports dans leur état de ${cf.states.join(', ')} — ${cf.changes.map(change).join(', ')}`);
+}
+
+/**
+ * Solveur temporel : où est passé le temps de calcul, et comment les jeux d'accélérogrammes ont été
+ * calculés (tâches de fond menées de front, ou sur la page quand elles ne sont pas disponibles).
+ */
+export function timingText(r) {
+  const runs = [...new Set(r.cases.filter((c) => c.info?.method === 'timeHistory' && c.info.timing).map((c) => c.info))];
+  if (!runs.length) return '';
+  const s = (ms) => `${fmt(ms / 1000, 1)} s`;
+  const sets = runs.reduce((n, i) => n + i.accelerograms, 0);
+  const work = `Solveur temporel : ${sets} jeu(x), ${s(runs.reduce((t, i) => t + i.timing.signals, 0))} de génération des accélérogrammes et ${s(runs.reduce((t, i) => t + i.timing.integration, 0))} d’intégration (temps cumulés des jeux)`;
+  const b = r.background;
+  if (!b) return `${work}.`;
+  return b.tasks > 0 ? `${work} ; ${b.tasks} tâche(s) de fond menée(s) de front, ${b.cores || '?'} cœur(s) annoncé(s) par le navigateur.` : `${work} ; calculés sur la page, les tâches de fond n’étant pas disponibles dans ce navigateur.`;
 }
 
 /**

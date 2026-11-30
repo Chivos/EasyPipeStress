@@ -158,7 +158,10 @@ async function runInBackground() {
   const button = $('#btn-run');
   button.disabled = true;
   const say = (text) => $('#status').replaceChildren(h('span', { class: 'busy' }, text));
-  const paint = () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 20)));
+  // laisse le message s'afficher ; sans attendre l'affichage si l'onglet est masqué
+  const paint = () => new Promise((resolve) => (requestAnimationFrame(() => setTimeout(resolve, 20)), setTimeout(resolve, 200)));
+  const started = performance.now();
+  let background = null;
   const stamp = JSON.stringify(state.model);
   const model = JSON.parse(stamp);
   let result = null, error = null;
@@ -172,7 +175,7 @@ async function runInBackground() {
       try {
         const total = history.pending.reduce((n, p) => n + p.count, 0);
         say(`Calcul temporel : ${total} jeux d’accélérogrammes en cours…`);
-        await runSets(history, (done) => say(`Calcul temporel : ${done} / ${total} jeux d’accélérogrammes calculés…`));
+        background = await runSets(history, (done) => say(`Calcul temporel : ${done} / ${total} jeux d’accélérogrammes calculés…`));
         result = runAnalysis(model, { history });
       } catch (e) {
         // tâches de fond indisponibles (navigateur ancien, page ouverte hors serveur) : calcul sur la page
@@ -194,6 +197,9 @@ async function runInBackground() {
   }
   compute(() => {
     if (error) throw error;
+    // durée réelle du calcul, et façon dont les jeux d'accélérogrammes ont été calculés
+    result.elapsed = Math.round(performance.now() - started);
+    result.background = background ?? { tasks: 0, cores: navigator.hardwareConcurrency || 0 };
     return result;
   });
 }
@@ -262,9 +268,8 @@ function renderViewToolbar() {
       for (const eq of [...new Set(r.check.rows.map((x) => x.eq))]) opts.push([`ratio:${eq}`, eq === 'e' ? 'Taux : épaisseur' : `Taux : ${eqName(r.code, eq)}`]);
     }
     r.modal?.modes.slice(0, 30).forEach((m, k) => opts.push([`mode:${k}`, `Mode ${k + 1} – ${m.freq.toFixed(2)} Hz`]));
-    // solveur temporel : séisme rejoué (un enregistrement par coefficient de niveau)
-    const seen = new Set();
-    for (const c of r.cases) if (c.history && !seen.has(c.history) && seen.add(c.history)) opts.push([`seismic:${c.id}`, `Séisme animé ${c.id} – ${c.label}`]);
+    // solveur temporel : séisme rejoué, pour chaque niveau (deux niveaux de même coefficient ont le même mouvement)
+    for (const c of r.cases) if (c.history) opts.push([`seismic:${c.id}`, `Séisme animé ${c.id} – ${c.label}`]);
   }
   if (!opts.find((o) => o[0] === state.display.mode)) state.display.mode = 'geom';
   syncPlayer();
