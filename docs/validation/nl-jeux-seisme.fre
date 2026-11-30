@@ -1,0 +1,93 @@
+IDEN JB=1 CD=8 IU=0 OU=0 GR=-Z VA=0 PL=/NL-JEUX-SEISME/
+TITL CV=10 MD=1 HS=1 PR=0
+* ====================================================================
+* TROIS ESSAIS DANS UN SEUL JEU DE DONNEES (GEOMETRIE DE NL-APPUI-JEU)
+*  1. JEUX DIFFERENTS DE CHAQUE COTE, BUTEE A UN SEUL SENS, APPUI
+*     PLACE SOUS LE TUBE, BRIDAGE : CAS 100 ET 101
+*  2. SEISME SPECTRAL SUR LE MODELE A SUPPORTS NON LINEAIRES : CAS 30
+*     ET COMBINAISONS 410, 411, 412
+*  3. MODAL AU MODULE DU CAS DE REFERENCE A 300 C : CARTE FREQ RF=2
+* VALEURS ATTENDUES : NL-JEUX-SEISME-VALEURS-ATTENDUES.MD
+* ====================================================================
+* -------------------- ANALYSE MODALE ET SEISME
+* (en dynamique et dans les cas LCAS, les NRST agissent comme des RSTN
+*  de raideur SP : blocage dans les deux sens, sans jeu)
+* RF=2 : le modal prend le module du cas 2, dont OPER est a 300 C
+FREQ RF=2 FR=100 MP=100 RP=0 TI=/MODAL - MODULE DU CAS 2/
+* cas 30 : meme spectre suivant X, Y et Z ; SU=3 = SRSS des modes et
+* des directions ; LO=1 = sans correction de masse manquante
+RCAS CA=30 EV=1 TY=1 SU=3 LO=1 FX=1. FY=1. FZ=1. TI=/SEISME SPECTRAL SRSS/
+* -------------------- CAS LINEAIRES DE REFERENCE
+LCAS CA=1 TY=3 EQ=2 TI=/PP+P LINEAIRE/
+LCAS CA=2 TY=0 EQ=7 TI=/THERMIQUE LINEAIRE/
+* -------------------- CAS NON LINEAIRES (NRST CALCULES PAR ZONES)
+* cas 100 : poids seul a 20 C
+* cas 101 : poids + dilatation a 300 C (la temperature vient de OPER CA=101)
+NCAS CA=100 TY=3 EQ=2 TI=/PP SEUL A FROID - MA/
+NCAS CA=101 TY=3 EQ=2 TI=/PP + DILATATION 300C/
+* -------------------- COMBINAISONS
+* etendue de dilatation = difference entre les deux etats non lineaires
+CCAS CA=200 RF=100 ME=9 EQ=7 OP=6 C1=100 C2=101 TI=/ETENDUE 100-101 - MC/
+CSTR CA=400 RF=100 ME=0 EQ=8 OP=6 MA=100 MC=200 TI=/PP + P + ETENDUE/
+* seisme : equation 10 aux niveaux B, C et D, avec le poids du cas 100
+* (ME=3 : cas sismique sans signe ajoute au cas de poids signe)
+CSTR CA=410 RF=101 ME=3 EQ=3 MA=100 MB=30 TI=/EQ 10 NIVEAU B/
+CSTR CA=411 RF=101 ME=3 EQ=4 MA=100 MB=30 TI=/EQ 10 NIVEAU C/
+CSTR CA=412 RF=101 ME=3 EQ=5 MA=100 MB=30 TI=/EQ 10 NIVEAU D/
+* -------------------- SPECTRE DE REPONSE
+* (les cartes SPEC viennent apres toutes les cartes d analyse et avant
+*  les cartes de structure)
+* spectre : frequence (Hz) / acceleration (g), interpolation lineaire
+SPEC EV=1 FP=0 ME=1 TI=/SPECTRE D ESSAI/
+     LV=1
+     DI=XYZ
+          0.5/0.10    3.0/0.60   12.0/0.60
+         25.0/0.25   33.0/0.20  100.0/0.20
+
+*----------------------------MATERIAL
+MATH CD=100 EX=2 TY=4 TX=350.00 TA=20.00 AL=/P265GH/
+MATD TE=20.00     EH=203.00 EX=11.20  SH=118.00 SY=265.00
+MATD TE=100.00    EH=198.00 EX=11.70  SH=118.00 SY=226.00
+MATD TE=150.00    EH=195.00 EX=12.10  SH=118.00 SY=213.00
+MATD TE=200.00    EH=191.00 EX=12.50  SH=118.00 SY=192.00
+MATD TE=250.00    EH=188.00 EX=12.90  SH=118.00 SY=171.00
+MATD TE=300.00    EH=184.00 EX=13.30  SH=118.00 SY=154.00
+MATD TE=350.00    EH=180.00 EX=13.60  SH=116.00 SY=141.00
+
+*----------------------------SECTION
+* DN200 219.1 x 8.18, acier seul 42.55 kg par m, plein d eau, sans calorifuge
+CROS CD=1 OD=219.1 WT=8.18 MA=42.55 SO=1
+*----------------------------DESIGN AND OPERATING DATA
+MATL CD=100
+DESN TE=300. PR=3
+OPER CA=1   TE=20.  PR=3
+OPER CA=2   TE=300. PR=3
+OPER CA=100 TE=20.  PR=3
+OPER CA=101 TE=300. PR=3
+*----------------------------ANCHOR COORDINATES
+COOR PT=10 AX=0. AY=0. AZ=0.
+*----------------------------PIPING GEOMETRY
+CROS CD=1
+
+ANCH PT=10
+TANG PT=20 DZ=3
+BRAD PT=21 RA=0.305
+TANG PT=30 DX=2.5
+* supports de raideur 1000 kN par mm, sans frottement
+* D1 (negatif ou nul) et D2 (positif ou nul) : jeux du cote - et du cote +
+* K1 : raideur en deca de D1 ; K4 : raideur au-dela de D2
+* B1 : appui sous le tube (jeu nul) et bridage 2 mm au-dessus
+NRST PT=30 DZ=1 SP=1000. D1=0. K1=1000. D2=2. K4=1000.
+* B2 : butee du seul cote +X, a 4 mm ; libre vers -X
+NRST PT=30 DX=1 SP=1000. D1=0. K1=0. D2=4. K4=1000.
+TANG PT=40 DX=3.5
+BRAD PT=41 RA=0.305
+TANG PT=50 DY=2
+* B3 : appui place 3 mm sous le tube ; libre vers le haut
+NRST PT=50 DZ=1 SP=1000. D1=-3. K1=1000.
+* B4 : butee suivant X, jeu de 2 mm cote -X et de 8 mm cote +X
+NRST PT=50 DX=1 SP=1000. D1=-2. K1=1000. D2=8. K4=1000.
+TANG PT=60 DY=3
+ANCH PT=60
+
+ENDP

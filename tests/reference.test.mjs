@@ -142,3 +142,33 @@ test('SDLL14 (VPCS) : modes d’un coude mince, trois longueurs de bras', () => 
     }
   }
 });
+
+test('supports non linéaires : listings du logiciel de référence (docs/validation/comparaison.mjs)', async () => {
+  const { compare, compareSeismicTwin, tolerance } = await import('../docs/validation/comparaison.mjs');
+  const free = compare(''), rub = compare(0.3), modal = compareSeismicTwin();
+  const all = [...free.map((r) => ['sans frottement', r]), ...rub.map((r) => ['frottement', r]), ...modal.map((r) => ['jeux-séisme', r])];
+  assert.ok(all.length > 200);
+  // poids et masses concentrés comme dans le logiciel de référence : le listing est retrouvé à l'arrondi près
+  for (const [deck, r] of all) {
+    if (r.indicatif) continue;
+    assert.ok(Math.abs(r.conc - r.ref) <= tolerance(r), `${deck}, ${r.group}, ${r.label} : ${r.conc} / ${r.ref}`);
+  }
+  // calcul normal (poids réparti) : grandeurs gouvernées par la dilatation et les contacts à 0,2 % près
+  const get = (list, label) => list.find((r) => r.label === label);
+  for (const [list, labels] of [
+    [free, ['cas 2 PF1 FX', 'cas 2 G1 FX', 'cas 101 DZ point 30', 'cas 101 DX point 50', 'cas 101 G1 FX', 'cas 101 PF1 MY', 'moment résultant point 10', 'moment résultant point 50']],
+    [rub, ['cas 101 G1 FX', 'cas 101 G1 FY', 'cas 101 PF2 FY', 'cas 101 PF1 MY', 'moment résultant point 10']],
+  ]) {
+    for (const label of labels) {
+      const r = get(list, label);
+      within(r.app, r.ref, 0.002, label);
+    }
+  }
+  // frottement de glissement : force = μ·R dans le listing comme dans l'application
+  const f = (l) => get(rub, l);
+  within(Math.hypot(f('cas 101 A2 FX').ref, f('cas 101 A2 FY').ref), 0.3 * f('cas 101 A2 FZ').ref, 0.001, 'A2, listing');
+  within(Math.hypot(f('cas 101 A2 FX').app, f('cas 101 A2 FY').app), 0.3 * f('cas 101 A2 FZ').app, 1e-5, 'A2, application');
+  // le poids réparti (exact) s'écarte du poids concentré de 2 % sur les flèches de poids
+  const sag = get(free, 'cas 1 DZ point 40');
+  assert.ok(sag.app / sag.ref > 0.975 && sag.app / sag.ref < 0.985, `flèche : ${sag.app} / ${sag.ref}`);
+});
