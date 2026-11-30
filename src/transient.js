@@ -296,7 +296,7 @@ export function prepareTimeHistory(ctx, lc, { nonlinear = null, factor = 1, opti
     const resp = compressResponses(rows, L);
     const total = modalB.totalMass;
     const captured = Object.fromEntries(dirs.map((d) => [d, total[DIRS.indexOf(d)] > 0 ? used.reduce((sum, md) => sum + md.effMass[DIRS.indexOf(d)], 0) / total[DIRS.indexOf(d)] : 0]));
-    return { modes: used.length, computed: modalB.modes.length, corrections: m - used.length, f1: used[0]?.freq ?? cutoff, captured, periods, depths, completeness, omega: basis.omega, xi, gamma, psi, resp, vectors: basis.vectors };
+    return { modes: used.length, computed: modalB.modes.length, corrections: m - used.length, f1: used[0]?.freq ?? cutoff, captured, periods, depths, completeness, omega: basis.omega, xi, gamma, psi, resp, vectors: basis.vectors, modal: modalB };
   };
   const bases = groups.map(reduce);
 
@@ -357,9 +357,11 @@ export function prepareTimeHistory(ctx, lc, { nonlinear = null, factor = 1, opti
       for (const r of list) v = rule === 'mean' ? v + r.worst[k] / list.length : Math.max(v, r.worst[k]);
       comb[k] = v;
     }
-    // analyse modale affichée : celle du système dynamique habituel (contacts comptés actifs)
-    const sysD = (ctx.dynSys ??= mesh.springs.some((s) => s.dynamicOnly) ? new FeSystem(mesh, { shear, dynamic: true }) : ctx.sys);
-    const modal = sysD.modal({ maxModes, fmax: cutoff });
+    // analyse modale affichée : celle du calcul, un jeu de modes par configuration de départ (la
+    // tuyauterie avec ses contacts dans leur état statique). Les modes « tous contacts actifs » du
+    // calcul spectral n'interviennent pas ici.
+    const modalSets = bases.map((b, j) => ({ states: groups[j].starts.flatMap((st) => st.names), modal: b.modal }));
+    const modal = modalSets[0].modal;
     const sum = (f) => list.reduce((s, r) => s + f(r), 0);
     const starts = groups.flatMap((g) => g.starts);
     const directions = Object.fromEntries(
@@ -466,6 +468,7 @@ export function prepareTimeHistory(ctx, lc, { nonlinear = null, factor = 1, opti
         factor,
       },
       modal,
+      modalSets,
     };
   };
   return { key: `${lc.id}|${factor}`, count, shared, finish };

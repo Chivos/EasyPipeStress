@@ -3,7 +3,7 @@
 import { fmt } from '../core/units.js';
 import { components } from '../components/index.js';
 import { SUPPORT_KINDS, SNUBBER_DIRS } from '../components/support.js';
-import { displayCases, modalSums, contactRows, configurationTexts, timeHistorySummary } from './results.js';
+import { displayCases, modalSums, modalSetsOf, TRANSIENT_MODES_HELP, contactRows, configurationTexts, timeHistorySummary } from './results.js';
 import { spectrumFor, seismicLevels } from '../loads/seismic.js';
 import { codes } from '../codes/index.js';
 import { coveredText } from '../codes/common.js';
@@ -105,19 +105,24 @@ export function buildReport(state, snapshot) {
     if (r.modal) {
       parts.push('<h3>Modes propres</h3>');
       const tot = r.modal.totalMass;
-      const sums = modalSums(r.modal);
-      const pct = (v, d) => fmt((100 * v) / (tot[d] || 1), 1);
       parts.push(`<p>Masse globale du système : <b>${fmt(tot[0] * 1000, 0)} kg</b>. %X, %Y, %Z : masse modale effective (participante) de chaque mode rapportée à la masse globale.</p>`);
-      parts.push(
-        table(
-          ['Mode', 'f (Hz)', '%X', '%Y', '%Z'],
-          [
-            ...r.modal.modes.map((md, k) => [k + 1, fmt(md.freq, 2), ...md.effMass.map(pct)]),
-            [`Σ ${r.modal.modes.length} modes`, '', ...sums.eff.map(pct)],
-            ['Masse sur supports rigides', '', ...sums.supported.map(pct)],
-          ],
-        ),
-      );
+      if (r.modalSets) parts.push(`<p class="meta">${esc(TRANSIENT_MODES_HELP)}</p>`);
+      for (const set of modalSetsOf(r)) {
+        const sums = modalSums(set.modal);
+        const pct = (v, d) => fmt((100 * v) / (set.modal.totalMass[d] || 1), 1);
+        if (set.label) parts.push(`<p><b>Modes — ${esc(set.label)}</b></p>`);
+        parts.push(
+          table(
+            ['Mode', 'f (Hz)', '%X', '%Y', '%Z'],
+            [
+              ...set.modal.modes.map((md, k) => [k + 1, fmt(md.freq, 2), ...md.effMass.map(pct)]),
+              [`Σ ${set.modal.modes.length} modes`, '', ...sums.eff.map(pct)],
+              ['Masse sur supports rigides', '', ...sums.supported.map(pct)],
+            ],
+          ),
+        );
+      }
+
     }
     for (const c of displayCases(r)) {
       parts.push(`<h3>Efforts sur supports — ${esc(c.id)} ${esc(c.label)}${c.signed ? '' : ' (enveloppe)'}</h3>`);

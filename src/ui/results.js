@@ -116,15 +116,19 @@ export function buildScene(state) {
       scaleNote: `jeu ${player.history.set} · déformée et jeux ×${fmtScale(scale)}`,
     };
   } else if (kind === 'mode' && result.modal) {
-    const md = result.modal.modes[+arg];
+    // « mode:k », ou « mode:j.k » quand il y a plusieurs jeux de modes (solveur temporel)
+    const sets = modalSetsOf(result);
+    const [j, k] = arg.includes('.') ? arg.split('.').map(Number) : [0, +arg];
+    const set = sets[j];
+    const md = set?.modal.modes[k];
     if (md) {
       const umax = maxDisp(md.phi);
       scene.displacement = { u: md.phi, signed: true, scale: ((0.08 * size) / (umax || 1)) * display.scale, colorOf: dispColor, colorMax: umax };
       scene.animate = display.animate;
       scene.legend = {
-        title: `Mode ${+arg + 1} — ${fmt(md.freq, 2)} Hz`,
+        title: `Mode ${k + 1} — ${fmt(md.freq, 2)} Hz`,
         gradient: { max: 1, unit: '', colorOf: dispColor, digits: 2 },
-        notes: ['amplitude relative (mode normé)', `maximum au nœud ${maxDispNode(mesh, md.phi)}`],
+        notes: [...(set.label ? [set.label] : []), 'amplitude relative (mode normé)', `maximum au nœud ${maxDispNode(mesh, md.phi)}`],
       };
     }
   } else if (kind === 'ratio' && result.check) {
@@ -289,11 +293,36 @@ export function renderResultsPanel(app) {
     );
   }
   if (r.modal) {
+    const sets = modalSetsOf(r);
     const tot = r.modal.totalMass;
-    const sums = modalSums(r.modal);
-    const shown = r.modal.modes.slice(0, 12);
-    const pct = (v, d) => fmt((100 * v) / (tot[d] || 1), 1);
     const seis = r.cases.find((c) => c.info?.method === 'spectral');
+    const tableOf = ({ modal, prefix }) => {
+      const sums = modalSums(modal);
+      const shown = modal.modes.slice(0, 12);
+      const pct = (v, d) => fmt((100 * v) / (modal.totalMass[d] || 1), 1);
+      return h(
+        'table',
+        { class: 'grid compact' },
+        h('thead', {}, h('tr', {}, th('Mode'), th('f (Hz)', true), th('%X', true), th('%Y', true), th('%Z', true), th(''))),
+        h(
+          'tbody',
+          {},
+          shown.map((md, k) =>
+            h(
+              'tr',
+              {},
+              h('td', {}, k + 1),
+              h('td', { class: 'num' }, fmt(md.freq, 2)),
+              [0, 1, 2].map((d) => h('td', { class: 'num' }, pct(md.effMass[d], d))),
+              h('td', {}, h('button', { class: 'small ghost', onclick: () => app.setDisplay(`mode:${prefix}${k}`) }, 'voir')),
+            ),
+          ),
+          modal.modes.length > shown.length ? h('tr', {}, h('td', { colspan: 6, class: 'muted' }, `… ${modal.modes.length - shown.length} autres modes (onglet « Modes propres »)`)) : null,
+          h('tr', { class: 'total' }, h('td', {}, `Σ ${modal.modes.length} modes`), h('td', {}), [0, 1, 2].map((d) => h('td', { class: 'num' }, pct(sums.eff[d], d))), h('td', {})),
+          h('tr', { class: 'muted' }, h('td', { colspan: 2 }, 'Masse sur supports rigides'), [0, 1, 2].map((d) => h('td', { class: 'num' }, pct(sums.supported[d], d))), h('td', {})),
+        ),
+      );
+    };
     out.push(
       h(
         'section',
@@ -302,30 +331,8 @@ export function renderResultsPanel(app) {
         h('p', {}, h('b', {}, `Masse globale du système : ${fmt(tot[0] * 1000, 0)} kg`), h('small', { class: 'muted' }, ` (tube, fluide, calorifuge et masses ponctuelles)`)),
         h('p', { class: 'muted' }, 'Les % sont les masses modales effectives (masses participantes) de chaque mode, rapportées à la masse globale, pour chaque direction d’excitation.'),
         seis ? h('p', { class: 'muted' }, `${seis.info.modesUsed} mode(s) sous ${seis.info.cutoff} Hz retenus ; ${Object.entries(seis.info.directions).map(([d, v]) => `${d} : ${fmt(100 * v.captured, 0)} % de masse modale`).join(', ')}.`) : null,
-        h(
-          'table',
-          { class: 'grid compact' },
-          h('thead', {}, h('tr', {}, th('Mode'), th('f (Hz)', true), th('%X', true), th('%Y', true), th('%Z', true), th(''))),
-          h(
-            'tbody',
-            {},
-            shown.map((md, k) =>
-              h(
-                'tr',
-                {},
-                h('td', {}, k + 1),
-                h('td', { class: 'num' }, fmt(md.freq, 2)),
-                [0, 1, 2].map((d) => h('td', { class: 'num' }, pct(md.effMass[d], d))),
-                h('td', {}, h('button', { class: 'small ghost', onclick: () => app.setDisplay(`mode:${k}`) }, 'voir')),
-              ),
-            ),
-            r.modal.modes.length > shown.length
-              ? h('tr', {}, h('td', { colspan: 6, class: 'muted' }, `… ${r.modal.modes.length - shown.length} autres modes (onglet « Modes propres »)`))
-              : null,
-            h('tr', { class: 'total' }, h('td', {}, `Σ ${r.modal.modes.length} modes`), h('td', {}), [0, 1, 2].map((d) => h('td', { class: 'num' }, pct(sums.eff[d], d))), h('td', {})),
-            h('tr', { class: 'muted' }, h('td', { colspan: 2 }, 'Masse sur supports rigides'), [0, 1, 2].map((d) => h('td', { class: 'num' }, pct(sums.supported[d], d))), h('td', {})),
-          ),
-        ),
+        r.modalSets ? h('p', { class: 'help' }, TRANSIENT_MODES_HELP) : null,
+        sets.flatMap((set) => [set.label ? h('p', {}, h('b', {}, `Modes — ${set.label}`)) : null, tableOf(set)]),
       ),
     );
   }
@@ -441,25 +448,29 @@ export function renderBottom(app) {
     case 'modes': {
       if (!r.modal) return h('p', { class: 'muted pad' }, 'Pas d’analyse modale (aucun cas sismique spectral actif).');
       const tot = r.modal.totalMass;
-      const cum = [0, 0, 0];
-      const sums = modalSums(r.modal);
-      const pct = (v, d) => fmt((100 * v) / (tot[d] || 1), 1);
-      const totalRow = ['Σ', '', '', '', '', '', ...sums.eff.map(pct), ...sums.eff.map(pct)];
-      totalRow.total = true;
-      const supRow = ['Supports rigides', '', '', '', '', '', ...sums.supported.map(pct), '', '', ''];
-      supRow.total = true;
-      return h(
-        'div',
-        {},
-        h('p', {}, h('b', {}, `Masse globale du système : ${fmt(tot[0] * 1000, 0)} kg`), h('span', { class: 'muted' }, ' — %X, %Y, %Z : masse modale effective (participante) de chaque mode rapportée à la masse globale ; ΣX… : cumul. La masse portée par les supports rigides ne participe à aucun mode : elle est prise en compte par la correction de masse manquante.')),
-        simpleTable(
+      const tableOf = ({ modal, prefix }) => {
+        const cum = [0, 0, 0];
+        const sums = modalSums(modal);
+        const pct = (v, d) => fmt((100 * v) / (modal.totalMass[d] || 1), 1);
+        const totalRow = ['Σ', '', '', '', '', '', ...sums.eff.map(pct), ...sums.eff.map(pct)];
+        totalRow.total = true;
+        const supRow = ['Supports rigides', '', '', '', '', '', ...sums.supported.map(pct), '', '', ''];
+        supRow.total = true;
+        return simpleTable(
           ['Mode', 'f (Hz)', 'T (s)', 'Γx', 'Γy', 'Γz', '%X', '%Y', '%Z', 'ΣX %', 'ΣY %', 'ΣZ %'],
-          r.modal.modes.map((md, k) => {
+          modal.modes.map((md, k) => {
             md.effMass.forEach((v, d) => (cum[d] += v));
             return [k + 1, fmt(md.freq, 3), fmt(1 / md.freq, 4), ...md.gamma.map((g) => fmt(g, 4)), ...md.effMass.map(pct), ...cum.map(pct)];
           }).concat([totalRow, supRow]),
-          (row) => !row.total && app.setDisplay(`mode:${row[0] - 1}`),
-        ),
+          (row) => !row.total && app.setDisplay(`mode:${prefix}${row[0] - 1}`),
+        );
+      };
+      return h(
+        'div',
+        {},
+        h('p', {}, h('b', {}, `Masse globale du système : ${fmt(tot[0] * 1000, 0)} kg`), h('span', { class: 'muted' }, MODES_NOTE)),
+        r.modalSets ? h('p', { class: 'help' }, TRANSIENT_MODES_HELP) : null,
+        modalSetsOf(r).flatMap((set) => [set.label ? h('p', {}, h('b', {}, `Modes — ${set.label}`)) : null, tableOf(set)]),
       );
     }
     default:
@@ -736,6 +747,22 @@ function detailText(x) {
   if (d.I !== undefined && d.I !== 1) parts.push(`I ${fmt(d.I, 3)}`);
   return parts.join(' · ');
 }
+
+const MODES_NOTE = ' — %X, %Y, %Z : masse modale effective (participante) de chaque mode rapportée à la masse globale ; ΣX… : cumul. La masse portée par les supports rigides ne participe à aucun mode : elle est prise en compte par la correction de masse manquante.';
+
+/**
+ * Jeux de modes propres à afficher : [{ label, prefix, modal }]. Un seul en général ; avec le solveur
+ * temporel, un par configuration de départ du séisme (`prefix` distingue leurs modes : « mode:1.3 »).
+ */
+export function modalSetsOf(r) {
+  if (!r?.modal) return [];
+  if (!r.modalSets) return [{ label: '', prefix: '', modal: r.modal }];
+  const many = r.modalSets.length > 1;
+  return r.modalSets.map((s, j) => ({ label: s.states.length ? `séisme parti de ${s.states.join(', ')}` : '', prefix: many ? `${j}.` : '', modal: s.modal }));
+}
+/** Texte d'accompagnement des modes du solveur temporel. */
+export const TRANSIENT_MODES_HELP =
+  'Solveur temporel : modes de la tuyauterie dans chaque état d’où part le séisme, contacts dans leur état statique (appui en contact ou décollé, jeu ouvert ou fermé). Ce sont les modes utilisés par le calcul. Quand un contact change d’état pendant le séisme, les modes ne sont pas recalculés : le contact agit par son effort.';
 
 /** Sommes des masses modales effectives (tous modes calculés) et masse sur supports rigides. */
 export function modalSums(modal) {
