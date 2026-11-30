@@ -837,6 +837,22 @@ directions actives du support :
 | Appui guidé (vertical et latéral) | axe du tube | μ·(\|R vertical\| + \|R latéral\|) |
 | Guide d'un tube vertical (deux directions) | axe du tube | μ·(\|R₁\| + \|R₂\|) |
 
+**Plusieurs supports au même nœud.** Le frottement est calculé support par
+support. Un appui simple et un guide saisis séparément au même nœud frottent
+chacun dans le plan qu'il laisse libre, de μ fois sa réaction. Quand le guide
+n'a pas de jeu, le calcul est identique à celui du support combiné « appui
+guidé » (contrôlé : mêmes réactions et mêmes déplacements, la somme des deux
+limites valant la limite du support combiné). Avec un jeu au guide, les deux
+saisies diffèrent : séparé, l'appui frotte suivant le glissement réel du tube
+sur sa semelle, composante transversale comprise, y compris une fois le jeu
+rattrapé ; combiné, dès que le guide est au contact, tout le frottement est
+porté par l'axe du tube. Sur une ligne d'essai, l'écart est de 3 % sur la
+poussée à l'ancrage, et pour une faible dilatation les deux saisies n'aboutissent
+pas au même état du jeu (ouvert pour l'une, fermé pour l'autre). La saisie
+séparée est la plus fidèle à la loi énoncée ; c'est aussi celle des jeux de
+données comparés au logiciel de référence. Les tableaux de résultats donnent le
+bilan du nœud (somme des efforts de ses supports) puis chaque support.
+
 Seules les directions actives comptent : un appui décollé ne frotte pas ; un
 guide dont le jeu est ouvert non plus, et sa direction redevient libre. La force
 est produite par une raideur ajoutée dans les directions libres, ajustée jusqu'à

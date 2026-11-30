@@ -5,7 +5,7 @@
 import { eqName } from '../codes/common.js';
 import { h, download } from './dom.js';
 import { buildXlsx } from '../core/xlsx.js';
-import { displayCases, pointResults, supportPoint, forcePoint, modalSums, modalSetsOf, showModal, frameAxes, LOCAL_FRAME_HELP } from './results.js';
+import { displayCases, pointResults, supportPoint, supportGroups, nodeSupportsPoint, forcePoint, modalSums, modalSetsOf, showModal, frameAxes, LOCAL_FRAME_HELP } from './results.js';
 import { SUPPORT_KINDS } from '../components/support.js';
 
 /** Contenus exportables : [clé, libellé, disponible ?] */
@@ -79,10 +79,12 @@ function pointRows(r, def) {
 }
 
 function supportSheets(r, local) {
-  return r.mesh.supports.map((s, k) => {
-    const def = supportPoint(r, k, local);
-    return { name: `Sup ${s.label || k + 1} (${r.mesh.nodes[s.node].label})`, rows: [[def.title], [def.subtitle], ...pointRows(r, def)], header: 3 };
-  });
+  const sheet = (name, def) => ({ name, rows: [[def.title], [def.subtitle], ...pointRows(r, def)], header: 3 });
+  // un nœud à plusieurs supports : feuille de bilan (somme), puis une feuille par support
+  return supportGroups(r.mesh).flatMap(({ node, ks }) => [
+    ...(ks.length > 1 ? [sheet(`Bilan nœud ${r.mesh.nodes[node].label}`, nodeSupportsPoint(r, ks, local))] : []),
+    ...ks.map((k) => sheet(`Sup ${r.mesh.supports[k].label || k + 1} (${r.mesh.nodes[node].label})`, supportPoint(r, k, local))),
+  ]);
 }
 
 // Repère local : cosinus directeurs des axes U, V, W de chaque nœud, en fin de ligne.
