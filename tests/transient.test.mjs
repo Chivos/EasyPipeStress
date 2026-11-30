@@ -1,0 +1,308 @@
+// Solveur temporel : accélérogrammes artificiels compatibles avec un spectre, intégration dans le
+// temps d'un système réduit à contacts, et calcul sismique complet (src/transient.js).
+// Les contrôles s'appuient sur des solutions analytiques (oscillateur, choc sur une butée) et sur
+// des recoupements : calcul spectral pour un modèle linéaire, support bilatéral pour un appui
+// simple qui reste en contact.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { emptyModel, ensureIds, normalizeModel } from '../src/core/model.js';
+import { EXAMPLES } from '../src/core/examples.js';
+import { runAnalysis } from '../src/analysis.js';
+import { FeSystem } from '../src/fem/system.js';
+import { spectrumAt } from '../src/fem/spectral.js';
+import { exactStep, responseSpectrum, generateAccelerogram, accelerogramSets, correlation, MATCH } from '../src/fem/accelerogram.js';
+import { reducedBasis, integrate } from '../src/fem/transient.js';
+import { runTimeHistory, prepareTimeHistory, runSet, compressResponses, responseMaxima, accelerogramCount, TRANSIENT } from '../src/transient.js';
+
+const near = (a, b, rel, msg, abs = 0) => assert.ok(Math.abs(a - b) <= rel * Math.abs(b) + abs, `${msg}: ${a} vs ${b}`);
+const example = (id, edit = () => {}) => {
+  const m = normalizeModel(EXAMPLES.find((e) => e.id === id).build());
+  edit(m);
+  return m;
+};
+const SPECTRUM = [[0.5, 0.1], [1, 0.25], [2, 0.6], [3, 1], [8, 1], [15, 0.55], [33, 0.3], [50, 0.3]];
+const target = (f) => spectrumAt(SPECTRUM, f, 'linear');
+
+// ------------------------------------------------------------------ accélérogrammes
+test('pas exact d’un oscillateur : vibration libre amortie', () => {
+  const w = 2 * Math.PI * 4, xi = 0.05, dt = 0.01;
+  const { A, B, A1, B1 } = exactStep(w, xi, dt);
+  let u = 1, v = 0;
+  for (let i = 0; i < 100; i++) [u, v] = [A * u + B * v, A1 * u + B1 * v];
+  const wd = w * Math.sqrt(1 - xi * xi), t = 1;
+  const exact = Math.exp(-xi * w * t) * (Math.cos(wd * t) + ((xi * w) / wd) * Math.sin(wd * t));
+  near(u, exact, 1e-9, 'déplacement après 100 pas', 1e-12);
+});
+
+test('accélérogramme artificiel : spectre enveloppé, accélération maximale, durée de phase forte', () => {
+  const g = generateAccelerogram({ target, fMin: 0.5, fMax: 33, dt: 0.003, seed: 7 });
+  // critères de compatibilité : jamais sous 90 % du spectre, en moyenne au-dessus
+  assert.ok(g.check.min >= MATCH.minRatio - 1e-9, `rapport minimal ${g.check.min}`);
+  assert.ok(g.check.mean >= 1 && g.check.mean <= 1.2, `rapport moyen ${g.check.mean}`);
+  assert.ok(g.check.max <= 1.45, `rapport maximal ${g.check.max}`);
+  // contrôle indépendant, à des fréquences hors de la grille d'ajustement
+  const freqs = Array.from({ length: 40 }, (_, i) => 0.6 * (30 / 0.6) ** ((i + 0.37) / 40));
+  const ratios = responseSpectrum(g.a, g.dt, freqs, 0.05).map((s, i) => s / target(freqs[i]));
+  assert.ok(Math.min(...ratios) > 0.85, `spectre hors grille : minimum ${Math.min(...ratios)}`);
+  const mean = ratios.reduce((s, x) => s + x, 0) / ratios.length;
+  assert.ok(mean > 0.97 && mean < 1.2, `spectre hors grille : moyenne ${mean}`);
+  // accélération maximale proche de l'accélération à période nulle (0,3 g)
+  assert.ok(g.pga >= 0.27 && g.pga <= 0.36, `accélération maximale ${g.pga}`);
+  // signal nul aux extrémités, phase forte (5 à 75 % de l'intensité d'Arias) d'au moins 6 s
+  assert.ok(Math.abs(g.a[0]) < 0.01 * g.pga && Math.abs(g.a.at(-1)) < 0.01 * g.pga);
+  let total = 0;
+  for (const a of g.a) total += a * a;
+  let run = 0, t5 = 0, t75 = 0;
+  g.a.forEach((a, i) => {
+    run += a * a;
+    if (!t5 && run >= 0.05 * total) t5 = i * g.dt;
+    if (!t75 && run >= 0.75 * total) t75 = i * g.dt;
+  });
+  assert.ok(t75 - t5 >= 6, `phase forte ${t75 - t5} s`);
+  near(g.duration, 20, 1e-12, 'durée');
+});
+
+test('jeux d’accélérogrammes : composantes indépendantes, tirages reproductibles', () => {
+  const args = { spectra: { X: target, Y: target, Z: (f) => (2 / 3) * target(f) }, fMin: 0.5, fMax: 33, xi: 0.05, duration: 20, dt: 0.003, key: ['essai'] };
+  const sets = accelerogramSets({ ...args, count: 3 });
+  assert.equal(sets.length, 3);
+  for (const s of sets) {
+    assert.ok(s.correlation <= MATCH.maxCorrelation, `corrélation ${s.correlation}`);
+    near(Math.abs(correlation(s.X.a, s.Y.a)), Math.abs(correlation(s.X.a, s.Y.a)), 0, 'corrélation définie');
+    assert.ok(Math.abs(correlation(s.X.a, s.Z.a)) <= MATCH.maxCorrelation);
+  }
+  // deux jeux différents ; un jeu ne dépend pas du nombre demandé ni de la mémoire
+  assert.ok(Math.abs(correlation(sets[0].X.a, sets[1].X.a)) < 0.3);
+  const again = accelerogramSets({ ...args, count: 2, first: 1, key: null });
+  assert.equal(again.length, 1);
+  assert.deepEqual(Array.from(again[0].Y.a.slice(100, 110)), Array.from(sets[1].Y.a.slice(100, 110)));
+});
+
+// ------------------------------------------------------------------ intégration
+/** Oscillateur à un degré de liberté (masse unité), accélération d'entraînement acc(t). */
+const sdof = ({ f, xi = 0, acc, dt, steps, contacts = [], substeps = 1, alpha, onStep }) =>
+  integrate({ omega: Float64Array.of(2 * Math.PI * f), xi: Float64Array.of(xi), gamma: [Float64Array.of(1), null, null], acc: [acc, null, null], contacts, dt, steps, substeps, alpha, onStep });
+
+test('intégration : réponse harmonique établie d’un oscillateur amorti', () => {
+  const f = 5, xi = 0.05, fe = 4, dt = 1 / (40 * f), steps = Math.round(8 / dt);
+  const acc = Float64Array.from({ length: steps + 1 }, (_, i) => Math.sin(2 * Math.PI * fe * i * dt));
+  // amplitude établie : 1 / (ω²·√((1−r²)² + (2ξr)²)), contrôlée sur la fin du signal
+  const w = 2 * Math.PI * f, r = fe / f;
+  const steady = 1 / (w * w * Math.hypot(1 - r * r, 2 * xi * r));
+  let late = 0, n = 0;
+  sdof({ f, xi, acc, dt, steps, onStep: (q) => (++n > 0.75 * steps ? (late = Math.max(late, Math.abs(q[0]))) : 0) });
+  near(late, steady, 0.01, 'amplitude établie');
+});
+
+test('intégration : choc sur une butée raide, effort maximal analytique grâce au pas fin', () => {
+  // masse unité poussée par une accélération constante a, libre sur un jeu g puis arrêtée par un
+  // ressort k : conservation de l'énergie → écrasement x = (a + √(a² + 2·k·a·g))/k, effort k·x
+  const a = 2000, g = 5, k = 4e6, f = 0.01;
+  const dt = 0.002, steps = 60;
+  const acc = new Float64Array(steps + 1).fill(-a); // chargement p = −γ·acc = +a
+  const law = { d1: -Infinity, d2: g, k: [0, 0, 0, k] };
+  const contact = () => [{ law, psi: Float64Array.of(1), d0: 0, f0: 0 }];
+  const exact = a + Math.sqrt(a * a + 2 * k * a * g);
+  const period = (2 * Math.PI) / Math.sqrt(k); // 3,1 ms : à peine plus que le pas courant
+  const fine = sdof({ f, acc, dt, steps, contacts: contact(), substeps: Math.ceil((20 * dt) / period), alpha: 0 });
+  near(fine.maxForce[0], exact, 0.02, 'effort de choc, pas fin');
+  assert.ok(fine.refined > 0 && fine.fineSteps > 0 && fine.changes[0] >= 1);
+  assert.equal(fine.unconverged, 0);
+  // sans pas fin, le même calcul manque le choc de beaucoup : c'est ce que le pas adaptatif corrige
+  const coarse = sdof({ f, acc, dt, steps, contacts: contact(), substeps: 1, alpha: 0 });
+  assert.ok(Math.abs(coarse.maxForce[0] / exact - 1) > 0.1, `pas courant seul : ${coarse.maxForce[0]} pour ${exact}`);
+});
+
+test('dépouillement : grandeurs identiques au signe près suivies une seule fois', () => {
+  const rows = [Float64Array.of(1, 2, -1, 0, 3, 2), Float64Array.of(-4, 5, 4, 0, 1, 5)];
+  const c = compressResponses(rows, 6);
+  assert.equal(c.unique, 3); // colonnes 0 et 2 opposées, 1 et 5 égales, 3 nulle
+  assert.deepEqual(Array.from(c.map), [0, 1, 0, -1, 2, 1]);
+  const hist = Float64Array.of(1, 0, 0.5, -1, -2, 1);
+  const worst = responseMaxima(hist, 3, 2, c.data, c.unique, new Float64Array(c.unique));
+  const brute = (k) => Math.max(...[0, 1, 2].map((t) => Math.abs(hist[2 * t] * rows[0][k] + hist[2 * t + 1] * rows[1][k])));
+  [0, 1, 2, 4, 5].forEach((k) => near(worst[c.map[k]], brute(k), 1e-12, `grandeur ${k}`));
+});
+
+// ------------------------------------------------------------------ base réduite
+test('base réduite : orthonormée, raideur diagonale, souplesse statique exacte au contact', () => {
+  const r = runAnalysis(example('nonlinear'));
+  const mesh = r.mesh;
+  // système sans les supports à contact : ancrages et blocages seulement
+  const sys = new FeSystem({ ...mesh, springs: mesh.springs.filter((s) => !s.bearing && !s.gapped) }, { shear: true, dynamic: true });
+  const modal = sys.modal({ maxModes: 60, fmax: 33 });
+  const node = mesh.springs.find((s) => s.bearing).node;
+  const b = new Float64Array(sys.n);
+  b[node * 6 + 2] = 1;
+  const basis = reducedBasis(sys, modal.modes, [b], () => 6);
+  assert.equal(basis.vectors.length, modal.modes.length + 6);
+  const mass = sys.lumpedMass();
+  const dot = (x, y) => x.reduce((s, v, i) => s + v * mass[i] * y[i], 0);
+  basis.vectors.forEach((v, i) => basis.vectors.forEach((w, j) => near(dot(v, w), i === j ? 1 : 0, 0, `orthonormalité ${i},${j}`, 1e-8)));
+  // souplesse statique au point de contact : Σ ψᵢ²/ωᵢ² = bᵀ·K⁻¹·b
+  const flex = basis.vectors.reduce((s, v, i) => s + v[node * 6 + 2] ** 2 / basis.omega[i] ** 2, 0);
+  near(flex, sys.chol.solve(b)[node * 6 + 2], 1e-8, 'souplesse statique');
+  // la suite de Ritz apporte la masse du nœud de contact, que les modes seuls ne restituent pas
+  const share = (vectors) => mass[node * 6 + 2] * vectors.reduce((s, v) => s + v[node * 6 + 2] ** 2, 0);
+  assert.ok(share(modal.modes.map((md) => md.phi)) < 0.5 && share(basis.vectors) > 0.7, `part de masse ${share(basis.vectors)}`);
+});
+
+// ------------------------------------------------------------------ calcul complet
+test('réglage du nombre de jeux : trois au minimum, moyenne à partir de sept', () => {
+  assert.equal(accelerogramCount({}), 3);
+  assert.equal(accelerogramCount({ accelerograms: 2 }), 3);
+  assert.equal(accelerogramCount({ accelerograms: '7' }), 7);
+  assert.equal(TRANSIENT.meanFrom, 7);
+});
+
+test('modèle linéaire : le calcul temporel recoupe le calcul spectral', () => {
+  const a = runAnalysis(example('dn150'));
+  const b = runAnalysis(example('dn150', (m) => (m.settings.solver = 'transient')));
+  // poids et dilatation : sans support à contact, résultats du solveur linéaire
+  for (const id of ['W', 'T1']) {
+    const ca = a.cases.find((c) => c.id === id), cb = b.cases.find((c) => c.id === id);
+    ca.elemForces.forEach((v, k) => near(cb.elemForces[k], v, 1e-7, `${id} effort ${k}`, 1e-3));
+  }
+  const sa = a.cases.find((c) => c.id === 'S1-C'), sb = b.cases.find((c) => c.id === 'S1-C');
+  const i = sb.info;
+  assert.equal(i.method, 'timeHistory');
+  assert.equal(i.accelerograms, 3);
+  assert.equal(i.rule, 'max');
+  assert.equal(i.contacts.length, 0);
+  assert.equal(sb.signed, false);
+  for (const d of ['X', 'Y', 'Z']) assert.ok(i.directions[d].ratioMin >= 0.9 - 1e-9 && i.directions[d].pga >= 0.95 * i.directions[d].zpa);
+  // enveloppe de trois jeux : au-dessus du spectral en médiane, sans s'en écarter
+  const ratios = [];
+  const big = Math.max(...sa.elemForces.map(Math.abs));
+  sa.elemForces.forEach((v, k) => Math.abs(v) > 0.1 * big && ratios.push(sb.elemForces[k] / Math.abs(v)));
+  ratios.sort((x, y) => x - y);
+  const median = ratios[ratios.length >> 1];
+  assert.ok(median > 0.95 && median < 1.25, `médiane temporel / spectral ${median}`);
+  assert.ok(ratios[0] > 0.75 && ratios.at(-1) < 1.6, `étendue ${ratios[0]} à ${ratios.at(-1)}`);
+  // les trois niveaux ont le même coefficient : une seule réponse
+  assert.deepEqual(Array.from(b.cases.find((c) => c.id === 'S1-D').u), Array.from(sb.u));
+  // taux de travail de l'éq. (10) du même ordre
+  const eq10 = (r) => r.check.summary.governing.find((g) => g.eq === '10C').ratio;
+  assert.ok(eq10(b) / eq10(a) > 0.95 && eq10(b) / eq10(a) < 1.25, `éq. (10) ${eq10(b)} pour ${eq10(a)}`);
+});
+
+test('sept jeux : moyenne des maxima ; calcul en deux temps identique au calcul direct', () => {
+  const model = example('nureg1677-2', (m) => Object.assign(m.settings, { solver: 'transient', accelerograms: 7 }));
+  const direct = runAnalysis(model);
+  const s = direct.cases.find((c) => c.type === 'seismic');
+  assert.equal(s.info.accelerograms, 7);
+  assert.equal(s.info.rule, 'mean');
+  // premier passage : jeux à calculer relevés, réponse nulle en attente
+  const history = { pending: [], results: new Map() };
+  const first = runAnalysis(model, { history });
+  assert.equal(history.pending.length, 1);
+  assert.equal(history.pending[0].count, 7);
+  const waiting = first.cases.find((c) => c.type === 'seismic');
+  assert.ok(waiting.info.pending && waiting.u.every((v) => v === 0));
+  // les jeux sont calculés à part (dans l'application : en tâches de fond), puis dépouillés
+  const { key, count, shared } = history.pending[0];
+  const results = Array.from({ length: count }, (_, k) => runSet(structuredClone(shared), k));
+  history.results.set(key, results);
+  history.pending.length = 0;
+  const second = runAnalysis(model, { history });
+  assert.equal(history.pending.length, 0);
+  const t = second.cases.find((c) => c.type === 'seismic');
+  assert.ok(!t.info.pending);
+  assert.deepEqual(Array.from(t.elemForces), Array.from(s.elemForces));
+  // moyenne des sept maxima : sous l'enveloppe, au-dessus du plus petit
+  const most = Math.max(...results.map((r) => Math.max(...r.worst)));
+  const least = Math.min(...results.map((r) => Math.max(...r.worst)));
+  assert.ok(least < most);
+  const top = Math.max(...t.u, ...t.elemForces, ...t.supportLoads);
+  assert.ok(top <= most && top >= least);
+});
+
+// Tuyau DN150 de 6 m sur +X, ancré en 10, posé en 20 sur un appui simple (« rest ») ou tenu dans les deux sens (« clamp »).
+function beam({ tip, zpa = 0.1, solver = 'transient', levels = [{ level: 'C', enabled: true, factor: 1 }] }) {
+  const m = emptyModel();
+  Object.assign(m.settings, { solver, meshMaxLength: 500 });
+  m.materials = [{ id: 'M', name: 'test', density: 7850, nu: 0.3, table: [{ T: 20, E: 200000, alpha: 12, S: 100, Sy: 200 }, { T: 400, E: 200000, alpha: 12, S: 100, Sy: 200 }] }];
+  m.sections = [{ id: 'S', od: 168.3, t: 7.11, millTol: 0, corrosion: 0, fluidDensity: 1000, insulThk: 0, insulDensity: 0 }];
+  const flat = [[1, zpa], [3, 2.5 * zpa], [10, 2.5 * zpa], [33, zpa], [50, zpa]];
+  m.loadCases = [
+    { id: 'W', type: 'weight', label: 'Poids', enabled: true, fluid: true, insulation: true },
+    { id: 'S1', type: 'seismic', label: 'Séisme', enabled: true, levels, method: 'spectral', damping: 5, cutoff: 33, modal: 'CQC', directional: 'SRSS', missingMass: true, maxModes: 60, interp: 'linear', spectra: { X: { factor: 0, points: flat }, Y: { factor: 0, points: flat }, Z: { factor: 1, points: flat } } },
+  ];
+  m.components.push({ type: 'pipe', n1: '10', n2: '20', dx: 6000, dy: 0, dz: 0, section: 'S', material: 'M', T1: 20, P1: 0 });
+  m.components.push({ type: 'support', node: '10', kind: 'anchor', stiffness: '', dofs: '', imposed: '', label: 'PF' });
+  m.components.push({ type: 'support', node: '20', kind: tip, stiffness: '', dofs: '', imposed: '', label: 'A' });
+  return normalizeModel(ensureIds(m));
+}
+const support = (r, label) => r.mesh.supports.findIndex((s) => s.label === label);
+
+test('appui simple sous séisme vertical : petit séisme = support bilatéral, fort séisme = décollement', () => {
+  // séisme faible : l'appui reste en contact, la réponse est celle du même tuyau tenu dans les deux sens
+  const rest = runAnalysis(beam({ tip: 'rest', zpa: 0.1 }));
+  const guide = runAnalysis(beam({ tip: 'clamp', zpa: 0.1 }));
+  const sr = rest.cases.find((c) => c.type === 'seismic'), sg = guide.cases.find((c) => c.type === 'seismic');
+  const contact = sr.info.contacts[0];
+  assert.equal(sr.info.contacts.length, 1);
+  assert.equal(contact.kind, 'rest');
+  assert.equal(contact.changes, 0);
+  assert.equal(sg.info.contacts.length, 0);
+  const ka = support(rest, 'A'), kp = support(rest, 'PF');
+  near(sr.supportLoads[ka * 6 + 2], sg.supportLoads[ka * 6 + 2], 2e-3, 'effort sismique sur l’appui');
+  near(sr.supportLoads[kp * 6 + 4], sg.supportLoads[kp * 6 + 4], 2e-3, 'moment sismique à l’ancrage');
+  const weight = Math.abs(rest.cases.find((c) => c.id === 'W').supportLoads[ka * 6 + 2]);
+  assert.ok(sr.supportLoads[ka * 6 + 2] < weight, 'séisme faible : effort inférieur à la charge portée');
+  near(contact.maxForce, weight + sr.supportLoads[ka * 6 + 2], 0.02, 'effort maximal = charge portée + séisme');
+  // aucun avertissement de contrôle après coup : les contacts sont dans le calcul
+  assert.ok(!rest.warnings.some((w) => /décoller|L’analyse sismique est linéaire|prend bilatéraux/.test(w)), rest.warnings.join('\n'));
+
+  // séisme fort (accélération verticale jusqu'à 3,75 g) : l'appui décolle et retombe
+  const strong = runAnalysis(beam({ tip: 'rest', zpa: 1.5 }));
+  const ss = strong.cases.find((c) => c.type === 'seismic');
+  assert.ok(ss.info.contacts[0].changes >= 2, `changements d’état ${ss.info.contacts[0].changes}`);
+  assert.equal(ss.info.unconverged, 0);
+  assert.ok(ss.info.substeps > 1 && ss.info.refined > 0);
+  // l'effort sur l'appui ne peut pas descendre sous zéro : la variation vers le haut est bornée par la
+  // charge portée, la retombée la dépasse ; le soulèvement de l'extrémité n'est plus nul
+  const tipNode = strong.mesh.nodeIndex.get('20');
+  assert.ok(ss.u[tipNode * 6 + 2] > 0.5, `soulèvement ${ss.u[tipNode * 6 + 2]} mm`);
+  assert.ok(ss.info.contacts[0].maxForce > 1.5 * weight);
+  // le solveur non linéaire (séisme spectral, appui bilatéral) signale le décollement sans le calculer
+  const spectral = runAnalysis(beam({ tip: 'rest', zpa: 1.5, solver: 'nonlinear' }));
+  assert.ok(spectral.warnings.some((w) => /décollerai/.test(w)));
+  assert.ok(!strong.warnings.some((w) => /décollerai/.test(w)));
+  assert.equal(spectral.cases.find((c) => c.type === 'seismic').u[tipNode * 6 + 2] < 0.01, true);
+});
+
+test('coefficients de niveau : proportionnels sans contact, recalculés avec contact', () => {
+  const levels = [{ level: 'C', enabled: true, factor: 1 }, { level: 'D', enabled: true, factor: 2 }];
+  const pick = (r, id, label, dof) => r.cases.find((c) => c.id === id).supportLoads[support(r, label) * 6 + dof];
+  const guide = runAnalysis(beam({ tip: 'clamp', zpa: 1, levels }));
+  near(pick(guide, 'S1-D', 'A', 2), 2 * pick(guide, 'S1-C', 'A', 2), 1e-12, 'modèle linéaire : niveau D = 2 × niveau C');
+  const rest = runAnalysis(beam({ tip: 'rest', zpa: 1, levels }));
+  assert.equal(rest.cases.find((c) => c.id === 'S1-D').info.factor, 2);
+  assert.equal(rest.cases.find((c) => c.id === 'S1-C').info.factor, 1);
+  const ratio = pick(rest, 'S1-D', 'PF', 4) / pick(rest, 'S1-C', 'PF', 4);
+  assert.ok(Math.abs(ratio - 2) > 0.02, `avec décollement, la réponse n’est pas proportionnelle : ${ratio}`);
+});
+
+test('exemple à contacts : états statiques du solveur non linéaire, séisme temporel depuis chaque état', () => {
+  const a = runAnalysis(example('nonlinear'));
+  const b = runAnalysis(example('nonlinear', (m) => (m.settings.solver = 'transient')));
+  for (const id of ['W', 'T1']) assert.deepEqual(Array.from(b.cases.find((c) => c.id === id).u), Array.from(a.cases.find((c) => c.id === id).u));
+  assert.deepEqual(b.nonlinear.states.map((s) => s.contacts.map((c) => c.status)), a.nonlinear.states.map((s) => s.contacts.map((c) => c.status)));
+  const s = b.cases.find((c) => c.type === 'seismic');
+  assert.equal(s.info.contacts.length, 3);
+  assert.equal(s.info.states.flat().length, 2);
+  assert.ok(s.info.resolved);
+  assert.ok(s.info.contacts.every((c) => c.completeness > 0.9 || 1 / c.period <= 33), JSON.stringify(s.info.contacts.map((c) => c.completeness)));
+  // les avertissements « séisme linéaire » du solveur non linéaire n'ont plus lieu d'être
+  assert.ok(a.warnings.some((w) => /L’analyse sismique est linéaire/.test(w)));
+  assert.ok(!b.warnings.some((w) => /L’analyse sismique est linéaire/.test(w)));
+  // direct ou préparé puis dépouillé : même réponse
+  const lc = b.code ? example('nonlinear').loadCases.find((c) => c.type === 'seismic') : null;
+  const ctx = { model: example('nonlinear', (m) => (m.settings.solver = 'transient')), mesh: b.mesh, sys: b.sys };
+  const nl = { ...b.nonlinear };
+  const job = prepareTimeHistory(ctx, lc, { nonlinear: nl, factor: 1 });
+  const again = job.finish(Array.from({ length: job.count }, (_, k) => runSet(job.shared, k)));
+  assert.deepEqual(Array.from(again.supportLoads), Array.from(runTimeHistory(ctx, lc, { nonlinear: nl, factor: 1 }).supportLoads));
+  assert.deepEqual(Array.from(again.supportLoads), Array.from(s.supportLoads));
+});

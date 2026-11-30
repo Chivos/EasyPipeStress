@@ -652,7 +652,8 @@ calculables à la main : σ₁ et S_L d'une console sous poids et pression, flex
 dans le plan / hors plan d'un coude, admissibles (1a)/(1b), f_a et rapport
 E_h/E_c, coefficients k, tableau C3.2.6-1 et méthode alternative du CODETI. Les cas de la littérature (`tests/reference.test.mjs`) sont rejoués à
 chaque exécution : NUREG/CR-1677 problèmes 1, 2 et 5, ligne BM3, SDLL14, listings des cinq jeux de données de `docs/validation/` ; les exemples 1
-et 2 de l'annexe S de l'ASME B31.3-2012 le sont dans `tests/sustained.test.mjs`.
+et 2 de l'annexe S de l'ASME B31.3-2012 le sont dans `tests/sustained.test.mjs`. Le solveur temporel a ses
+propres contrôles (`tests/transient.test.mjs`, § 8.5).
 
 ### 5.4 Avertissements de validité
 
@@ -946,7 +947,8 @@ est bilatéral. C'est déjà l'hypothèse du solveur linéaire de l'application
 Le traitement exact des jeux sous séisme relève de l'analyse temporelle linéaire
 par morceaux (méthode « adaptive modal summation », ADAMOS, du logiciel de
 comparaison : modes et amplitudes modales réévalués à chaque choc ou
-relâchement), que l'application ne fait pas.
+relâchement). Le solveur non linéaire ne la fait pas ; c'est l'objet du
+troisième solveur, dit temporel (§ 8).
 
 **Choix retenu** : supports actifs, comme le logiciel de comparaison. Un support
 décollé ou à jeu ouvert en service est compté actif, avec sa raideur ; les
@@ -1000,6 +1002,166 @@ insuffisant. Aucune des trois n'est rigoureuse.
   [validation/](validation/README.md) ; le modèle jumeau est l'exemple livré
   « Cas non linéaire ».
 
+## 8. Analyse sismique temporelle : solveur temporel (expérimental)
+
+Troisième solveur, au choix dans l'onglet Projet. Il ne modifie ni le solveur
+linéaire ni le solveur non linéaire : le poids et la dilatation sont calculés
+par états, comme au § 7 ; seul le séisme change. Au lieu d'une analyse
+spectrale sur une structure aux contacts figés (§ 7.5), la réponse est intégrée
+dans le temps, chaque support à contact gardant sa loi : appui simple qui
+décolle et retombe, jeu qui se ferme et se rouvre, support à ressort qui
+atteint sa fin de course. Le frottement n'agit pas sous séisme, comme dans les
+deux autres solveurs. Code : `src/transient.js` (organisation),
+`src/fem/accelerogram.js` (accélérogrammes), `src/fem/transient.js` (base
+réduite, intégration).
+
+### 8.1 Accélérogrammes artificiels
+
+La donnée reste le spectre de réponse du cas. Le solveur en tire des
+accélérogrammes artificiels compatibles [15] :
+
+- signal de 20 s, somme d'harmoniques à phases aléatoires (transformée de
+  Fourier inverse), modulé par une enveloppe : montée en t² sur 2 s, palier de
+  10 s, décroissance exponentielle ; correction de ligne de base ;
+- spectre de réponse du signal calculé par intégration exacte de l'oscillateur
+  sous une excitation linéaire par morceaux [16], à l'amortissement du cas ;
+- amplitudes de Fourier corrigées par itérations jusqu'à ce que ce spectre
+  enveloppe le spectre demandé, puis écrêtage des pics isolés d'accélération.
+
+Critères, contrôlés sur 100 fréquences par décade entre la plus basse
+fréquence du spectre (ou la moitié de la première fréquence propre) et la
+coupure (33 Hz au moins) : spectre obtenu jamais inférieur à 90 % du spectre
+demandé, moyenne des rapports au moins égale à 1 (EN 1998-1 § 3.2.3.1.2 [17],
+ASCE 4 [8]). En pratique la moyenne vaut 1,00 à 1,10 et l'accélération maximale
+du signal 1,1 fois l'accélération à période nulle. Ces rapports sont affichés
+avec les résultats.
+
+Un **jeu** comprend trois accélérogrammes, un par direction, tirés
+indépendamment (coefficient de corrélation limité à 0,16) et appliqués
+ensemble : les directions ne sont plus cumulées après coup. Le tirage est
+reproductible : un même modèle redonne les mêmes signaux.
+
+Le nombre de jeux est choisi par l'utilisateur (3 par défaut, 3 au minimum).
+Dépouillement, règle de l'EN 1998-1 § 4.3.3.4.3 : avec moins de sept jeux, la
+valeur la plus défavorable ; à partir de sept, la moyenne des maxima.
+
+### 8.2 Modèle dynamique réduit
+
+Le séisme part de chaque état statique calculé (à froid, en service). Pour
+chacun, le système « de base » est la tuyauterie dans cet état : supports
+linéaires, dispositifs auto-bloquants, et contacts tels qu'ils sont — un appui
+en contact y est un ressort, un jeu ouvert n'y figure pas. C'est le système
+réel avant séisme : ses modes portent l'amortissement modal du cas, et tant
+qu'aucun contact ne change d'état le calcul est exactement linéaire. Deux états
+qui laissent les mêmes contacts actifs partagent le même système.
+
+Le mouvement est projeté sur une base réduite (méthode des vecteurs de Ritz
+dépendant du chargement, Wilson, Yuan et Dickens [18]) :
+
+- les modes propres du système de base jusqu'à la fréquence de coupure ;
+- un vecteur de correction statique par direction d'excitation (réponse
+  statique à M·r, privée de sa part modale) : c'est l'équivalent exact de la
+  masse manquante ;
+- par contact, une suite de vecteurs w₁ = K⁻¹·b, wⱼ₊₁ = K⁻¹·M·wⱼ (b : force
+  unité au contact), qui restitue la souplesse locale de la tuyauterie puis sa
+  réponse aux hautes fréquences.
+
+La base est orthonormée par rapport à la masse et diagonalise la raideur : le
+système réduit est un ensemble d'oscillateurs découplés, que seuls les contacts
+couplent. Un contact qui quitte son état de départ agit par l'écart de son
+effort au ressort linéaire du système de base (méthode des pseudo-forces).
+
+**Pourquoi une suite de vecteurs par contact.** Un choc sur une butée raide
+dure de l'ordre de la milliseconde, soit 500 à 1000 Hz : bien au-delà de la
+coupure sismique. Avec les seuls modes sous la coupure et une correction
+statique, l'effort de choc n'est pas convergé (sur le collecteur de validation :
+61 kN, pour 42 kN avec 211 modes jusqu'à 1600 Hz). La suite est donc allongée,
+contact par contact, jusqu'à ce que la base restitue 97 % de la masse du nœud
+de contact — la limite des hautes fréquences du modèle — dans la limite de 12
+vecteurs. Sur le même cas : 42,4 kN avec 36 modes et 39 vecteurs, soit 1 %
+d'écart sur l'effort de choc et 3 % en moyenne quadratique sur les efforts dans
+la tuyauterie ; les efforts que le choc transmet aux autres supports, de haute
+fréquence, restent majorés.
+
+**Raideur de contact.** Un support « rigide » est une pénalité numérique
+(≥ 10¹⁰ N/mm, § 1.6) : un choc y durerait quelques microsecondes, sans réalité
+physique. Sous séisme, un contact rigide reçoit la raideur usuelle d'un support
+rigide, 1,75·10⁶ N/mm (10⁷ lb/in), l'effort statique de départ étant conservé.
+Une raideur saisie est respectée. L'effort de choc dépend directement de cette
+raideur : donner aux supports qui choquent leur raideur réelle.
+
+### 8.3 Intégration
+
+Schéma implicite HHT-α [19] (α = −0,05), inconditionnellement stable et précis
+au second ordre, avec un léger amortissement numérique des hautes fréquences.
+À chaque pas, la zone de chaque contact est supposée, le système linéaire
+correspondant est résolu (formule de Woodbury sur les contacts actifs) et
+l'hypothèse est contrôlée, jusqu'à cohérence.
+
+Pas de temps : un dixième de la période de coupure (3 ms à 33 Hz). Ce pas est
+bien trop long pour un choc : l'intervalle où un contact change d'état, et les
+deux suivants, sont repris avec un pas fin d'un vingtième de la période de
+contact (raideur du contact sur la masse qu'il met en jeu), le chargement étant
+interpolé. Sur le collecteur, l'écart avec une intégration au pas fin sur toute
+la durée est de 1 % sur les déplacements et les réactions et de 3 % au plus sur
+les efforts, pour un temps de calcul 25 fois moindre ; sans pas fin, les
+efforts de choc sont jusqu'à huit fois trop grands.
+
+Les grandeurs suivies (déplacements, efforts dans les éléments, efforts sur les
+supports, en repères global et local) sont évaluées à la fin de chaque pas, à
+intervalles réguliers pendant les chocs et à l'instant du pic de chaque effort
+de contact.
+
+### 8.4 Résultat et cumul
+
+Pour chaque grandeur, le résultat est le maximum en valeur absolue de sa
+variation autour de l'état de départ : enveloppe des états de départ, puis
+règle de dépouillement des jeux (§ 8.1). Il est sans signe et se cumule au
+poids dans les équations du code exactement comme une réponse spectrale.
+
+Le coefficient d'un niveau de critère multiplie les accélérogrammes. Avec des
+supports à contact, la réponse n'est pas proportionnelle : chaque coefficient
+distinct est calculé. Sans contact, un seul calcul est mis à l'échelle.
+
+Chaque jeu est un calcul indépendant. Dans l'application, les jeux sont confiés
+à des tâches de fond (Web Workers), menées de front : la page reste utilisable
+et l'attente est celle d'un jeu ou deux. Hors navigateur (tests), ils
+s'enchaînent ; les résultats sont identiques.
+
+### 8.5 Contrôles
+
+Tests automatiques (`tests/transient.test.mjs`) :
+
+- intégration exacte de l'oscillateur ; compatibilité, accélération maximale,
+  durée de phase forte et indépendance des accélérogrammes ;
+- réponse harmonique d'un oscillateur ; choc d'une masse sur une butée raide
+  (effort maximal analytique à 2 %) ;
+- base réduite orthonormée, souplesse statique exacte au contact ;
+- modèle linéaire : le calcul temporel recoupe le calcul spectral (médiane des
+  rapports entre 0,95 et 1,25 pour l'enveloppe de trois jeux) ;
+- appui simple qui reste en contact : réponse égale à celle du même tuyau tenu
+  dans les deux sens (0,2 %) ; séisme fort : décollement et retombée ;
+- coefficients de niveau : proportionnalité sans contact, recalcul avec ;
+- calcul en deux temps (tâches de fond) identique au calcul direct.
+
+### 8.6 Limites
+
+- Aucune comparaison avec un autre logiciel n'a été faite : seuls les
+  recoupements ci-dessus valident le solveur. Il reste expérimental.
+- Les accélérogrammes sont artificiels ; des accélérogrammes réels ou imposés
+  ne peuvent pas être fournis.
+- Un problème à chocs est sensible aux détails du calcul : deux calculs
+  également légitimes (bases différentes, pas différents) s'écartent de
+  quelques pour-cent sur les maxima. C'est la raison d'être des jeux multiples.
+- L'effort de choc dépend de la raideur du contact et de la finesse du
+  maillage près du contact ; aucun amortissement propre au choc n'est ajouté.
+- Le spectre du cas est supposé donné à l'amortissement du cas ; avec la loi
+  d'amortissement variable, l'accélérogramme est ajusté à cette loi.
+- Mouvements différentiels d'ancrages et frottement sous séisme : non traités.
+- Le résultat, sans signe, se cumule au poids comme une réponse spectrale : la
+  variation de l'effort de dilatation quand un contact s'ouvre sous séisme y
+  est comptée comme un effort sismique, ce qui est majorant.
+
 ## Références
 
 1. J. S. Przemieniecki, *Theory of Matrix Structural Analysis*, McGraw-Hill, 1968.
@@ -1016,3 +1178,8 @@ insuffisant. Aucune des trois n'est rigoureuse.
 13. ASME B31.3-2012 (révision de l'ASME B31.3-2010), *Process Piping*, §302.3, §304, §319, §320, Appendix D et Appendix S (exemples 1 et 2).
 14. SNCT, *CODETI 2006 – Code de construction des tuyauteries industrielles*, Division 1, partie C, section C3 « Analyse et critères d'acceptation ».
 11. WRC Bulletin 300, *Technical position on damping values for piping*, 1984 ; NUREG-1061, 1985.
+15. D. A. Gasparini, E. H. Vanmarcke, *Simulated earthquake motions compatible with prescribed response spectra* (SIMQKE), MIT, R76-4, 1976.
+16. N. C. Nigam, P. C. Jennings, « Calculation of response spectra from strong-motion earthquake records », *Bull. Seismol. Soc. Am.* 59, 1969.
+17. EN 1998-1:2004, *Eurocode 8 – Calcul des structures pour leur résistance aux séismes – Partie 1*, § 3.2.3.1.2 et 4.3.3.4.3.
+18. E. L. Wilson, M.-W. Yuan, J. M. Dickens, « Dynamic analysis by direct superposition of Ritz vectors », *Earthquake Eng. Struct. Dyn.* 10, 1982.
+19. H. M. Hilber, T. J. R. Hughes, R. L. Taylor, « Improved numerical dissipation for time integration algorithms in structural dynamics », *Earthquake Eng. Struct. Dyn.* 5, 1977.

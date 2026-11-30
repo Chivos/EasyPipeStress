@@ -8,13 +8,23 @@ import { spectrumFor } from './loads/seismic.js';
 const DIRS = ['X', 'Y', 'Z'];
 const round = (x, d = 1) => Math.round(x * 10 ** d) / 10 ** d;
 
-/** Contrôles propres à un cas sismique spectral (lc : données du cas, r : résultat). */
+/** Contrôles propres à un cas sismique spectral ou temporel (lc : données du cas, r : résultat). */
 export function seismicDiagnostics(lc, r, mesh) {
   const out = [];
-  if (r.info?.method !== 'spectral' || !r.modal) return out;
+  const history = r.info?.method === 'timeHistory';
+  if ((r.info?.method !== 'spectral' && !history) || !r.modal) return out;
   const name = lc.label || lc.id;
   const cutoff = r.info.cutoff;
   const { modal } = r;
+  if (history) {
+    // calcul temporel : pas sans état de contact cohérent, chocs trop brefs pour le pas le plus fin
+    const { unconverged, resolved, contacts, dt, substeps } = r.info;
+    if (unconverged > 0) out.push(`${name} : ${unconverged} pas de temps sans état de contact cohérent (contacts qui s’ouvrent et se ferment dans le même pas) ; efforts de choc à interpréter avec prudence.`);
+    if (!resolved) {
+      const shortest = Math.min(...contacts.map((c) => c.period));
+      out.push(`${name} : raideur de contact trop grande pour le pas de temps le plus fin (période de contact ${round(1e6 * shortest, 0)} µs, pas ${round((1e6 * dt) / substeps, 0)} µs) ; les efforts de choc sont approchés. Donner aux supports concernés leur raideur réelle.`);
+    }
+  }
   // 1. modes omis sous la coupure (contrôle de Sturm non corrigé)
   if (modal.sturm?.missing > 0 && !modal.sturm.corrected) {
     out.push(`${name} : le contrôle de Sturm compte ${modal.sturm.expected} modes sous ${cutoff} Hz, ${modal.sturm.found} ont été calculés ; résultat sismique non fiable (réduire la taille du modèle ou la fréquence de coupure).`);
@@ -33,13 +43,13 @@ export function seismicDiagnostics(lc, r, mesh) {
   if (amplified.length) {
     out.push(
       `${name} : la fréquence de coupure (${cutoff} Hz) est dans la zone amplifiée du spectre (${[...new Set(amplified)].join(' ; ')}). ` +
-        (lc.missingMass !== false ? 'La masse manquante est calculée à l’accélération à période nulle : réponse des modes non retenus sous-estimée. ' : '') +
+        (history ? 'Les modes non retenus ne sont représentés que par leur réponse statique : leur réponse est sous-estimée. ' : lc.missingMass !== false ? 'La masse manquante est calculée à l’accélération à période nulle : réponse des modes non retenus sous-estimée. ' : '') +
         'Porter la coupure à la fréquence où le spectre rejoint l’accélération à période nulle.',
     );
   }
   // 3. combinaison quadratique simple (SRSS) avec des modes de fréquences voisines
   const used = modal.modes.filter((m) => m.freq <= cutoff);
-  if (lc.modal === 'SRSS') {
+  if (lc.modal === 'SRSS' && !history) {
     const close = [];
     for (let k = 1; k < used.length; k++) if (used[k].freq <= 1.1 * used[k - 1].freq) close.push(`${round(used[k - 1].freq, 2)} et ${round(used[k].freq, 2)} Hz`);
     if (close.length) out.push(`${name} : combinaison SRSS avec des modes de fréquences voisines (écart ≤ 10 % : ${close.slice(0, 3).join(' ; ')}${close.length > 3 ? '…' : ''}) ; la combinaison CQC est recommandée dans ce cas.`);
@@ -79,7 +89,8 @@ export function seismicDiagnostics(lc, r, mesh) {
 export function contactFindings({ mesh, cases, nonlinear = null }) {
   const W = cases.filter((c) => c.type === 'weight' && c.fe !== false);
   const T = cases.filter((c) => c.type === 'thermal');
-  const S = cases.filter((c) => c.type === 'seismic');
+  // séisme calculé dans le temps : les contacts y ont leur loi réelle, rien à contrôler après coup
+  const S = cases.filter((c) => c.type === 'seismic' && c.info?.method !== 'timeHistory');
   const wName = W.map((c) => c.id).join('+');
   // états statiques : poids seul, puis poids + chaque cas de dilatation
   const states = [{ name: wName || '—', list: W }, ...T.map((t) => ({ name: `${wName}${wName ? '+' : ''}${t.id}`, list: [...W, t] }))];
