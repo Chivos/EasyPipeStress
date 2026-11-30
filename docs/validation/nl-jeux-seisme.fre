@@ -17,12 +17,6 @@ FREQ RF=2 FR=100 MP=100 RP=0 TI=/MODAL - MODULE DU CAS 2/
 * cas 30 : meme spectre suivant X, Y et Z ; SU=3 = SRSS des modes et
 * des directions ; LO=1 = sans correction de masse manquante
 RCAS CA=30 EV=1 TY=1 SU=3 LO=1 FX=1. FY=1. FZ=1. TI=/SEISME SPECTRAL SRSS/
-* spectre : frequence (Hz) / acceleration (g), interpolation lineaire
-SPEC EV=1 FP=0 ME=1 TI=/SPECTRE D ESSAI/
-     LV=1
-     DI=XYZ
-          0.5/0.10    3.0/0.60   12.0/0.60
-         25.0/0.25   33.0/0.20  100.0/0.20
 * -------------------- CAS LINEAIRES DE REFERENCE
 LCAS CA=1 TY=3 EQ=2 TI=/PP+P LINEAIRE/
 LCAS CA=2 TY=0 EQ=7 TI=/THERMIQUE LINEAIRE/
@@ -40,6 +34,15 @@ CSTR CA=400 RF=100 ME=0 EQ=8 OP=6 MA=100 MC=200 TI=/PP + P + ETENDUE/
 CSTR CA=410 RF=101 ME=3 EQ=3 MA=100 MB=30 TI=/EQ 10 NIVEAU B/
 CSTR CA=411 RF=101 ME=3 EQ=4 MA=100 MB=30 TI=/EQ 10 NIVEAU C/
 CSTR CA=412 RF=101 ME=3 EQ=5 MA=100 MB=30 TI=/EQ 10 NIVEAU D/
+* -------------------- SPECTRE DE REPONSE
+* (les cartes SPEC viennent apres toutes les cartes d analyse et avant
+*  les cartes de structure)
+* spectre : frequence (Hz) / acceleration (g), interpolation lineaire
+SPEC EV=1 FP=0 ME=1 TI=/SPECTRE D ESSAI/
+     LV=1
+     DI=XYZ
+          0.5/0.10    3.0/0.60   12.0/0.60
+         25.0/0.25   33.0/0.20  100.0/0.20
 
 *----------------------------MATERIAL
 MATH CD=100 EX=2 TY=4 TX=350.00 TA=20.00 AL=/P265GH/

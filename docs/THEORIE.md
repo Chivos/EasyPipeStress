@@ -604,6 +604,7 @@ Vérifications numériques (tests automatiques) :
 | SDLL14 (guide VPCS AFNOR 1990 ; Code_Aster V2.02.014) : modes d'un coude mince à 90° (R = 1 m, tube 20 × 2), bras de 0, 0,6 et 2 m | PIPESTRESS et AFNOR (valeurs de la fiche Code_Aster) | quatre premières fréquences des trois configurations : < 0,25 % de PIPESTRESS, < 1,6 % de la solution analytique AFNOR (PIPESTRESS et Code_Aster en sont au même écart) |
 | ASME B31.3-2012, annexe S, exemple 1 : ligne plane DN400 × 9,53 entre deux ancrages, deux coudes LR, calorifuge, eau, 260 °C et 3 450 kPa, raidissement des coudes par la pression | tableaux S301.5.1, S301.5.2 et S301.6 du code | réactions du cas de service < 0,3 % (FY de l'ancrage 50 : 0,6 %) ; déplacements à 0,1 mm près ; S_L aux cinq points < 0,3 % (99,1 contre 99,2 MPa au nœud 20) ; masse totale 0,1 %. L'étendue S_E du tableau S301.7 est donnée sans la contrainte axiale, que l'éq. (17) de l'édition 2012 ajoute |
 | ASME B31.3-2012, annexe S, exemple 2 (solveur non linéaire) : même ligne doublée par symétrie, appui Y+ central, 288 °C et 3 795 kPa | tableaux S302.5.1 et S302.6.3.1 du code | appui du nœud 50 décollé en service (19 mm) ; réactions du cas de service < 0,3 % ; S_L appui retiré (condition 3) aux cinq points < 0,2 % : 129,8 contre 129,98 MPa au nœud 20, au-dessus de S_h = 124,5 MPa, alors que le calcul à froid donne 103,2 MPa |
+| Cas non linéaire « appui qui décolle, jeu rattrapé », sans puis avec frottement μ = 0,3 (exemple livré et jeux de données de `docs/validation/`) : états de poids seul à froid et de poids + dilatation, étendue, base linéaire, modal | PIPESTRESS | mêmes états de contact (appui décollé de 7,05 mm, jeu de 5 mm rattrapé) ; dilatation linéaire < 0,2 % ; efforts de dilatation de l'état de service < 0,2 % ; forces de frottement en glissement < 0,5 % ; fréquences < 1,3 % ; poids : flèches 2 %, appuis 0,5 %, PIPESTRESS concentrant le poids aux points de masse. Avec le poids et les masses concentrés aux mêmes points, le listing est retrouvé à son arrondi près et les dix premières fréquences à 0,05 Hz près (`docs/validation/comparaison.md`) |
 | Fréquence propre d'une console | 1,875²/2π·√(EI/mL⁴) | < 0,5 % |
 | Oscillateur simple, spectre plat | m·Sa·L | < 10⁻⁴ |
 | Masse manquante, modes tronqués | réponse statique rigide | < 10⁻⁶ |
@@ -615,6 +616,14 @@ l'exemple sont à moins de 1 % d'un maillage de 100 mm (contre 3 % avec
 1 000 mm) ; les contraintes y sont insensibles. Les coudes discrétisés en
 cordes de 22,5° sous-estimaient la souplesse de 1,5 % ; 10° par élément
 ramène l'écart sous 0,5 %.
+
+Poids : l'application répartit le poids le long de chaque élément (charges
+équivalentes exactes), alors que PIPESTRESS le concentre aux points de masse,
+comme les masses du calcul dynamique. C'est l'origine des écarts de l'ordre de
+1 à 2 % relevés sur les déplacements et les réactions de poids des comparaisons
+ci-dessus, et d'écarts plus grands sur les petites valeurs (réaction d'un
+ancrage peu chargé). La comparaison du cas non linéaire le démontre : le même
+modèle, poids concentré aux mêmes points, redonne le listing à son arrondi près.
 
 Choix de modélisation conformes à la pratique : masses concentrées en
 translation (inertie de rotation négligée), raideur à E froid, supports
@@ -634,7 +643,7 @@ tés. Les autres codes (`tests/codes.test.mjs`) sont contrôlés sur des cas
 calculables à la main : σ₁ et S_L d'une console sous poids et pression, flexions
 dans le plan / hors plan d'un coude, admissibles (1a)/(1b), f_a et rapport
 E_h/E_c, coefficients k, tableau C3.2.6-1 et méthode alternative du CODETI. Les cas de la littérature (`tests/reference.test.mjs`) sont rejoués à
-chaque exécution : NUREG/CR-1677 problèmes 1, 2 et 5, ligne BM3, SDLL14 ; les exemples 1
+chaque exécution : NUREG/CR-1677 problèmes 1, 2 et 5, ligne BM3, SDLL14, listings du cas non linéaire de `docs/validation/` ; les exemples 1
 et 2 de l'annexe S de l'ASME B31.3-2012 le sont dans `tests/sustained.test.mjs`.
 
 ### 5.4 Avertissements de validité

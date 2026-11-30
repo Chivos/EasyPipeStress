@@ -204,10 +204,24 @@ sur le calcul statique non linéaire de PIPESTRESS (aide en ligne).
   ressort avaient déjà une course haute et une course basse séparées. Les côtés
   − et + suivent les axes globaux, comme D1 et D2 d'une carte NRST dont la
   direction est donnée dans le sens positif.
-- **Reste à faire** : comparaison avec PIPESTRESS sur le cas « appui qui décolle,
-  jeu rattrapé », sans puis avec frottement, et sur le cas « NL-JEUX-SEISME »
-  (jeux différents de chaque côté, séisme avec supports non linéaires, modal au
-  module à chaud) ; jeux de données et valeurs attendues prêts dans
+- **Fait (comparaison avec PIPESTRESS)** : cas « appui qui décolle, jeu
+  rattrapé », sans puis avec frottement, exécuté le 30/11/2026 ; résultats dans
+  [validation/comparaison.md](validation/comparaison.md). Mêmes états de
+  contact, efforts de dilatation de l'état de service à moins de 0,2 %, forces
+  de frottement en glissement à moins de 0,5 %. Le seul écart systématique vient du poids, que
+  PIPESTRESS concentre aux points de masse (2 % sur les flèches de poids) : en
+  le concentrant de la même façon, l'application retrouve le listing à son
+  arrondi près, fréquences comprises.
+- **Constaté à cette occasion** : PIPESTRESS ne ramène pas au module à froid
+  l'étendue formée entre deux cas non linéaires de poids (cas 200), alors qu'il
+  le fait pour un cas de dilatation linéaire. L'application applique le facteur
+  E_froid/E_chaud dans les deux situations (RCC-M C 3672.3) : ses contraintes
+  d'étendue sont supérieures de 10,3 % sur ce cas. Choix conservé.
+- **Reste à faire** : essais 1 et 2 du cas « NL-JEUX-SEISME » (jeux différents
+  de chaque côté, séisme avec supports non linéaires). Le premier calcul s'est
+  arrêté sur l'ordre des cartes `SPEC`, corrigé depuis ; son analyse modale
+  avait tourné et confirme l'essai 3 (modal au module à chaud, supports actifs
+  dans les deux sens). Jeu de données et valeurs attendues dans
   [validation/](validation/README.md).
 - **Limites** : un seul cas de poids actif, forces nodales en linéaire ;
   frottement compté depuis la position de montage dans chaque état, sans retour
