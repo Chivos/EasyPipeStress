@@ -68,11 +68,15 @@ linéaire et non linéaire ne sont pas modifiés.
 
 Points ouverts, à trancher à l'usage :
 
-1. **Validation externe.** Aucune comparaison avec un autre logiciel (méthode
-   ADAMOS de PIPESTRESS) : elle demanderait un jeu de données avec cartes de
-   jeux et fichiers d'accélérogrammes, et les mêmes accélérogrammes des deux
-   côtés. Le solveur ne sait pas lire d'accélérogramme imposé ; c'est le
-   préalable à cette comparaison.
+1. **Validation externe.** Le cœur du solveur est comparé à trois cas
+   documentés de Code_Aster (masse-ressort avec choc, masse-ressort à jeu sous
+   accélération d'appui, impact de deux poutres). Sur une tuyauterie, aucune
+   comparaison avec un autre logiciel (méthode ADAMOS de PIPESTRESS) : elle
+   demanderait un jeu de données avec cartes de jeux et fichiers
+   d'accélérogrammes, et les mêmes accélérogrammes des deux côtés. Le solveur
+   complet ne sait pas lire d'accélérogramme imposé ; c'est le préalable à
+   cette comparaison. Cas reproduits et pistes :
+   `docs/validation/pistes-solveur-temporel.md`.
 2. **États de départ.** Le séisme part de chaque état statique (froid,
    service) et l'enveloppe est gardée. À confirmer : ne partir que de l'état de
    service diviserait le temps de calcul par deux.

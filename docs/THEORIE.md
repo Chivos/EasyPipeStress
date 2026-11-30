@@ -1189,6 +1189,13 @@ Tests automatiques (`tests/transient.test.mjs`) :
 - appui simple qui reste en contact : réponse égale à celle du même tuyau tenu
   dans les deux sens (0,2 %) ; séisme fort : décollement et retombée ;
 - coefficients de niveau : proportionnalité sans contact, recalcul avec ;
+- cœur du solveur sur trois cas de validation de Code_Aster résolus par
+  recombinaison modale avec chocs (`tests/aster.test.mjs`) : masse-ressort
+  lancée contre une butée (SDND101, effort de choc analytique à 0,01 %),
+  masse-ressort à jeu sous accélération d'appui sinusoïdale (SDND102, huit
+  déplacements tabulés à 0,8 %), barre libre lancée contre une barre
+  encastrée (SDNL111, solution exacte des ondes à 0,4 % du plus grand
+  déplacement) ;
 - calcul en deux temps (tâches de fond) identique au calcul direct ;
 - mouvement enregistré : images dans l'ordre du temps, déplacement de départ
   de chaque contact égal à celui de l'état statique ; à chaque instant rejoué,
@@ -1196,8 +1203,11 @@ Tests automatiques (`tests/transient.test.mjs`) :
 
 ### 8.7 Limites
 
-- Aucune comparaison avec un autre logiciel n'a été faite : seuls les
-  recoupements ci-dessus valident le solveur. Il reste expérimental.
+- Le cœur du solveur est comparé à trois cas documentés de Code_Aster
+  (§ 8.6). Le solveur complet, sur une tuyauterie, n'a été comparé à aucun
+  autre logiciel : seuls les recoupements ci-dessus le valident. Il reste
+  expérimental. Les pistes sont dans
+  `docs/validation/pistes-solveur-temporel.md`.
 - Les accélérogrammes sont artificiels ; des accélérogrammes réels ou imposés
   ne peuvent pas être fournis.
 - Un problème à chocs est sensible aux détails du calcul : deux calculs
