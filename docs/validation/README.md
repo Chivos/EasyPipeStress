@@ -65,10 +65,15 @@ Exécution du 30/11/2026 (détail dans [comparaison.md](comparaison.md)) :
 - en modal et dans les cas linéaires, les supports non linéaires agissent dans
   les deux sens, sans jeu, avec la raideur `SP` ; `FREQ RF=2` prend bien le
   module du cas 2 (300 °C) ;
-- les cartes `SPEC` doivent suivre toutes les cartes d'analyse (`FREQ`, `RCAS`,
-  `LCAS`, `NCAS`, `CCAS`, `CSTR`) et précéder les cartes de structure : placées
-  juste après `RCAS`, elles arrêtent le calcul sur l'erreur 2 « ANALYSIS
-  CONTROL CARD MISSING OR OUT OF ORDER ». `nl-jeux-seisme.fre` est corrigé.
+- les cartes d'analyse doivent se suivre dans un ordre imposé : `FREQ`, `LCAS`,
+  `NCAS`, `RCAS`, `CCAS`, `CSTR`, puis `SPEC`, avant les cartes de structure
+  (aide en ligne, début du chapitre « Analysis Cards »). Une carte `RCAS`
+  placée avant une carte `LCAS` ou `NCAS`, ou une carte `SPEC` avant la
+  dernière carte `CSTR`, arrête le calcul sur l'erreur 2 « ANALYSIS CONTROL
+  CARD MISSING OR OUT OF ORDER ». C'est ce qui a arrêté `nl-jeux-seisme.fre`
+  deux fois (la première correction ne déplaçait que `SPEC`) et la première
+  exécution de `nl-collecteur.fre`. Les jeux de données sont corrigés, et
+  `tests/gaps.test.mjs` contrôle cet ordre sur tous les fichiers `.fre`.
 
 Pour le cas « NL-JEUX-SEISME », restent à contrôler à la prochaine exécution :
 
@@ -80,16 +85,16 @@ Pour le cas « NL-JEUX-SEISME », restent à contrôler à la prochaine exécuti
 - le poids étant concentré aux points de masse dans le logiciel de comparaison,
   attendre 2 % d'écart sur les déplacements dus au poids seul (cas 100).
 
-Pour le cas « NL-COLLECTEUR », jamais exécuté, sont à contrôler à la première
+Pour le cas « NL-COLLECTEUR », la première exécution s'est arrêtée sur l'ordre
+des cartes d'analyse, après la lecture de la structure et l'analyse modale, qui
+se sont bien passées : les cartes `BRAN TE=3 PD=8.`, `SNUB`, `VSUP`, `CSUP`,
+`VALV`, la purge à extrémité libre et `FREQ MP=400` sont acceptées (63 points
+de masse ajoutés), et le modal donne 36 modes comme l'application, les modes 20
+à 36 à moins de 1 % (2,7 % pour le mode 28). Restent à contrôler à la prochaine
 exécution :
 
-- cartes écrites d'après l'aide en ligne et jamais exécutées par nous :
-  `BRAN TE=3 PD=8.` (piquage renforcé), `SNUB`, la dérivation de purge à
-  extrémité libre (sans ancrage), `FREQ MP=400`, la présence simultanée de
-  `RCAS` et de `NCAS`, `CSTR CA=510` (poids d'un cas non linéaire + séisme).
-  Les autres écritures (`BRAN TE=1`, `VSUP`, `CSUP`, `VALV`, `NRST` avec `MU`,
-  `RCAS`, `SPEC`, `CSTR ME=3`) ont déjà tourné dans des jeux de données
-  précédents ;
+- jamais exécutées jusqu'au bout : la présence simultanée de `RCAS` et de
+  `NCAS`, et `CSTR CA=510` (poids d'un cas non linéaire + séisme) ;
 - si le calcul s'arrête sur une carte du séisme, retirer `RCAS`, `SPEC`,
   `CSTR CA=500` et `CSTR CA=510` laisse intacts les cas statiques et le modal ;
 - `MP=400` resserre les points de masse (0,35 à 0,53 m selon le diamètre, deux

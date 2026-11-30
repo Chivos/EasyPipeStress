@@ -235,6 +235,19 @@ test('cas de comparaison « NL-JEUX-SEISME » : chaque support change d’état 
   near(r.modal.modes[0].freq, 9.552, 2e-3, 'premier mode');
 });
 
+test('jeux de données de comparaison : cartes d’analyse dans l’ordre imposé (FREQ, LCAS, NCAS, RCAS, CCAS, CSTR, SPEC)', async () => {
+  const fs = await import('node:fs');
+  const { checkAnalysisOrder } = await import('../docs/validation/valeurs-attendues-collecteur.mjs');
+  const dir = new URL('../docs/validation/', import.meta.url);
+  const decks = fs.readdirSync(dir).filter((f) => f.endsWith('.fre'));
+  assert.equal(decks.length, 5);
+  for (const f of decks) assert.ok(checkAnalysisOrder(fs.readFileSync(new URL(f, dir), 'utf8')), f);
+  // les deux écritures qui ont arrêté le calcul : RCAS avant un cas statique, SPEC avant un cas
+  assert.throws(() => checkAnalysisOrder('FREQ RF=1\nRCAS CA=30\nLCAS CA=1\n'), /LCAS après une carte RCAS/);
+  assert.throws(() => checkAnalysisOrder('LCAS CA=1\nRCAS CA=70\nNCAS CA=100\n'), /NCAS après une carte RCAS/);
+  assert.throws(() => checkAnalysisOrder('RCAS CA=30\nSPEC EV=1\nCSTR CA=400\n'), /CSTR après une carte SPEC/);
+});
+
 test('cas de comparaison « NL-COLLECTEUR » : dérivations, contacts, ressorts, auto-bloquants, jeu de données', async () => {
   // exemple livré, jumeau de docs/validation/nl-collecteur.fre ; valeurs de la fiche des valeurs attendues
   const { compute, deck, checkDeck } = await import('../docs/validation/valeurs-attendues-collecteur.mjs');

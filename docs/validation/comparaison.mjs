@@ -302,7 +302,7 @@ function sheet() {
   p('La base linéaire (cas 1, cas 2, modal) est celle du § 2 : seuls les états non linéaires sont repris.');
   p(...table(compare(0.3).filter((r) => /^Cas (100|101|200)/.test(r.group))), '');
   p('## 4. Jeu de données `nl-jeux-seisme.fre`', '');
-  p('Le calcul s’est arrêté sur une erreur d’ordre des cartes (les cartes `SPEC` doivent suivre toutes les cartes d’analyse ; jeu de données corrigé depuis). L’analyse modale avait déjà tourné : elle confirme l’essai 3 de la fiche (module à 300 °C, quatre supports actifs dans les deux sens). Les essais 1 et 2 restent à comparer.');
+  p('Le calcul s’est arrêté sur une erreur d’ordre des cartes d’analyse (ordre imposé : `FREQ`, `LCAS`, `NCAS`, `RCAS`, `CCAS`, `CSTR`, puis `SPEC` ; jeu de données corrigé depuis). L’analyse modale avait déjà tourné : elle confirme l’essai 3 de la fiche (module à 300 °C, quatre supports actifs dans les deux sens). Les essais 1 et 2 restent à comparer.');
   p(...table(compareSeismicTwin()), '');
   return out.join('\n');
 }

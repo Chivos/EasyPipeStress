@@ -107,6 +107,8 @@ TITL CV=10 MD=1 HS=1 PR=0
 *  APPUIS FROTTANTS, JEUX, SUPPORTS VARIABLES ET CONSTANT, AUTO-BLOQUANTS
 * VALEURS ATTENDUES : NL-COLLECTEUR-VALEURS-ATTENDUES.MD
 * ====================================================================
+* ORDRE IMPOSE DES CARTES D ANALYSE : FREQ, LCAS, NCAS, RCAS, CCAS,
+* CSTR, PUIS SPEC
 * -------------------- ANALYSE MODALE
 * MP=400 : points de masse deux fois plus serres qu avec MP=100
 * (le poids est concentre en ces points, en statique aussi)
@@ -117,14 +119,14 @@ FREQ RF=1 FR=100 MP=400 RP=0 TI=/ANALYSE MODALE/
 *  dynamique)
 LCAS CA=1 TY=3 EQ=2 TI=/PP+P LINEAIRE/
 LCAS CA=2 TY=0 EQ=7 TI=/THERMIQUE LINEAIRE/
-* -------------------- SEISME SPECTRAL
-* CQC, SRSS des directions, correction de masse manquante, Z = 2/3
-RCAS CA=70 EV=1 TY=1 LO=0 SU=C FX=1 FY=1 FZ=0.6667 TI=/SEISME SPECTRAL/
 * -------------------- CAS NON LINEAIRES (NRST CALCULES PAR ZONES)
 * cas 100 : poids seul a 20 C
 * cas 101 : poids + dilatation a 300 C (la temperature vient de OPER CA=101)
 NCAS CA=100 TY=3 EQ=2 TI=/PP SEUL A FROID - MA/
 NCAS CA=101 TY=3 EQ=2 TI=/PP + DILATATION 300C/
+* -------------------- SEISME SPECTRAL
+* CQC, SRSS des directions, correction de masse manquante, Z = 2/3
+RCAS CA=70 EV=1 TY=1 LO=0 SU=C FX=1 FY=1 FZ=0.6667 TI=/SEISME SPECTRAL/
 * -------------------- COMBINAISONS
 * etendue de dilatation = difference entre les deux etats non lineaires
 CCAS CA=200 RF=100 ME=9 EQ=7 OP=6 C1=100 C2=101 TI=/ETENDUE 100-101 - MC/
@@ -133,7 +135,6 @@ CSTR CA=400 RF=100 ME=0 EQ=8 OP=6 MA=100 MC=200 TI=/PP + P + ETENDUE/
 CSTR CA=500 RF=1 ME=3 EQ=4 MA=1 MB=70 TI=/EQ 10C - POIDS CAS 1/
 CSTR CA=510 RF=100 ME=3 EQ=4 MA=100 MB=70 TI=/EQ 10C - POIDS CAS 100/
 * -------------------- SPECTRE DE REPONSE
-* (les cartes SPEC viennent apres toutes les cartes d analyse)
 * frequence (Hz) / acceleration (g), meme spectre suivant X, Y et Z
 SPEC EV=1
      LV=1
@@ -235,8 +236,27 @@ ENDP
 `;
 }
 
+/** Ordre imposé des cartes d'analyse par le logiciel de référence (erreur 2 sinon). */
+export const ANALYSIS_ORDER = ['IDEN', 'TITL', 'INCL', 'FREQ', 'LCAS', 'NCAS', 'TCAS', 'RCAS', 'RSEC', 'DCAS', 'DSEC', 'RACC', 'GCAS', 'PACC', 'PCAS', 'CCAS', 'CSTR', 'LSET', 'FATG', 'SPEC'];
+
 /**
- * Contrôle du jeu de données : coordonnées des points (cumul des cartes TANG, BRAN, VALV depuis
+ * Contrôle de l'ordre des cartes d'analyse d'un jeu de données (aide en ligne, début du chapitre
+ * « Analysis Cards ») : une carte RCAS placée avant une carte LCAS ou NCAS, ou une carte SPEC
+ * avant la dernière carte CSTR, arrête le calcul.
+ */
+export function checkAnalysisOrder(text) {
+  let rank = 0;
+  text.split('\n').forEach((line, i) => {
+    const k = ANALYSIS_ORDER.indexOf(line.slice(0, 4));
+    if (k < 0 || line[4] > ' ') return;
+    if (k < rank) throw new Error(`jeu de données, ligne ${i + 1} : carte ${ANALYSIS_ORDER[k]} après une carte ${ANALYSIS_ORDER[rank]}`);
+    rank = k;
+  });
+  return true;
+}
+
+/**
+ * Contrôle du jeu de données : ordre des cartes d'analyse, coordonnées des points (cumul des cartes TANG, BRAN, VALV depuis
  * les ancrages et jonctions) égales à celles des nœuds du modèle, lignes de 80 caractères au plus.
  */
 function checkDeck(text, model) {
@@ -250,6 +270,7 @@ function checkDeck(text, model) {
       return false;
     });
   }
+  checkAnalysisOrder(text);
   let pos = null;
   let checked = 0;
   const seen = new Map();

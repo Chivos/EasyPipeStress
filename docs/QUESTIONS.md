@@ -218,8 +218,9 @@ sur le calcul statique non linéaire de PIPESTRESS (aide en ligne).
   E_froid/E_chaud dans les deux situations (RCC-M C 3672.3) : ses contraintes
   d'étendue sont supérieures de 10,3 % sur ce cas. Choix conservé.
 - **Reste à faire** : essais 1 et 2 du cas « NL-JEUX-SEISME » (jeux différents
-  de chaque côté, séisme avec supports non linéaires). Le premier calcul s'est
-  arrêté sur l'ordre des cartes `SPEC`, corrigé depuis ; son analyse modale
+  de chaque côté, séisme avec supports non linéaires). Les deux premiers
+  calculs se sont arrêtés sur l'ordre des cartes d'analyse (`RCAS` doit suivre
+  `LCAS` et `NCAS`, `SPEC` vient en dernier), corrigé depuis ; l'analyse modale
   avait tourné et confirme l'essai 3 (modal au module à chaud, supports actifs
   dans les deux sens). Jeu de données et valeurs attendues dans
   [validation/](validation/README.md).
@@ -227,7 +228,8 @@ sur le calcul statique non linéaire de PIPESTRESS (aide en ligne).
   trois dérivations (té forgé, piquage renforcé, piquage non renforcé), avec
   supports variables et constant, appuis frottants, jeux et dispositifs
   auto-bloquants, livré comme exemple. Jeu de données `nl-collecteur.fre` et
-  fiche des valeurs attendues prêts. La variante `nl-collecteur-piquage.fre`
+  fiche des valeurs attendues prêts ; première exécution arrêtée sur le même
+  ordre de cartes, après un modal conforme (36 modes). La variante `nl-collecteur-piquage.fre`
   déclare la purge en piquage de la figure C 3680.2 : elle donnera les indices
   de PIPESTRESS pour ce type, avant de l'ajouter (point 8).
 - **Limites** : un seul cas de poids actif, forces nodales en linéaire ;
