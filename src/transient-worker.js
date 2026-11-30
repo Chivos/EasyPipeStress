@@ -6,7 +6,7 @@ self.onmessage = (e) => {
   const { id, shared, set } = e.data;
   try {
     const out = runSet(shared, set);
-    self.postMessage({ id, out }, [out.worst.buffer]);
+    self.postMessage({ id, out }, [out.worst.buffer, ...(out.history ?? []).map((h) => h.data.buffer)]);
   } catch (err) {
     self.postMessage({ id, error: err.message });
   }

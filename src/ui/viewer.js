@@ -170,6 +170,8 @@ export class Viewer {
       this.drawTriad(ctx, C, hgt);
       return;
     }
+    // animation sismique : le lecteur met à jour déplacements et contacts de l'instant courant
+    sc.timeline?.update(performance.now());
     const P = mesh.nodes.map((n) => [n.x, n.y, n.z]);
     this.computeFrame([...P, ...[...mesh.corners.values()].map((c) => c.point)], w, hgt);
     const S = P.map((p) => this.toScreen(p));
@@ -217,7 +219,7 @@ export class Viewer {
     // composant en cours d'édition (comp) ou élément(s) d'une ligne de résultats (elems)
     const isHl = (e) => (hlSpec?.comp != null && e.comp === hlSpec.comp) || !!hlSpec?.elems?.has(e.index);
     const hlColor = (e) => isHl(e) && !hlSpec.keepColor; // résultats : la couleur du taux est conservée
-    const amp = ghost ? disp.scale * (sc.animate ? Math.sin(performance.now() / 300) : 1) : 0;
+    const amp = ghost ? disp.scale * (sc.animate && !sc.timeline ? Math.sin(performance.now() / 300) : 1) : 0;
     const useDisp = disp?.colorOf && disp.colorMax > 0;
     // points (3D) et couleurs d'un élément, dans le sens de parcours demandé
     const elemTrace = (e, ie, rev) => {
@@ -335,6 +337,73 @@ export class Viewer {
     });
     const minPx = 14; // longueur minimale lisible d'une flèche (px)
     const hangerLength = (od) => Math.max(2.2 * od, (1.6 * minPx) / pxPerMm);
+    // Jeux et fins de course : la butée est dessinée en retrait du tube. Quand la déformée affichée
+    // est un déplacement total (état de poids, séisme animé), le retrait suit l'amplification des
+    // déplacements : le tube déformé touche la butée quand le contact a lieu. Sinon c'est un
+    // retrait de lecture, le même pour tous les jeux.
+    const real = ghost && disp.physical;
+    const setback = (g, od) => (!(g > 0) ? 0 : !Number.isFinite(g) ? null : real ? disp.scale * g : Math.max(0.3 * od, 5 / pxPerMm));
+    // contacts actifs à l'instant affiché (animation sismique) : butée en rouge, effort noté
+    const ACTIVE = '#e03131';
+    const live = sc.timeline?.contacts ?? [];
+    const activeOf = (k, d) => live.find((c) => c.support === k && (d ? Math.abs(vec.dot(c.dir, d)) > 0.999 : c.kind === 'stop'));
+    const forceLabels = [];
+    const kN = (f) => (f >= 9950 ? `${(f / 1000).toFixed(0)} kN` : f >= 995 ? `${(f / 1000).toFixed(1)} kN` : `${f.toFixed(0)} N`);
+    // plaque d'une butée à contact (appui simple, jeu) : petit rectangle perpendiculaire à la direction bloquée
+    const plate = (c, center, d, axis, od, color) => {
+      let e1 = vec.sub(axis, vec.scale(d, vec.dot(axis, d)));
+      if (vec.norm(e1) < 1e-6) e1 = Math.abs(d[0]) < 0.9 ? vec.cross(d, [1, 0, 0]) : vec.cross(d, [0, 1, 0]);
+      e1 = vec.unit(e1);
+      const e2 = vec.cross(d, e1);
+      const hw = Math.max(0.5 * od, 6 / pxPerMm);
+      const q = [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([a, b]) => this.toScreen(vec.add(center, vec.add(vec.scale(e1, a * hw), vec.scale(e2, b * hw)))));
+      c.beginPath();
+      q.forEach((s, i) => (i ? c.lineTo(s[0], s[1]) : c.moveTo(s[0], s[1])));
+      c.closePath();
+      c.fillStyle = color;
+      c.globalAlpha = 0.35;
+      c.fill();
+      c.globalAlpha = 1;
+      c.strokeStyle = color;
+      c.lineWidth = 1.6;
+      c.stroke();
+    };
+    // fins de course d'un support à ressort : réglette le long du tube, de la butée basse à la
+    // butée haute, et index au niveau de l'axe du tube (déplacé avec lui quand une déformée est affichée)
+    const travelMarks = (c, sup, k, od) => {
+      const p = P[sup.node];
+      const up = mesh.up;
+      const axis = this.nodeAxis(mesh, sup.node);
+      let side = vec.cross(axis, up);
+      if (vec.norm(side) < 1e-6) side = Math.abs(up[0]) < 0.9 ? vec.cross(up, [1, 0, 0]) : vec.cross(up, [0, 1, 0]);
+      side = vec.unit(side);
+      const base = vec.add(p, vec.scale(side, od / 2 + Math.max(0.45 * od, 7 / pxPerMm)));
+      const tick = Math.max(0.22 * od, 4 / pxPerMm);
+      const open = Math.max(0.6 * od, 10 / pxPerMm); // côté sans butée : trait ouvert
+      const hi = sup.travelUp != null ? setback(sup.travelUp, od) : null;
+      const lo = sup.travelDown != null ? setback(sup.travelDown, od) : null;
+      const act = activeOf(k, null);
+      const color = SUPPORT_COLORS[sup.kind];
+      const line = (a, b, col, wdt = 1.8) => {
+        const sa = this.toScreen(a), sb = this.toScreen(b);
+        c.strokeStyle = col;
+        c.lineWidth = wdt;
+        c.beginPath();
+        c.moveTo(sa[0], sa[1]);
+        c.lineTo(sb[0], sb[1]);
+        c.stroke();
+      };
+      const top = vec.add(base, vec.scale(up, hi ?? open));
+      const bottom = vec.add(base, vec.scale(up, -(lo ?? open)));
+      line(bottom, top, color);
+      if (hi != null) line(vec.add(top, vec.scale(side, -tick)), vec.add(top, vec.scale(side, tick)), act?.side > 0 ? ACTIVE : color, act?.side > 0 ? 3.2 : 2.2);
+      if (lo != null) line(vec.add(bottom, vec.scale(side, -tick)), vec.add(bottom, vec.scale(side, tick)), act?.side < 0 ? ACTIVE : color, act?.side < 0 ? 3.2 : 2.2);
+      // index : niveau de l'axe du tube
+      const move = real ? disp.scale * (disp.u[sup.node * 6] * up[0] + disp.u[sup.node * 6 + 1] * up[1] + disp.u[sup.node * 6 + 2] * up[2]) : 0;
+      const at = vec.add(base, vec.scale(up, move));
+      line(vec.add(at, vec.scale(side, -1.6 * tick)), at, act ? ACTIVE : C.text, 2);
+      if (act) forceLabels.push({ at: act.side > 0 ? top : bottom, text: kN(act.force) });
+    };
     mesh.supports.forEach((sup, k) => {
       // supports variables / constants en 3D : volume trié en profondeur avec les tubes
       // (profondeur du milieu du ressort, sous le tube : masqué par le tube vu de dessus)
@@ -344,6 +413,7 @@ export class Viewer {
         const Lh = hangerLength(od);
         const mid = vec.add(p, vec.scale(mesh.up, -(od / 2 + Lh / 2)));
         prims.push({ depth: this.toScreen(mid)[2], draw: (c) => this.drawHanger3D(c, p, mesh.up, od / 2, Lh, SUPPORT_COLORS[sup.kind], od, sup.kind === 'constant') });
+        if (sup.travelUp != null || sup.travelDown != null) prims.push({ depth: this.toScreen(p)[2] - 0.6 * od, draw: (c) => travelMarks(c, sup, k, od) });
         return;
       }
       const { springs, fullAnchor } = supInfo[k];
@@ -377,7 +447,10 @@ export class Viewer {
       const L = Math.max(1.5 * od, minPx / pxPerMm);
       if (sup.kind === 'variable' || sup.kind === 'constant') {
         // support variable / constant : ressort sous le tube, effort vers le haut
-        if (!solid) this.drawHanger(ctx, p, mesh.up, R, hangerLength(od), color, od, sup.kind === 'constant'); // en 3D : dessiné avec les tubes
+        if (!solid) {
+          this.drawHanger(ctx, p, mesh.up, R, hangerLength(od), color, od, sup.kind === 'constant'); // en 3D : dessiné avec les tubes
+          if (sup.travelUp != null || sup.travelDown != null) travelMarks(ctx, sup, k, od);
+        }
         return;
       }
       if (sup.kind === 'snubber') {
@@ -415,6 +488,27 @@ export class Viewer {
         // côtés où le support a une butée : un seul pour un appui simple (sous le tube) ou une
         // butée à un seul sens, les deux sinon
         const sides = sp.bearing ? [-1] : [-1, 1].filter((sg) => !sp.gapped || Number.isFinite(sg < 0 ? sp.gapMinus : sp.gapPlus));
+        // support à contact (appui simple, jeu) : plaque de butée, en retrait du tube de la valeur du jeu
+        const contact = sp.bearing || sp.gapped;
+        // sans déformée, le retrait de lecture garde le rapport des deux jeux (plafonné), pour qu'un jeu
+        // dissymétrique se voie
+        const small = sp.gapped ? Math.min(...[sp.gapMinus, sp.gapPlus].filter((g) => g > 0 && Number.isFinite(g)), Infinity) : 0;
+        const back = (sg) => {
+          if (!sp.gapped) return 0;
+          const g = sg < 0 ? sp.gapMinus : sp.gapPlus;
+          const b = setback(g, od) ?? 0;
+          return real || !(g > small) ? b : b * Math.min(2.5, g / small);
+        };
+        const act = activeOf(k, d);
+        const stop = (sg, tail, tip) => {
+          const on = act && (sp.bearing || act.side === sg);
+          const col = on ? ACTIVE : color;
+          arrow(tail, tip, col, od);
+          if (!contact) return;
+          if (!solid) plate(ctx, tip, d, axis, od, col);
+          else prims.push({ depth: this.toScreen(tip)[2] - 0.06 * od, draw: (c) => plate(c, tip, d, axis, od, col) });
+          if (on) forceLabels.push({ at: tail, text: kN(act.force) });
+        };
         if (Math.abs(vec.dot(d, axis)) > 0.9) {
           // blocage axial : flèches parallèles au tube, de part et d'autre du nœud,
           // décalées hors du tube, pointes vers le plan du nœud
@@ -424,21 +518,36 @@ export class Viewer {
           const along = vec.dot(d, axis) < 0 ? -1 : 1; // l'axe du tube peut être opposé à la direction du blocage
           for (const side of sides) {
             const sg = side * along;
-            const tip = vec.add(vec.add(p, off), vec.scale(axis, sg * 0.15 * od));
+            const tip = vec.add(vec.add(p, off), vec.scale(axis, sg * (0.15 * od + back(side))));
             const tail = vec.add(tip, vec.scale(axis, sg * L));
-            arrow(tail, tip, color, od);
+            stop(side, tail, tip);
           }
           continue;
         }
         for (const sg of sides) {
-          const tip = vec.add(p, vec.scale(d, sg * R));
+          const tip = vec.add(p, vec.scale(d, sg * (R + back(sg))));
           const tail = vec.add(tip, vec.scale(d, sg * L));
-          arrow(tail, tip, color, od);
+          stop(sg, tail, tip);
         }
       }
     });
     prims.sort((a, b) => b.depth - a.depth);
     for (const pr of prims) pr.draw(ctx);
+    // efforts des contacts actifs, par-dessus le dessin
+    ctx.font = 'bold 12px system-ui, sans-serif';
+    const placed = [];
+    for (const { at, text } of forceLabels) {
+      const s = this.toScreen(at);
+      let [x, y] = [s[0] + 6, s[1] + 4];
+      // deux efforts au même nœud : étiquettes décalées l'une sous l'autre
+      while (placed.some((q) => Math.abs(q[0] - x) < 60 && Math.abs(q[1] - y) < 13)) y += 14;
+      placed.push([x, y]);
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = C.bg;
+      ctx.strokeText(text, x, y);
+      ctx.fillStyle = ACTIVE;
+      ctx.fillText(text, x, y);
+    }
 
     // Nœud du composant ponctuel en cours d'édition (support, masse, té…)
     if (hlSpec?.node != null && !hlSpec.keepColor) {
@@ -653,7 +762,7 @@ export class Viewer {
   /** Barre de couleur graduée (valeurs continues) + lignes d'information. */
   drawGradientLegend(ctx, C, w, legend) {
     const { max, unit, colorOf, digits = 1 } = legend.gradient;
-    const notes = legend.notes ?? [];
+    const notes = [...(legend.notes ?? []), ...(legend.scaleNote ? [legend.scaleNote] : [])];
     const W = 230;
     const x = w - W - 4;
     const y = 12;

@@ -48,7 +48,9 @@ exportables/importables en JSON.
    l'analyse spectrale par une intégration dans le temps : accélérogrammes
    artificiels tirés des spectres saisis (nombre de jeux au choix), supports à
    contact avec leur comportement réel sous séisme (décollement, chocs sur les
-   jeux, fins de course).
+   jeux, fins de course). Sur la vue 3D, une butée à jeu est dessinée en
+   retrait du tube, un appui simple par une plaque sous le tube, les fins de
+   course d'un support à ressort par une réglette.
 3. **Chargements** : poids (fluide, calorifuge), pression, dilatation, séisme
    (niveaux B, C, D vérifiés avec un coefficient chacun sur le même séisme,
    spectre horizontal commun aux deux directions horizontales et
@@ -64,7 +66,8 @@ exportables/importables en JSON.
    par tenue à la pression seule est une option de l'onglet Projet (désactivée
    par défaut).
 5. **Calculer** (Ctrl + Entrée) : synthèse du dépouillement, taux de travail en
-   couleur sur la vue, déformées, modes propres animés, tableaux de
+   couleur sur la vue, déformées, modes propres animés, séisme rejoué au ralenti
+   avec l'état des contacts (solveur temporel), tableaux de
    déplacements, d'efforts sur supports et d'efforts internes, **note de calcul**
    imprimable, **export Excel** (choix des contenus : une feuille par équation,
    par support, par cas de déplacements et d'efforts, modes propres).
@@ -135,6 +138,7 @@ src/
   nonlinear.js              calcul statique non linéaire par états (expérimental)
   transient.js              séisme temporel (expérimental) ; transient-worker.js : tâche de fond
   ui/                       vue 3D canvas, panneaux, résultats, note de calcul,
+                            lecteur du séisme animé (player.js), tâches de fond (pool.js),
                             formules (math.js)
 tests/                      validation analytique et non-régression
 docs/THEORIE.md             formulation et références bibliographiques

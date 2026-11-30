@@ -13,8 +13,9 @@ import { runTimeHistory } from './transient.js';
 import { seismicDiagnostics, resultDiagnostics, contactFindings } from './diagnostics.js';
 
 /**
- * @param options.history  { pending, results } : calcul temporel en deux temps (transient.js),
+ * @param options.history  { pending, results, record } : calcul temporel en deux temps (transient.js),
  *                         pour que l'application confie les jeux d'accélérogrammes à des tâches de fond
+ * @param options.record   vrai : le mouvement sismique du premier jeu est enregistré (animation)
  */
 export function runAnalysis(model, options = {}) {
   const t0 = Date.now();
@@ -39,7 +40,7 @@ export function runAnalysis(model, options = {}) {
     // séisme du solveur temporel : un calcul par coefficient de niveau (réponse non proportionnelle)
     const levels = lc.type === 'seismic' ? verifiedLevels(code, model, seismicLevels(lc)) : [];
     const factorOf = (lv) => (Number.isFinite(+lv.factor) && lv.factor !== '' ? +lv.factor : 1);
-    const history = transient && lc.type === 'seismic' && lc.method !== 'static' ? timeHistoryRuns(ctx, lc, nonlinear, levels.map(({ lv }) => factorOf(lv)), options.history) : null;
+    const history = transient && lc.type === 'seismic' && lc.method !== 'static' ? timeHistoryRuns(ctx, lc, nonlinear, levels.map(({ lv }) => factorOf(lv)), { collector: options.history ?? null, record: options.history?.record ?? options.record ?? false }) : null;
     const run = history?.reference ?? nonlinear?.cases.get(lc.id) ?? type.run(ctx, lc);
     if (transient && lc.type === 'seismic' && !history) warnings.push(`Cas ${lc.id}${lc.label ? ` (${lc.label})` : ''} : méthode statique équivalente, calculée en linéaire tous supports actifs ; le solveur temporel ne s’applique qu’à un séisme défini par ses spectres (méthode spectrale).`);
     if (nonlinear?.contacts.length && lc.type === 'forces') warnings.push(`Cas ${lc.id}${lc.label ? ` (${lc.label})` : ''} : forces nodales calculées en linéaire, hors des états du solveur non linéaire (appuis simples bilatéraux, jeux ouverts).`);
@@ -131,11 +132,11 @@ export function runAnalysis(model, options = {}) {
  * contact, la réponse n'est pas proportionnelle au séisme : chaque coefficient est calculé ; sans
  * contact, un seul calcul est mis à l'échelle. `reference` : calcul du plus grand coefficient.
  */
-function timeHistoryRuns(ctx, lc, nonlinear, factors, collector = null) {
+function timeHistoryRuns(ctx, lc, nonlinear, factors, { collector = null, record = false } = {}) {
   const list = [...new Set(factors.filter((k) => k > 0))].sort((a, b) => b - a);
   if (!list.length) list.push(1);
   const runs = new Map();
-  const reference = runTimeHistory(ctx, lc, { nonlinear, factor: list[0], collector });
+  const reference = runTimeHistory(ctx, lc, { nonlinear, factor: list[0], collector, record });
   runs.set(list[0], reference);
   const scaled = (k) => {
     const c = k / list[0];
@@ -143,7 +144,7 @@ function timeHistoryRuns(ctx, lc, nonlinear, factors, collector = null) {
     return { ...reference, u: scale(reference.u), elemForces: scale(reference.elemForces), elemPlane: scale(reference.elemPlane), supportLoads: scale(reference.supportLoads), uLocal: scale(reference.uLocal), supportLoadsLocal: scale(reference.supportLoadsLocal) };
   };
   const at = (k) => {
-    if (!runs.has(k)) runs.set(k, reference.info.contacts.length && k > 0 ? runTimeHistory(ctx, lc, { nonlinear, factor: k, collector }) : scaled(k));
+    if (!runs.has(k)) runs.set(k, reference.info.contacts.length && k > 0 ? runTimeHistory(ctx, lc, { nonlinear, factor: k, collector, record }) : scaled(k));
     return runs.get(k);
   };
   return { reference, at };

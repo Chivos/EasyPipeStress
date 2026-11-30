@@ -306,3 +306,96 @@ test('exemple à contacts : états statiques du solveur non linéaire, séisme t
   assert.deepEqual(Array.from(again.supportLoads), Array.from(runTimeHistory(ctx, lc, { nonlinear: nl, factor: 1 }).supportLoads));
   assert.deepEqual(Array.from(again.supportLoads), Array.from(s.supportLoads));
 });
+
+// ------------------------------------------------------------------ mouvement enregistré, lecteur
+test('mouvement enregistré : images chronologiques, déplacement total cohérent avec les contacts', async () => {
+  const { SeismicPlayer } = await import('../src/ui/player.js');
+  const model = example('nonlinear', (m) => (m.settings.solver = 'transient'));
+  // sans demande, rien n'est enregistré
+  assert.equal(runAnalysis(model).cases.find((c) => c.type === 'seismic').history, undefined);
+  const r = runAnalysis(model, { record: true });
+  const s = r.cases.find((c) => c.type === 'seismic');
+  const h = s.history;
+  assert.equal(h.runs.length, 2);
+  assert.deepEqual(h.runs.map((run) => run.names), [['W'], ['W+T1']]);
+  assert.equal(h.contacts.length, 3);
+  // même réponse qu'un calcul sans enregistrement
+  assert.deepEqual(Array.from(s.elemForces), Array.from(runAnalysis(model).cases.find((c) => c.type === 'seismic').elemForces));
+  for (const run of h.runs) {
+    const { frames, stride, data, m } = run;
+    assert.equal(stride, 1 + m + 3);
+    assert.equal(data.length, frames * stride);
+    assert.ok(frames > 1000);
+    for (let f = 1; f < frames; f++) assert.ok(data[f * stride] > data[(f - 1) * stride], `images dans l’ordre du temps (${f})`);
+    near(data[(frames - 1) * stride], h.duration, 1e-6, 'dernière image à la fin du séisme');
+    assert.equal(run.vectors.length, m * r.sys.n);
+  }
+  // état de départ : déplacement de chaque contact égal à celui de l'état statique
+  h.runs.forEach((run, k) => {
+    h.contacts.forEach((c, i) => {
+      const node = r.mesh.supports[c.support].node;
+      const d = run.u0[node * 6] * c.dir[0] + run.u0[node * 6 + 1] * c.dir[1] + run.u0[node * 6 + 2] * c.dir[2];
+      near(d, r.nonlinear.states[k].contacts[i].d, 1e-9, `contact ${i}, état ${k}`, 1e-9);
+    });
+  });
+
+  // lecteur : à chaque instant, un appui simple est actif si et seulement si le tube est au niveau de l'appui
+  const player = new SeismicPlayer(h, 0);
+  assert.equal(player.duration, 20);
+  assert.ok(player.umax > 0);
+  const rest = h.contacts.findIndex((c) => c.kind === 'rest');
+  const node = r.mesh.supports[h.contacts[rest].support].node;
+  const { frames, stride, data } = player.run;
+  for (let f = 5; f < frames; f += 97) {
+    player.seek(data[f * stride]);
+    const uz = player.u[node * 6 + 2];
+    const active = player.contacts.some((c) => c.support === h.contacts[rest].support && c.kind === 'rest');
+    assert.equal(active, uz < 0.01, `image ${f} : uz = ${uz} mm, appui ${active ? 'actif' : 'libre'}`);
+    if (active) assert.ok(player.contacts.find((c) => c.kind === 'rest').force > 0);
+  }
+  // lecture : le temps avance à la vitesse choisie, s'arrête à la fin
+  player.seek(1);
+  player.speed = 0.25;
+  player.play(true);
+  player.update(1000);
+  player.update(1040);
+  near(player.t, 1.01, 1e-9, 'avance de 40 ms à ×1/4');
+  let ended = false;
+  player.onEnd = () => (ended = true);
+  player.seek(19.999);
+  player.play(true);
+  player.update(5000);
+  player.update(5100);
+  assert.ok(ended && !player.playing && player.t === 20);
+  // changement d'état de départ : autre enregistrement, autres déplacements de départ
+  player.setRun(1);
+  assert.equal(player.index, 1);
+  player.seek(0);
+  assert.deepEqual(Array.from(player.u.slice(0, 60)), Array.from(h.runs[1].u0.slice(0, 60)));
+});
+
+test('lecteur : saut au choc suivant, juste avant la fermeture du contact', async () => {
+  const { SeismicPlayer } = await import('../src/ui/player.js');
+  // deux coordonnées, un contact : libre, puis en contact de t = 0,5 à 0,6 s et à t = 1,2 s
+  const times = [0.1, 0.4, 0.5, 0.6, 0.7, 1.2, 1.3];
+  const force = [0, 0, -500, -800, 0, 300, 0];
+  const data = new Float32Array(times.length * 4);
+  times.forEach((t, f) => data.set([t, f, 0, force[f]], f * 4));
+  const history = { duration: 2, set: 1, contacts: [{ support: 0, kind: 'gap', dir: [0, 1, 0] }], runs: [{ names: ['W'], frames: times.length, stride: 4, data, m: 2, vectors: Float32Array.of(0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), u0: Float64Array.of(0, 1, 0, 0, 0, 0) }] };
+  const p = new SeismicPlayer(history);
+  assert.deepEqual(p.impacts.map((t) => +t.toFixed(3)), [0.5, 1.2]);
+  // interpolation entre deux images : q₁ = 1,5 à t = 0,45 s, donc uy = 1 + 1,5 × 2
+  p.seek(0.45);
+  near(p.u[1], 4, 1e-6, 'déplacement interpolé');
+  assert.equal(p.contacts.length, 0);
+  assert.ok(p.nextImpact());
+  near(p.t, 0.496, 1e-6, 'placé 4 ms avant le choc');
+  p.seek(0.55);
+  assert.deepEqual(p.contacts.map((c) => [c.side, c.kind]), [[-1, 'gap']]);
+  assert.ok(p.nextImpact());
+  near(p.t, 1.196, 1e-6, 'second choc');
+  assert.equal(p.nextImpact(), false);
+  // avant la première image : départ au repos
+  p.seek(0.05);
+  near(p.u[1], 1, 1e-6, 'état de départ', 1e-6);
+});

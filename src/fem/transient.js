@@ -140,10 +140,13 @@ const RECORDS = 4;
  * @param onStep     (q, dP) appelée à chaque état enregistré (coordonnées, écarts d'effort ΔP des
  *                   contacts) : fin de chaque pas courant, points réguliers des intervalles à pas
  *                   fin, instant du pic d'effort de chaque contact
+ * @param onFrame    (q, total, t) facultative, pour rejouer le mouvement : coordonnées et effort
+ *                   total de chaque contact à l'instant t, tous les `frameStride` pas courants et
+ *                   un pas fin sur deux pendant les changements d'état (ordre chronologique)
  * @returns {{ steps, fineSteps, refined, iterations, unconverged, changes: number[], maxForce: number[] }}
  *          changes : changements d'état par contact ; maxForce : plus grand effort total par contact
  */
-export function integrate({ omega, xi, gamma, acc, contacts, dt, steps, substeps = 1, alpha = HHT_ALPHA, onStep }) {
+export function integrate({ omega, xi, gamma, acc, contacts, dt, steps, substeps = 1, alpha = HHT_ALPHA, onStep, onFrame = null, frameStride = 1 }) {
   const m = omega.length;
   const nc = contacts.length;
   const gam = 0.5 - alpha, beta = ((1 - alpha) * (1 - alpha)) / 4;
@@ -335,6 +338,7 @@ export function integrate({ omega, xi, gamma, acc, contacts, dt, steps, substeps
       } else {
         count();
         onStep?.(q, dF);
+        if (onFrame && step % frameStride === 0) onFrame(q, total, step * dt);
       }
     }
     if (refine) {
@@ -363,6 +367,7 @@ export function integrate({ omega, xi, gamma, acc, contacts, dt, steps, substeps
           }
         }
         if (rec) onStep?.(q, dF);
+        if (onFrame && (j % 2 === 0 || j === n)) onFrame(q, total, (step - 1 + j / n) * dt);
       }
       for (let c = 0; c < nc; c++) if (peakAt[c] > 0) onStep?.(snap[c].q, snap[c].dF);
       hot = any ? SETTLE : hot - 1;

@@ -50,6 +50,8 @@ export const TRANSIENT = {
   completeness: 0.97, // part de la masse du nœud de contact que la base doit restituer…
   maxContactVectors: 12, // … avec au plus ce nombre de vecteurs de Ritz par contact
   contactStiffness: 1.75e6, // raideur de contact d'un support rigide sous séisme (N/mm) : 10⁷ lb/in
+  frameStep: 0.002, // enregistrement du mouvement : pas des images hors chocs (s)
+  softFrames: 60000, // … et nombre d'images au-delà duquel les chocs ne sont plus détaillés
 };
 
 /** Nombre de jeux d'accélérogrammes demandé par le projet. */
@@ -153,10 +155,11 @@ const targetOf = (sp, interp) => (f) => sp.factor * spectrumAt(sp.points, f, int
  * @param nonlinear résultat de runNonlinearStatics : contacts et états statiques de départ
  * @param factor    coefficient du niveau de critère, appliqué aux accélérogrammes
  * @param options   réglages d'essai : { count, stepsPerPeriod (pas d'intégration plus fin), substeps, alpha, depth, basisCutoff, basisModes }
+ * @param record    vrai : le mouvement du premier jeu est enregistré, pour être rejoué (`history`)
  * @returns {{ key, count, shared, finish }} shared : données d'un jeu pour runSet ;
  *          finish(résultats des jeux, ou null si le calcul est en attente) → réponse du cas
  */
-export function prepareTimeHistory(ctx, lc, { nonlinear = null, factor = 1, options = {} } = {}) {
+export function prepareTimeHistory(ctx, lc, { nonlinear = null, factor = 1, options = {}, record = false } = {}) {
   const { mesh, model } = ctx;
   const shear = ctx.sys.shear;
   const vertical = DIRS[mesh.up.indexOf(1)];
@@ -199,7 +202,7 @@ export function prepareTimeHistory(ctx, lc, { nonlinear = null, factor = 1, opti
   // --- états statiques de départ : déplacement de chaque contact (l'effort suit de sa loi). Ils
   // sont regroupés par configuration : mêmes contacts actifs, donc même système de base.
   const groups = [];
-  const states = nonlinear && nc ? nonlinear.states.map((st) => ({ name: st.name, d0: Float64Array.from(idx, (i, k) => startOf(k, st.contacts[i].d)) })) : [{ name: null, d0: new Float64Array(nc) }];
+  const states = nonlinear && nc ? nonlinear.states.map((st, j) => ({ name: st.name, index: j, d0: Float64Array.from(idx, (i, k) => startOf(k, st.contacts[i].d)) })) : [{ name: null, index: 0, d0: new Float64Array(nc) }];
   for (const st of states) {
     const k0 = Float64Array.from(laws, (c, k) => branch(c, zoneOf(c, st.d0[k])).k);
     let g = groups.find((o) => o.k0.every((v, k) => v === k0[k]));
@@ -207,7 +210,7 @@ export function prepareTimeHistory(ctx, lc, { nonlinear = null, factor = 1, opti
     // deux états qui laissent chaque contact au même point donnent le même calcul
     const twin = g.starts.find((o) => o.d0.every((d, k) => Math.abs(d - st.d0[k]) <= 1e-9 * Math.max(1, Math.abs(d))));
     if (twin) twin.names.push(st.name);
-    else g.starts.push({ names: st.name ? [st.name] : (nonlinear?.states.map((x) => x.name) ?? []), d0: st.d0 });
+    else g.starts.push({ names: st.name ? [st.name] : (nonlinear?.states.map((x) => x.name) ?? []), d0: st.d0, state: st.index });
   }
 
   let L = 0;
@@ -288,7 +291,7 @@ export function prepareTimeHistory(ctx, lc, { nonlinear = null, factor = 1, opti
     const resp = compressResponses(rows, L);
     const total = modalB.totalMass;
     const captured = Object.fromEntries(dirs.map((d) => [d, total[DIRS.indexOf(d)] > 0 ? used.reduce((sum, md) => sum + md.effMass[DIRS.indexOf(d)], 0) / total[DIRS.indexOf(d)] : 0]));
-    return { modes: used.length, computed: modalB.modes.length, corrections: m - used.length, f1: used[0]?.freq ?? cutoff, captured, periods, depths, completeness, omega: basis.omega, xi, gamma, psi, resp };
+    return { modes: used.length, computed: modalB.modes.length, corrections: m - used.length, f1: used[0]?.freq ?? cutoff, captured, periods, depths, completeness, omega: basis.omega, xi, gamma, psi, resp, vectors: basis.vectors };
   };
   const bases = groups.map(reduce);
 
@@ -321,6 +324,9 @@ export function prepareTimeHistory(ctx, lc, { nonlinear = null, factor = 1, opti
     substeps,
     alpha: options.alpha,
     responses: L,
+    // enregistrement du mouvement du premier jeu : une image toutes les 2 ms environ, plus serrées pendant les chocs
+    record,
+    frameStride: Math.max(1, Math.round(TRANSIENT.frameStep / dt)),
     // une entrée par configuration de départ : modèle réduit et états qui en partent
     bases: bases.map((b, j) => ({
       omega: b.omega,
@@ -369,9 +375,27 @@ export function prepareTimeHistory(ctx, lc, { nonlinear = null, factor = 1, opti
         ];
       }),
     );
+    // mouvement enregistré (premier jeu, chaque état de départ) : coordonnées de la base dans le
+    // temps, vecteurs de la base et déplacements de l'état de départ, pour rejouer le séisme à l'écran
+    const recorded = list[0]?.history;
+    const history = recorded
+      ? {
+          set: 1,
+          duration: TRANSIENT.duration,
+          contacts: contacts.map((c) => ({ support: c.support, kind: c.kind, dir: [...c.dir] })),
+          runs: recorded.map((h) => {
+            const b = bases[h.base], st = groups[h.base].starts[h.start];
+            const m = b.omega.length, n = sysRef.n;
+            const vectors = new Float32Array(m * n);
+            b.vectors.forEach((v, i) => vectors.set(v, i * n));
+            return { names: st.names, frames: h.frames, stride: h.stride, data: h.data, m, vectors, u0: nonlinear?.displacements?.[st.state] ?? new Float64Array(n) };
+          }),
+        }
+      : null;
     return {
       signed: false,
       ...unpack(comb, sysRef),
+      ...(history ? { history } : {}),
       info: {
         method: 'timeHistory',
         pending,
@@ -420,6 +444,40 @@ export function prepareTimeHistory(ctx, lc, { nonlinear = null, factor = 1, opti
 }
 
 /**
+ * Enregistreur d'images du mouvement : par image, l'instant, les m coordonnées de la base et
+ * l'effort total des nc contacts (simple précision). Au-delà de `softFrames` images, seules les
+ * images espacées d'au moins `gap` secondes sont gardées (les chocs ne sont plus détaillés).
+ */
+function frameRecorder(m, nc, gap) {
+  const stride = 1 + m + nc;
+  const BLOCK = 2048;
+  const blocks = [];
+  let cur = null, fill = BLOCK, frames = 0, last = -Infinity;
+  return {
+    add(q, total, t) {
+      if (frames >= TRANSIENT.softFrames && (t - last < gap || frames >= 2 * TRANSIENT.softFrames)) return;
+      if (fill === BLOCK) {
+        cur = new Float32Array(BLOCK * stride);
+        blocks.push(cur);
+        fill = 0;
+      }
+      const o = fill * stride;
+      cur[o] = t;
+      cur.set(q, o + 1);
+      if (nc) cur.set(total, o + 1 + m);
+      fill++;
+      frames++;
+      last = t;
+    },
+    close() {
+      const data = new Float32Array(frames * stride);
+      blocks.forEach((b, k) => data.set(k === blocks.length - 1 ? b.subarray(0, fill * stride) : b, k * BLOCK * stride));
+      return { frames, stride, data };
+    },
+  };
+}
+
+/**
  * Calcul d'un jeu d'accélérogrammes : génération des trois composantes, intégration depuis chaque
  * état de départ, maxima de chaque grandeur (enveloppe des états de départ).
  * Ne dépend que de données simples : exécutable dans une tâche de fond.
@@ -428,6 +486,7 @@ export function prepareTimeHistory(ctx, lc, { nonlinear = null, factor = 1, opti
  */
 export function runSet(shared, s) {
   const { spectra, interp, damping, fMin, fMax, duration, dtGen, dt, steps, scale, substeps, alpha, responses, bases } = shared;
+  const recording = shared.record && s === 0;
   const targets = Object.fromEntries(Object.entries(spectra).map(([d, sp]) => [d, targetOf(sp, interp)]));
   // les spectres sont définis à l'amortissement du cas : les accélérogrammes y sont comparés au même
   const xiSpec = damping.dampingLaw === 'variable' ? (f) => dampingOf(damping, f) : dampingOf(damping, 1);
@@ -436,12 +495,14 @@ export function runSet(shared, s) {
   const nc = bases[0].contacts.length;
   const out = { worst: new Float64Array(responses), changes: new Array(nc).fill(0), maxForce: new Array(nc).fill(0), unconverged: 0, iterations: 0, fineSteps: 0, refined: 0, records: 0 };
   const CHUNK = 1024;
-  for (const base of bases) {
+  if (recording) out.history = [];
+  bases.forEach((base, j) => {
     const { omega, xi, gamma, contacts, data, unique, map } = base;
     const m = omega.length, nr = m + nc;
     const worst = new Float64Array(unique);
     const buf = new Float64Array(CHUNK * nr);
-    for (const d0 of base.starts) {
+    base.starts.forEach((d0, i) => {
+      const film = recording ? frameRecorder(m, nc, 0.9 * shared.frameStride * dt) : null;
       let fill = 0;
       const flush = () => {
         if (fill) responseMaxima(buf, fill, nr, data, unique, worst);
@@ -464,15 +525,18 @@ export function runSet(shared, s) {
           if (nc) buf.set(dP, o + m);
           if (++fill === CHUNK) flush();
         },
+        onFrame: film?.add,
+        frameStride: shared.frameStride,
       });
       flush();
+      if (film) out.history.push({ base: j, start: i, ...film.close() });
       run.changes.forEach((v, c) => (out.changes[c] += v));
       run.maxForce.forEach((v, c) => (out.maxForce[c] = Math.max(out.maxForce[c], v)));
       for (const key of ['unconverged', 'iterations', 'fineSteps', 'refined']) out[key] += run[key];
-    }
+    });
     // enveloppe des configurations de départ, sur toutes les grandeurs
     for (let k = 0; k < responses; k++) if (map[k] >= 0 && worst[map[k]] > out.worst[k]) out.worst[k] = worst[map[k]];
-  }
+  });
   out.checks = Object.fromEntries(Object.keys(spectra).map((d) => [d, { min: set[d].check.min, max: set[d].check.max, mean: set[d].check.mean, pga: set[d].pga }]));
   out.correlation = set.correlation;
   return out;
@@ -480,12 +544,13 @@ export function runSet(shared, s) {
 
 /**
  * Réponse sismique temporelle d'un cas de séisme (paramètres : voir prepareTimeHistory).
- * @param collector  { pending: [], results: Map } : calcul en deux temps de l'application. Les jeux
- *                   déjà calculés (results, par clé) sont dépouillés ; sinon le cas est inscrit dans
- *                   pending et une réponse nulle, marquée `info.pending`, est rendue en attendant.
+ * @param collector  { pending: [], results: Map, record } : calcul en deux temps de l'application.
+ *                   Les jeux déjà calculés (results, par clé) sont dépouillés ; sinon le cas est
+ *                   inscrit dans pending et une réponse nulle, marquée `info.pending`, est rendue.
+ * @param record     vrai : mouvement du premier jeu enregistré (`history` de la réponse)
  */
-export function runTimeHistory(ctx, lc, { nonlinear = null, factor = 1, options = {}, collector = null } = {}) {
-  const job = prepareTimeHistory(ctx, lc, { nonlinear, factor, options });
+export function runTimeHistory(ctx, lc, { nonlinear = null, factor = 1, options = {}, collector = null, record = collector?.record ?? false } = {}) {
+  const job = prepareTimeHistory(ctx, lc, { nonlinear, factor, options, record });
   if (collector) {
     const done = collector.results.get(job.key);
     if (done) return job.finish(done);

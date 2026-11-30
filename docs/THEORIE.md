@@ -653,7 +653,7 @@ dans le plan / hors plan d'un coude, admissibles (1a)/(1b), f_a et rapport
 E_h/E_c, coefficients k, tableau C3.2.6-1 et méthode alternative du CODETI. Les cas de la littérature (`tests/reference.test.mjs`) sont rejoués à
 chaque exécution : NUREG/CR-1677 problèmes 1, 2 et 5, ligne BM3, SDLL14, listings des cinq jeux de données de `docs/validation/` ; les exemples 1
 et 2 de l'annexe S de l'ASME B31.3-2012 le sont dans `tests/sustained.test.mjs`. Le solveur temporel a ses
-propres contrôles (`tests/transient.test.mjs`, § 8.5).
+propres contrôles (`tests/transient.test.mjs`, § 8.6).
 
 ### 5.4 Avertissements de validité
 
@@ -1128,7 +1128,30 @@ Chaque jeu est un calcul indépendant. Dans l'application, les jeux sont confié
 et l'attente est celle d'un jeu ou deux. Hors navigateur (tests), ils
 s'enchaînent ; les résultats sont identiques.
 
-### 8.5 Contrôles
+### 8.5 Séisme rejoué à l'écran
+
+Dans l'application, le mouvement du premier jeu d'accélérogrammes est
+enregistré pour chaque état de départ : les coordonnées de la base réduite et
+l'effort de chaque contact, toutes les 2 ms environ et un pas fin sur deux
+pendant les changements d'état. Le mode d'affichage « Séisme animé » le
+rejoue : la tuyauterie est dessinée à son déplacement total, état statique de
+départ plus mouvement sismique, u(t) = u₀ + Σ qᵢ(t)·vᵢ, les coordonnées étant
+interpolées entre deux images.
+
+Les butées des supports à contact sont dessinées en retrait du tube, du jeu
+multiplié par l'amplification de la déformée : le tube déformé touche la butée
+à l'écran quand le contact a lieu dans le calcul. Une butée active passe en
+rouge, avec son effort ; une fin de course de support à ressort est repérée
+sur une réglette, dont l'index suit le tube. Un choc dure une milliseconde :
+la lecture se fait au ralenti (jusqu'à 1/200), et une commande place la
+lecture quelques millisecondes avant le choc suivant.
+
+Ce qui est rejoué est un tirage, pas le résultat : les valeurs dépouillées
+(§ 8.4) sont l'enveloppe ou la moyenne de tous les jeux et de tous les états
+de départ. L'effort affiché à une butée est celui de l'image la plus proche ;
+le maximum exact du choc est celui du tableau des contacts.
+
+### 8.6 Contrôles
 
 Tests automatiques (`tests/transient.test.mjs`) :
 
@@ -1142,9 +1165,12 @@ Tests automatiques (`tests/transient.test.mjs`) :
 - appui simple qui reste en contact : réponse égale à celle du même tuyau tenu
   dans les deux sens (0,2 %) ; séisme fort : décollement et retombée ;
 - coefficients de niveau : proportionnalité sans contact, recalcul avec ;
-- calcul en deux temps (tâches de fond) identique au calcul direct.
+- calcul en deux temps (tâches de fond) identique au calcul direct ;
+- mouvement enregistré : images dans l'ordre du temps, déplacement de départ
+  de chaque contact égal à celui de l'état statique ; à chaque instant rejoué,
+  un appui simple est actif si et seulement si le tube est à son niveau.
 
-### 8.6 Limites
+### 8.7 Limites
 
 - Aucune comparaison avec un autre logiciel n'a été faite : seuls les
   recoupements ci-dessus valident le solveur. Il reste expérimental.

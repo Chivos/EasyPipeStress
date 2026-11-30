@@ -73,9 +73,11 @@ export function runNonlinearStatics(ctx) {
 
   const cases = new Map();
   const states = [];
+  const displacements = []; // déplacements de chaque état (départ du séisme temporel et de son animation)
   // état froid : poids seul
   const cold = solve(mesh, wLoads, wName || 'montage');
   states.push({ name: wName || 'montage', iterations: cold.iterations, contacts: cold.states, friction: cold.friction });
+  displacements.push(cold.u);
   if (wc) cases.set(wc.id, { signed: true, u: cold.u, elemForces: cold.elemForces, supportLoads: cold.supportLoads, info: { nonlinear: true, iterations: cold.iterations } });
 
   // états de service : poids + dilatation, et poids seul au même module pour l'étendue
@@ -88,6 +90,7 @@ export function runNonlinearStatics(ctx) {
     // même chargement que l'état froid : ses contacts et son frottement servent de départ
     hotW ??= hot ? solve(meshHot, wLoads, `${wName || 'montage'} au module à chaud`, cold.zones, cold.kf) : cold;
     states.push({ name, iterations: service.iterations, contacts: service.states, friction: service.friction });
+    displacements.push(service.u);
     services.push({ name, tc, zones: service.zones, states: service.states });
     cases.set(tc.id, {
       signed: true,
@@ -149,5 +152,5 @@ export function runNonlinearStatics(ctx) {
       configurations.push({ id, weight: wc.id, states: list.map((sv) => sv.name), thermal: list.map((sv) => sv.tc.id), changes, u: r.u, elemForces: r.elemForces, supportLoads: r.supportLoads });
     }
   }
-  return { cases, contacts, states, configurations, warnings };
+  return { cases, contacts, states, displacements, configurations, warnings };
 }

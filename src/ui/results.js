@@ -85,7 +85,8 @@ export function buildScene(state) {
       const digits = umax >= 10 ? 1 : 2;
       if (c.signed) {
         const scale = umax > 0 ? ((0.06 * size) / umax) * display.scale : 0;
-        scene.displacement = { u: c.u, signed: true, scale, colorOf: dispColor, colorMax: umax };
+        // état de poids : déplacement total, les jeux sont dessinés à la même amplification
+        scene.displacement = { u: c.u, signed: true, physical: c.type === 'weight', scale, colorOf: dispColor, colorMax: umax };
         scene.legend = {
           title: `Déplacement total — ${c.id}`,
           gradient: { max: umax, unit: 'mm', colorOf: dispColor, digits },
@@ -100,6 +101,20 @@ export function buildScene(state) {
         };
       }
     }
+  } else if (kind === 'seismic' && state.player) {
+    // séisme rejoué (solveur temporel) : déplacement total à l'instant courant, tenu à jour par le lecteur
+    const player = state.player;
+    const umax = player.umax;
+    const scale = umax > 0 ? ((0.05 * size) / umax) * display.scale : 0;
+    scene.displacement = { u: player.u, signed: true, physical: true, scale, colorOf: dispColor, colorMax: umax };
+    scene.timeline = player;
+    scene.animate = player.playing;
+    scene.legend = {
+      title: `Séisme ${arg} — départ ${player.run.names.join(', ') || 'montage'}`,
+      gradient: { max: umax, unit: 'mm', colorOf: dispColor, digits: umax >= 10 ? 1 : 2 },
+      notes: player.notes,
+      scaleNote: `jeu ${player.history.set} · déformée et jeux ×${fmtScale(scale)}`,
+    };
   } else if (kind === 'mode' && result.modal) {
     const md = result.modal.modes[+arg];
     if (md) {

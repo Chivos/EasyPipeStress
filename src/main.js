@@ -13,6 +13,7 @@ import { openExportDialog } from './ui/export.js';
 import { buildMesh } from './core/mesher.js';
 import { runAnalysis } from './analysis.js';
 import { runSets } from './ui/pool.js';
+import { SeismicPlayer } from './ui/player.js';
 import { codes } from './codes/index.js';
 import { eqName } from './codes/common.js';
 
@@ -164,7 +165,8 @@ async function runInBackground() {
   try {
     say('Calcul temporel : préparation…');
     await paint();
-    const history = { pending: [], results: new Map() };
+    // record : le mouvement du premier jeu est gardé, pour l'animation du séisme
+    const history = { pending: [], results: new Map(), record: true };
     result = runAnalysis(model, { history });
     if (history.pending.length) {
       try {
@@ -177,7 +179,7 @@ async function runInBackground() {
         console.warn('Tâches de fond indisponibles, calcul sur la page.', e);
         say('Calcul temporel en cours : la page ne répond pas pendant le calcul…');
         await paint();
-        result = runAnalysis(model);
+        result = runAnalysis(model, { record: true });
       }
     }
   } catch (e) {
@@ -260,13 +262,17 @@ function renderViewToolbar() {
       for (const eq of [...new Set(r.check.rows.map((x) => x.eq))]) opts.push([`ratio:${eq}`, eq === 'e' ? 'Taux : épaisseur' : `Taux : ${eqName(r.code, eq)}`]);
     }
     r.modal?.modes.slice(0, 30).forEach((m, k) => opts.push([`mode:${k}`, `Mode ${k + 1} – ${m.freq.toFixed(2)} Hz`]));
+    // solveur temporel : séisme rejoué (un enregistrement par coefficient de niveau)
+    const seen = new Set();
+    for (const c of r.cases) if (c.history && !seen.has(c.history) && seen.add(c.history)) opts.push([`seismic:${c.id}`, `Séisme animé ${c.id} – ${c.label}`]);
   }
   if (!opts.find((o) => o[0] === state.display.mode)) state.display.mode = 'geom';
+  syncPlayer();
   const d = state.display;
   $('#view-toolbar').replaceChildren(
     ...[
     h('select', { onchange: (e) => app.setDisplay(e.target.value) }, opts.map(([v, l]) => h('option', { value: v, selected: v === d.mode }, l))),
-    /^(case|mode)/.test(d.mode)
+    /^(case|mode|seismic)/.test(d.mode)
       ? h('label', { class: 'check', title: 'Amplification de la déformée' }, '×', h('input', { type: 'range', min: -1.5, max: 1.5, step: 0.1, value: Math.log10(d.scale), oninput: (e) => { d.scale = 10 ** +e.target.value; viewer.setScene(buildScene(state)); } }))
       : null,
     d.mode.startsWith('mode') ? h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: d.animate, onchange: (e) => app.setUi(() => (d.animate = e.target.checked)) }), ' animer') : null,
@@ -289,8 +295,46 @@ function renderViewToolbar() {
     h('button', { class: 'small ghost', title: 'Recentrer', onclick: () => viewer.fit() }, '⤢'),
     h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: d.labels, onchange: (e) => app.setUi(() => (d.labels = e.target.checked)) }), ' repères'),
     h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: d.showAll, onchange: (e) => app.setUi(() => (d.showAll = e.target.checked)) }), ' tous nœuds'),
+    // séisme animé : commandes de lecture sur leur propre ligne
+    ...(state.player ? [h('span', { class: 'break' }), ...playerControls(state.player)] : []),
     ].filter(Boolean),
   );
+}
+
+/** Lecteur du séisme animé : créé quand ce mode d'affichage est choisi, abandonné sinon. */
+function syncPlayer() {
+  const [kind, id] = state.display.mode.split(':');
+  const c = kind === 'seismic' ? state.result?.cases.find((x) => x.id === id && x.history) : null;
+  if (!c) {
+    state.player = null;
+    return;
+  }
+  if (state.player?.history !== c.history) {
+    state.player = new SeismicPlayer(c.history, 0);
+    // premier affichage : placé juste avant le premier choc s'il y en a un, lecture au ralenti
+    if (state.player.impacts.length) {
+      state.player.speed = 0.02;
+      state.player.nextImpact();
+    }
+    state.player.onEnd = () => queueRender();
+  }
+}
+
+/** Commandes du séisme animé : état de départ, lecture, temps, vitesse, choc suivant. */
+function playerControls(p) {
+  const redraw = () => viewer.setScene(buildScene(state));
+  const slider = h('input', { type: 'range', class: 'timeline', min: 0, max: p.duration, step: 0.001, value: p.t, title: 'Temps (s)', oninput: (e) => { p.seek(+e.target.value); redraw(); } });
+  p.onTick = (t) => (slider.value = t);
+  const speeds = [[1, '×1'], [0.25, '×1/4'], [0.05, '×1/20'], [0.02, '×1/50'], [0.005, '×1/200']];
+  return [
+    p.history.runs.length > 1
+      ? h('select', { title: 'État statique d’où part le séisme', onchange: (e) => app.setUi(() => p.setRun(+e.target.value)) }, p.history.runs.map((run, k) => h('option', { value: k, selected: k === p.index }, `départ ${run.names.join(', ')}`)))
+      : null,
+    h('button', { class: 'small', title: p.playing ? 'Pause' : 'Lecture', onclick: () => app.setUi(() => p.play()) }, p.playing ? '⏸' : '▶'),
+    slider,
+    h('select', { title: 'Vitesse de lecture (ralenti)', onchange: (e) => app.setUi(() => (p.speed = +e.target.value)) }, speeds.map(([v, l]) => h('option', { value: v, selected: v === p.speed }, l))),
+    h('button', { class: 'small ghost', title: 'Aller au choc suivant (contact qui se ferme)', disabled: !p.impacts.some((t) => t > p.t + 0.024), onclick: () => app.setUi(() => { if (p.nextImpact() && p.speed > 0.05) p.speed = 0.02; }) }, 'choc ⏭'),
+  ].filter(Boolean);
 }
 
 function renderStatus() {
