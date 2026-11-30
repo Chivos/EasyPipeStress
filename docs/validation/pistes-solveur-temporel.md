@@ -6,6 +6,8 @@ chercher ou à faire. Il est tenu à la main.
 
 ## 1. Cas reproduits
 
+### 1.1 Cas de validation de Code_Aster, sur le cœur du solveur
+
 Trois cas de validation documentés de Code_Aster, résolus là-bas par
 recombinaison modale avec chocs, la méthode de ce solveur. Ils sont rejoués à
 chaque `npm test` (`tests/aster.test.mjs`).
@@ -33,8 +35,43 @@ Précisions utiles à qui reprendrait ces cas :
   suit la solution exacte.
 - **Portée.** Ces cas contrôlent le cœur du solveur : intégration, loi de
   contact, pas adaptatif, conditions initiales. Ils ne contrôlent ni la
-  génération des accélérogrammes, ni la base réduite d'un modèle de
-  tuyauterie (modes et vecteurs de Ritz), ni les efforts dans la tuyauterie.
+  génération des accélérogrammes, ni la base réduite (modes et vecteurs de
+  Ritz), ni les efforts dans la tuyauterie. La base réduite est contrôlée par
+  les cas du § 1.2.
+
+### 1.2 Références publiées, sur des modèles de poutres
+
+Ces cas passent par les éléments de poutre de l'application et, pour les deux
+premiers, par la vraie base réduite du solveur temporel : modes de la poutre
+et suites de vecteurs de Ritz au contact (`tests/contact-references.test.mjs`).
+
+| Cas | Source | Référence | Écart obtenu |
+|---|---|---|---|
+| Poutre encastrée aux deux bouts, vibrant sur son premier mode, qui heurte un appui élastique à mi-portée | Salmon, Verma et Youtsos, J. Pressure Vessel Technology 107, 1985 | Solution exacte : effort maximal F = 1,761·v₀·k^0,33, moment au point de choc M/v₀ = 1,088 (k = 10⁴) et 1,29 (k = 10⁶) | k = 10⁴ : 0,1 % sur l'effort et 0,3 % sur le moment, avec tous les modes comme avec 3 modes et 8 vecteurs de Ritz. k = 10⁶ : voir ci-dessous |
+| Console de 20 in à butées à jeu en bout, sous accélération du sol | Problème d'essai de la méthode des pseudo-forces (Molnar, Vashi et Gay 1976 ; BNL-NUREG-27834), repris dans Bezler, Simos et Wang, BNL-66292, fig. 22 à 24 | Déplacements des nœuds 21 et 10 dans le temps, relevés sur la figure 24 | Dans la précision de lecture de la figure (0,05·10⁻⁵ in) : premier creux, tenue du bout sur la butée, passage par zéro à 13,8 ms pour 14 ms, butée opposée ; un mode et des vecteurs de Ritz donnent le même résultat que tous les modes |
+| Console plaquée sur un support rigide par son poids (statique) | Bosten et al., ZAMM 103, 2023 | Solution exacte d'Euler-Bernoulli : longueur libre (72·g·EI/p)^¼, effort tranchant 2·p·d/3 et moment √(2·p·g·EI) à l'encastrement | 0,01 % sur l'effort tranchant et le moment ; premier contact à un pas de butée près ; 120 butées à jeu résolues par le solveur statique non linéaire |
+
+Précisions :
+
+- **Salmon, k = 10⁶ (appui très raide).** Avec tous les modes du maillage,
+  l'effort vaut 687 pour 673 d'après la loi de l'article (2 %, la figure de
+  l'article donnant environ 680) et le moment 1,283 pour 1,29. Avec la base
+  réduite (3 modes et 12 vecteurs de Ritz), l'effort est à 3 % mais le moment
+  au point de choc est surestimé de 10 % ; avec 8 vecteurs, de 44 %. C'est une
+  limite de la base réduite pour un choc aussi bref. Pour situer : k = 10⁶
+  représente vingt fois la raideur de contact d'un support rigide
+  (1,75·10⁶ N/mm) sur un DN150 de 4 m ; ce support correspond à k ≈ 5·10⁴.
+- **Salmon, constat commun avec l'article.** Avec peu de modes et sans
+  vecteur de Ritz, l'effort de choc n'est pas convergé : plus de 20 % d'écart
+  avec deux modes à k = 10⁴, avec dix modes à k = 10⁶.
+- **Console à butées.** La référence est une courbe, pas un tableau : la
+  comparaison est limitée par la lecture de la figure. Le maximum final du
+  bout sort à 0,69·10⁻⁵ in à 15,1 ms, pour environ 0,62·10⁻⁵ in à 15,5 ms sur
+  la figure.
+- **Bosten.** Cas statique : il contrôle le solveur non linéaire (recherche
+  de l'état de nombreux contacts), pas le solveur temporel. Seule la solution
+  d'Euler-Bernoulli est reprise ; l'article traite aussi la poutre de
+  Timoshenko, où la réaction de contact est répartie.
 
 ## 2. Préalable à toute comparaison sur une tuyauterie
 
@@ -49,24 +86,36 @@ l'interface. C'est le point 1 de QUESTIONS 3 bis.
 
 ### 3.1 Convergence modale des chocs sur un modèle de poutres
 
-Rejouer SDNL111 non plus avec la base modale analytique du document, mais
-avec un modèle de poutres et la base réduite du solveur (modes sous la
-coupure et suites de vecteurs de Ritz aux contacts). C'est le contrôle direct
-du point faible connu : la convergence de l'effort de choc quand peu de modes
-sont retenus. Demande une barre libre (mode rigide) dans le système
-d'éléments finis.
+Fait en flexion par le cas de Salmon (§ 1.2), qui a montré la limite de la
+base réduite pour le moment au point de choc quand l'appui est très raide.
+Restent à faire : chercher une suite de vecteurs qui converge mieux pour ce
+moment (par exemple en ajoutant les modes de la poutre avec l'appui en
+place), et rejouer SDNL111 (choc axial) avec un modèle de poutres, ce qui
+demande une barre libre (mode rigide) dans le système d'éléments finis.
 
-### 3.2 Poutre sur appui élastique à jeu
+### 3.2 Coude de Hovgaard à trois ressorts à jeu
 
-- M. A. Salmon, « Elastic analysis of beam support impact », 1982
-  (CONF-820601). Solutions exactes pour une poutre, appuyée ou encastrée aux
-  deux bouts, qui heurte un appui élastique à mi-portée, établies comme
-  références pour les supports à jeu des tuyauteries. Valables jusqu'à la
-  perte de contact. Seul le résumé a été lu : **se procurer l'article** pour
-  les valeurs (effort de contact et moment au point de choc, selon la raideur
-  de l'appui).
-- Bosten et al., « A beam contact benchmark with analytic solution », ZAMM,
-  2023. Non lu. À vérifier : cas statique ou dynamique.
+Second problème d'essai de la méthode des pseudo-forces, décrit dans
+BNL-66292 (§ 5, fig. 16 à 21, tableau 9) : coude à trois dimensions entre
+deux ancrages (nœuds 1 et 12), trois ressorts à jeu aux nœuds 4, 6 et 10
+(0,250 in et 2,0·10⁶ lb/in ; 0,125 in et 3,0·10⁶ lb/in ; 0,062 in et
+1,5·10⁶ lb/in), chacun dans une direction, trois forces appliquées en ces
+nœuds (rampes jusqu'à 2223,6 puis 3057,5 kN ; 889,4 kN ; échelon de
+1334,2 kN ; durée 0,5 s). Références : efforts des ressorts dans le temps
+(courbes) et efforts aux ancrages (tableau 9). D'après le rapport, trois
+organismes ont obtenu des résultats quasi identiques.
+
+Non rejouable avec ce seul rapport. Il manque : la géométrie et la section du
+coude, les masses, l'amortissement, la direction de chaque ressort et de
+chaque force, l'affectation des trois forces aux trois nœuds, la durée de la
+rampe de la deuxième force. **À se procurer** : Molnar, Vashi et Gay,
+« Application of normal mode theory and pseudo force methods to solve
+problems with nonlinearities », J. Pressure Vessel Technology, mai 1976,
+p. 151-156 ; Bezler, Prachuktam et Hartzman, « Nonlinear dynamic analysis of
+piping system using the pseudo force method », BNL-NUREG-27834, janvier 1980.
+Ce serait le premier cas de tuyauterie à jeux à référence chiffrée. Les
+forces étant appliquées aux nœuds, il demande aussi une excitation imposée
+(§ 2).
 
 ### 3.3 Autres cas de Code_Aster à examiner
 
@@ -77,28 +126,37 @@ actuel), SDND103 (liaison non linéaire en traction-compression), SDND120
 
 ### 3.4 Tuyauteries à supports non linéaires sous séisme
 
-Résumés lus seulement. Dans chaque texte intégral, chercher : géométrie
-complète, raideurs et jeux des supports, accélérogramme d'entrée, résultats
-chiffrés.
-
-- P. Bezler, « Implementation of seismic stops in piping systems »,
-  BNL-66292. Ligne de contournement du circuit primaire de Byron 2 équipée de
-  supports à jeu ; calcul temporel non linéaire comparé à une méthode de
-  linéarisation équivalente.
+- P. Bezler, N. Simos, Y. K. Wang, « Implementation of seismic stops in
+  piping systems », BNL-66292. **Lu.** Ligne de contournement du circuit
+  primaire de Byron 2 : 294 nœuds, 379 éléments, huit supports à jeu, calcul
+  temporel non linéaire comparé à une méthode de linéarisation équivalente.
+  Non rejouable : le modèle n'est décrit que par un tableau de synthèse et
+  les accélérogrammes ne sont donnés qu'en courbes. À retenir : les efforts
+  sur supports du calcul temporel y dépassaient l'autre méthode d'un facteur
+  1,5 à 10, et le rapport conclut qu'ils n'étaient pas fiables, le pas de
+  temps (0,5 ms) étant trop grand — diviser le pas par 250 divisait l'effort
+  par 100. C'est le défaut que le pas fin pendant les chocs corrige ici
+  (THEORIE § 8.3). Le rapport contient aussi les deux problèmes d'essai des
+  § 1.2 et 3.2.
 - D. A. Barta, « Seismic analysis of piping with nonlinear supports », 1980
-  (HEDL-SA-1994-FP). Calculs temporels non linéaires de trois tuyauteries sur
-  amortisseurs mécaniques, comparés au spectral.
-- M. G. Srinivasan, NUREG/CR-5841. Essais sismiques HDR et calculs
-  a posteriori ; réponse plastique, hors de notre domaine élastique.
+  (HEDL-SA-1994-FP). Résumé lu seulement : calculs temporels non linéaires de
+  trois tuyauteries sur amortisseurs mécaniques, comparés au spectral.
+- M. G. Srinivasan, NUREG/CR-5841. Résumé lu seulement : essais sismiques HDR
+  et calculs a posteriori ; réponse plastique, hors de notre domaine
+  élastique.
 
 ### 3.5 ROHR2
 
-Le site de l'éditeur publie des cas de vérification (« Verification –
-General problems », page du problème de Hovgaard). La page n'a pas pu être
-lue. À vérifier : existence d'un cas temporel, d'un cas à jeux ou à
-décollement sous chargement dynamique, et de cas du module ROHR2stoss.
-D'après le résumé de recherche, chaque cas a son dossier dans l'installation
-du logiciel.
+Manuel de vérification (révision 1.7, mai 2023, 151 pages) **lu** : il ne
+contient aucun cas temporel et aucun cas à jeux en dynamique. Ses chapitres :
+résistance des matériaux (traction, flexion, poids propre, problèmes
+hyperstatiques), système conforme au code, décollement d'un appui en statique
+et inversion de moment (exemples de l'annexe S de l'ASME B31.3), dilatation
+et charges réparties, puis réponse spectrale (problème de Hovgaard, problèmes
+de NUREG/CR-1677 volumes 1 et 2). Le seul cas à support non linéaire est le
+décollement statique, déjà rejoué par l'application. Rien à en tirer pour le
+solveur temporel ; les problèmes du volume 2 (mouvements d'appuis
+indépendants) relèvent du point 3 de QUESTIONS.
 
 ### 3.6 Logiciel de comparaison
 
@@ -117,18 +175,22 @@ manuels de vérification des logiciels d'éléments finis généralistes.
 | Source | État |
 |---|---|
 | code-aster.org (V5.01.101, V5.01.102, V5.02.111) | Lus |
-| osti.gov (Salmon, Bezler, Barta, Srinivasan) | Résumés lus ; textes intégraux à lire |
-| rohr2.com | Non lu |
-| orbi.uliege.be (Bosten et al.) | Non lu |
+| Salmon, Verma et Youtsos 1985 | Lu (article fourni) ; cas reproduit |
+| Bezler, Simos et Wang, BNL-66292 | Lu (rapport fourni) ; un cas reproduit, un cas à compléter |
+| Bosten et al. 2023 | Lu (article fourni) ; cas statique reproduit |
+| Manuel de vérification ROHR2, rév. 1.7 | Lu (manuel fourni) ; aucun cas temporel |
+| Molnar, Vashi et Gay 1976 ; BNL-NUREG-27834 | À se procurer |
+| osti.gov (Barta, Srinivasan) | Résumés lus seulement |
 
 ## Sources
 
 - SDND101 : https://code-aster.org/doc/default/fr/man_v/v5/v5.01.101.pdf
 - SDND102 : https://code-aster.org/doc/default/fr/man_v/v5/v5.01.102.pdf
 - SDNL111 : https://code-aster.org/doc/default/fr/man_v/v5/v5.02.111.pdf
-- Salmon : https://www.osti.gov/biblio/5346472
-- Bezler : https://www.osti.gov/biblio/11440
+- Salmon (communication de 1982, résumé) : https://www.osti.gov/biblio/5346472
+- Salmon, Verma et Youtsos, J. Pressure Vessel Technology 107, février 1985, p. 64-67
+- Bezler, Simos et Wang, BNL-66292 : https://www.osti.gov/biblio/11440
 - Barta : https://www.osti.gov/biblio/5026013
 - Srinivasan : https://www.osti.gov/biblio/5372260
-- ROHR2 : https://www.rohr2.com/en/general-test-systems.html
-- Bosten et al. : https://orbi.uliege.be/handle/2268/304364
+- ROHR2, Verification Manual, rév. 1.7, SIGMA Ingenieurgesellschaft, mai 2023
+- Bosten, Denoël, Cosimo, Linn et Brüls, ZAMM 103, 2023, e202200151, https://doi.org/10.1002/zamm.202200151
