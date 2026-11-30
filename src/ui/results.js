@@ -225,6 +225,7 @@ export function renderResultsPanel(app) {
   );
   if (!r) return h('div', {}, out);
   if (r.nonlinear) out.push(contactCard(r));
+  for (const c of r.cases) if (c.info?.method === 'timeHistory') out.push(timeHistoryCard(r, c));
   if (r.check) {
     const s = r.check.summary;
     out.push(
@@ -554,19 +555,76 @@ export function configurationTexts(r) {
   return configurations.map((cf) => `${cf.id} : poids seul, supports dans leur état de ${cf.states.join(', ')} — ${cf.changes.map(change).join(', ')}`);
 }
 
-/** Carte « État des contacts » du solveur non linéaire : un état par colonne. */
-function contactCard(r) {
-  const { contacts, states } = r.nonlinear;
-  const rubbing = (states[0]?.friction ?? []).length > 0;
+/**
+ * Résumé d'un cas sismique calculé dans le temps (solveur temporel), commun à l'écran et à la
+ * note : phrases, tableau de compatibilité des accélérogrammes, tableau des contacts.
+ */
+export function timeHistorySummary(r, c) {
+  const i = c.info;
+  const name = (k) => `${r.mesh.supports[k].label} (${r.mesh.nodes[r.mesh.supports[k].node].label})`;
+  const n = i.accelerograms;
+  const states = i.states.flat();
+  const text =
+    `Expérimental. ${n} jeux d’accélérogrammes artificiels de ${fmt(i.duration, 0)} s, à trois composantes indépendantes appliquées ensemble (corrélation ≤ ${fmt(i.correlation, 2)}), compatibles avec les spectres du cas${i.factor !== 1 ? ` multipliés par ${fmt(i.factor, 3)}` : ''}. ` +
+    `Résultat : ${i.rule === 'mean' ? `moyenne des maxima des ${n} jeux` : `valeur la plus défavorable des ${n} jeux`}` +
+    (states.length > 1 ? `, enveloppe des séismes partant de chaque état statique (${states.join(', ')})` : '') +
+    '. C’est la variation maximale autour de l’état de départ, sans signe : elle se cumule au poids comme une réponse spectrale. Sans frottement.';
+  const base =
+    `Base de calcul : ${i.modesUsed} mode(s) sous ${fmt(i.cutoff, 0)} Hz de la tuyauterie dans son état de départ (contacts dans leur état statique) et ${i.corrections} vecteur(s) de correction (réponse statique des modes non retenus, réponse locale aux chocs) ; ` +
+    `amortissement modal du cas ; pas de temps ${fmt(1000 * i.dt, 2)} ms` +
+    (i.substeps > 1 ? `, ${i.substeps} fois plus fin pendant les changements d’état des contacts (${i.refined} intervalle(s) repris).` : '.') +
+    (i.contacts.some((s) => s.rigid) ? ` Support à contact rigide (sans raideur saisie) : raideur de contact de ${fmt(Math.max(...i.contacts.filter((s) => s.rigid).map((s) => s.stiffness)), 0)} N/mm sous séisme.` : '');
+  const directions = Object.entries(i.directions).map(([d, v]) => [d, `${fmt(100 * v.captured, 0)} %`, fmt(v.zpa, 3), fmt(v.pga, 3), `${fmt(v.ratioMin, 2)} / ${fmt(v.ratioMean, 2)} / ${fmt(v.ratioMax, 2)}`]);
+  const contacts = i.contacts.map((s) => {
+    const law = r.nonlinear?.contacts[s.index];
+    return [name(s.support), law ? contactKindText(law) : CONTACT_KINDS[s.kind], [...new Set(s.status0.map((st) => STATUS_TEXT[st] ?? st))].join(' / '), s.changes ? String(s.changes) : 'aucun', `${fmt(s.maxForce, 0)} N`];
+  });
+  return {
+    title: `Séisme ${c.id} — calcul temporel`,
+    text,
+    base,
+    directionHead: ['Dir.', 'Masse modale', 'ZPA (g)', 'Max. (g)', 'Spectre obtenu / demandé'],
+    directionNote: `ZPA : accélération à période nulle du spectre demandé. Max. : plus grande accélération des signaux. Dernière colonne : spectre de réponse des signaux rapporté au spectre demandé, de ${fmt(i.band[0], 1)} à ${fmt(i.band[1], 0)} Hz (minimum / moyenne / maximum).`,
+    directions,
+    contactHead: ['Support', 'Contact', 'Au départ', 'Changements d’état', 'Effort max. (statique + séisme)'],
+    contacts,
+  };
+}
+
+const STATUS_TEXT = { contact: 'en contact', lifted: 'décollé', open: 'ouvert', closedPlus: 'fermé côté +', closedMinus: 'fermé côté −', free: 'hors butée', stopHigh: 'en butée haute', stopLow: 'en butée basse', held: 'actif' };
+
+/** Carte d'un cas sismique du solveur temporel. */
+function timeHistoryCard(r, c) {
+  const s = timeHistorySummary(r, c);
+  const grid = (head, rows) => h('table', { class: 'grid compact' }, h('thead', {}, h('tr', {}, head.map((x) => th(x)))), h('tbody', {}, rows.map((row) => h('tr', {}, row.map((v) => h('td', {}, v))))));
   return h(
     'section',
     { class: 'card' },
-    h('h3', {}, 'État des contacts — solveur non linéaire'),
+    h('h3', {}, s.title),
+    h('p', { class: 'help' }, s.text),
+    grid(s.directionHead, s.directions),
+    h('p', { class: 'help' }, s.directionNote),
+    h('p', { class: 'help' }, s.base),
+    s.contacts.length ? grid(s.contactHead, s.contacts) : h('p', { class: 'muted' }, 'Aucun support à contact : réponse linéaire, à comparer au calcul spectral du solveur linéaire.'),
+  );
+}
+
+/** Carte « État des contacts » des solveurs non linéaire et temporel : un état par colonne. */
+function contactCard(r) {
+  const { contacts, states } = r.nonlinear;
+  const rubbing = (states[0]?.friction ?? []).length > 0;
+  // solveur temporel : le séisme part de ces états, chaque contact gardant sa loi
+  const history = r.cases.some((c) => c.info?.method === 'timeHistory');
+  const seismic = history ? 'séisme calculé dans le temps à partir de ces états (carte suivante), sans frottement' : rubbing ? 'séisme linéaire, tous supports actifs, sans frottement' : 'séisme linéaire, tous supports actifs';
+  return h(
+    'section',
+    { class: 'card' },
+    h('h3', {}, history ? 'État des contacts avant séisme — solveur temporel' : 'État des contacts — solveur non linéaire'),
     h(
       'p',
       { class: 'help' },
       `Expérimental. États calculés : ${states.map((st) => `${st.name} (${st.iterations} itération${st.iterations > 1 ? 's' : ''})`).join(', ')}. ` +
-        (rubbing ? 'Frottement : force opposée au déplacement depuis la position de montage, μ fois la réaction du support quand il glisse ; séisme linéaire, tous supports actifs, sans frottement.' : 'Sans frottement ; séisme linéaire, tous supports actifs.'),
+        (rubbing ? `Frottement : force opposée au déplacement depuis la position de montage, μ fois la réaction du support quand il glisse ; ${seismic}.` : `Sans frottement ; ${seismic}.`),
     ),
     contacts.length
       ? h(

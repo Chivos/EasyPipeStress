@@ -12,6 +12,7 @@ import { EXAMPLES } from './core/examples.js';
 import { openExportDialog } from './ui/export.js';
 import { buildMesh } from './core/mesher.js';
 import { runAnalysis } from './analysis.js';
+import { runSets } from './ui/pool.js';
 import { codes } from './codes/index.js';
 import { eqName } from './codes/common.js';
 
@@ -114,10 +115,21 @@ function refreshPreview() {
   }
 }
 
-function run() {
+/**
+ * Lance le calcul. Le solveur temporel dure de quelques secondes à quelques dizaines de secondes :
+ * ses jeux d'accélérogrammes sont calculés en tâches de fond, la page restant utilisable
+ * (`wait` faux : calcul immédiat sur la page, pour un appelant qui attend le résultat).
+ */
+function run(wait = true) {
+  if (wait === true && state.model.settings.solver === 'transient') runInBackground();
+  else compute(() => runAnalysis(state.model));
+}
+
+/** Calcul et affichage du résultat ; `analyse` rend le résultat ou lève l'erreur du modèle. */
+function compute(analyse) {
   state.runError = null;
   try {
-    state.result = runAnalysis(state.model);
+    state.result = analyse();
     state.filter.all = false;
     // affichage initial : première équation du code (l'épaisseur minimale, si vérifiée, vient après)
     const govs = state.result.check?.summary.governing ?? [];
@@ -132,6 +144,56 @@ function run() {
   state.tab = 'results';
   state.bottomOpen = true;
   queueRender();
+}
+
+/**
+ * Solveur temporel : un premier passage prépare le calcul et relève les jeux d'accélérogrammes à
+ * calculer, les tâches de fond les calculent ensemble, un second passage dépouille. Le modèle est
+ * figé au lancement : s'il est modifié entre-temps, le résultat est abandonné.
+ */
+async function runInBackground() {
+  if (state.busy) return;
+  state.busy = true;
+  const button = $('#btn-run');
+  button.disabled = true;
+  const say = (text) => $('#status').replaceChildren(h('span', { class: 'busy' }, text));
+  const paint = () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 20)));
+  const stamp = JSON.stringify(state.model);
+  const model = JSON.parse(stamp);
+  let result = null, error = null;
+  try {
+    say('Calcul temporel : préparation…');
+    await paint();
+    const history = { pending: [], results: new Map() };
+    result = runAnalysis(model, { history });
+    if (history.pending.length) {
+      try {
+        const total = history.pending.reduce((n, p) => n + p.count, 0);
+        say(`Calcul temporel : ${total} jeux d’accélérogrammes en cours…`);
+        await runSets(history, (done) => say(`Calcul temporel : ${done} / ${total} jeux d’accélérogrammes calculés…`));
+        result = runAnalysis(model, { history });
+      } catch (e) {
+        // tâches de fond indisponibles (navigateur ancien, page ouverte hors serveur) : calcul sur la page
+        console.warn('Tâches de fond indisponibles, calcul sur la page.', e);
+        say('Calcul temporel en cours : la page ne répond pas pendant le calcul…');
+        await paint();
+        result = runAnalysis(model);
+      }
+    }
+  } catch (e) {
+    error = e;
+  }
+  state.busy = false;
+  button.disabled = false;
+  if (JSON.stringify(state.model) !== stamp) {
+    toast('Modèle modifié pendant le calcul : résultat abandonné, relancer le calcul.');
+    renderStatus();
+    return;
+  }
+  compute(() => {
+    if (error) throw error;
+    return result;
+  });
 }
 
 function queueRender() {
@@ -334,10 +396,10 @@ function init() {
     }
     e.target.value = '';
   });
-  $('#btn-run').addEventListener('click', run);
+  $('#btn-run').addEventListener('click', () => run());
   $('#btn-report').addEventListener('click', openReport);
   $('#btn-xlsx').addEventListener('click', () => {
-    if (!state.result) run(); // calcul préalable si nécessaire
+    if (!state.result) run(false); // calcul préalable si nécessaire
     if (state.result) openExportDialog(state);
     else toast('Calcul impossible : voir les erreurs du modèle.');
   });

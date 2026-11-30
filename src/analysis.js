@@ -9,9 +9,14 @@ import { summarize, thicknessRows, verifiedLevels } from './codes/common.js';
 import { seismicLevels } from './loads/seismic.js';
 import { localResponses, planeMoments } from './core/frames.js';
 import { runNonlinearStatics } from './nonlinear.js';
+import { runTimeHistory } from './transient.js';
 import { seismicDiagnostics, resultDiagnostics, contactFindings } from './diagnostics.js';
 
-export function runAnalysis(model) {
+/**
+ * @param options.history  { pending, results } : calcul temporel en deux temps (transient.js),
+ *                         pour que l'application confie les jeux d'accélérogrammes à des tâches de fond
+ */
+export function runAnalysis(model, options = {}) {
   const t0 = Date.now();
   const code = codes.has(model.code?.id) ? codes.get(model.code.id) : null;
   const mesh = buildMesh(model, { factors: code?.componentFactors });
@@ -19,8 +24,10 @@ export function runAnalysis(model) {
   const warnings = [...mesh.warnings];
   const cases = [];
   const ctx = { model, mesh, sys };
-  // solveur non linéaire (expérimental) : poids et dilatation calculés par états
-  const nonlinear = model.settings.solver === 'nonlinear' ? runNonlinearStatics(ctx) : null;
+  // solveur non linéaire (expérimental) : poids et dilatation calculés par états ;
+  // solveur temporel : mêmes états statiques, et séisme intégré dans le temps (transient.js)
+  const transient = model.settings.solver === 'transient';
+  const nonlinear = model.settings.solver === 'nonlinear' || transient ? runNonlinearStatics(ctx) : null;
   // frottement : pris en compte par le solveur non linéaire seulement
   const rubbing = mesh.supports.filter((s) => s.mu > 0);
   if (!nonlinear && rubbing.length) {
@@ -29,7 +36,12 @@ export function runAnalysis(model) {
   for (const lc of model.loadCases) {
     if (lc.enabled === false) continue;
     const type = loadTypes.get(lc.type);
-    const run = nonlinear?.cases.get(lc.id) ?? type.run(ctx, lc);
+    // séisme du solveur temporel : un calcul par coefficient de niveau (réponse non proportionnelle)
+    const levels = lc.type === 'seismic' ? verifiedLevels(code, model, seismicLevels(lc)) : [];
+    const factorOf = (lv) => (Number.isFinite(+lv.factor) && lv.factor !== '' ? +lv.factor : 1);
+    const history = transient && lc.type === 'seismic' && lc.method !== 'static' ? timeHistoryRuns(ctx, lc, nonlinear, levels.map(({ lv }) => factorOf(lv)), options.history) : null;
+    const run = history?.reference ?? nonlinear?.cases.get(lc.id) ?? type.run(ctx, lc);
+    if (transient && lc.type === 'seismic' && !history) warnings.push(`Cas ${lc.id}${lc.label ? ` (${lc.label})` : ''} : méthode statique équivalente, calculée en linéaire tous supports actifs ; le solveur temporel ne s’applique qu’à un séisme défini par ses spectres (méthode spectrale).`);
     if (nonlinear?.contacts.length && lc.type === 'forces') warnings.push(`Cas ${lc.id}${lc.label ? ` (${lc.label})` : ''} : forces nodales calculées en linéaire, hors des états du solveur non linéaire (appuis simples bilatéraux, jeux ouverts).`);
     if (lc.type === 'forces' && code) warnings.push(`Cas ${lc.id}${lc.label ? ` (${lc.label})` : ''} : forces nodales non attribuées à un chargement du code (poids, dilatation, séisme), sans effet sur les équations de ${code.label}.`);
     // déplacements et efforts sur supports en repères locaux (déjà combinés pour le séisme)
@@ -39,15 +51,17 @@ export function runAnalysis(model) {
     if (lc.type === 'seismic') {
       // un cas par niveau de critère : même réponse, mise à l'échelle par le coefficient du niveau
       const used = new Set();
-      for (const { lv, info } of verifiedLevels(code, model, seismicLevels(lc))) {
-        const k = Number.isFinite(+lv.factor) && lv.factor !== '' ? +lv.factor : 1;
+      for (const { lv, info } of levels) {
+        const k = factorOf(lv);
         // repère du cas : nom du séisme s'il est donné (ex. S1-SMHV), sinon niveau (S1-B)
         const name = String(lv.name ?? '').trim();
         const suffix = name && !used.has(name) ? name : lv.level;
         used.add(suffix);
-        const scale = (a) => a.map((v) => v * k);
+        // solveur temporel : réponse calculée pour ce coefficient, à reprendre telle quelle
+        const rk = history ? history.at(k) : r;
+        const scale = history ? (a) => a : (a) => a.map((v) => v * k);
         cases.push({
-          ...r,
+          ...rk,
           id: `${lc.id}-${suffix}`,
           label: `${lc.label || type.label}${name ? ` ${name}` : ''} — ${code?.levels || code?.levelsFor || code?.singleLevel ? info.label : `niveau ${lv.level}`} (× ${k})`,
           levelName: name,
@@ -56,18 +70,18 @@ export function runAnalysis(model) {
           factor: k,
           base: lc.id,
           fe: true,
-          u: scale(r.u),
-          elemForces: scale(r.elemForces),
-          elemPlane: scale(r.elemPlane),
-          supportLoads: scale(r.supportLoads),
-          uLocal: scale(r.uLocal),
-          supportLoadsLocal: scale(r.supportLoadsLocal),
+          u: scale(rk.u),
+          elemForces: scale(rk.elemForces),
+          elemPlane: scale(rk.elemPlane),
+          supportLoads: scale(rk.supportLoads),
+          uLocal: scale(rk.uLocal),
+          supportLoadsLocal: scale(rk.supportLoadsLocal),
         });
       }
     } else {
       cases.push({ id: lc.id, label: lc.label || type.label, type: lc.type, level: lc.level, fe: r.fe !== false, ...r });
     }
-    if (r.info?.method === 'spectral' && r.modal) {
+    if ((r.info?.method === 'spectral' || r.info?.method === 'timeHistory') && r.modal) {
       const last = r.modal.modes[r.modal.modes.length - 1];
       if (last && last.freq < (r.info.cutoff ?? 33) && r.modal.modes.length >= (+lc.maxModes || 60)) {
         warnings.push(`${lc.label} : le nombre maximal de modes (${+lc.maxModes || 60}) est atteint avant la fréquence de coupure (${last.freq.toFixed(1)} Hz < ${r.info.cutoff} Hz) ; augmenter le nombre de modes.`);
@@ -110,6 +124,29 @@ export function runAnalysis(model) {
   }
   const configurations = (nonlinear?.configurations ?? []).map(({ id, weight, states, thermal, changes }) => ({ id, weight, states, thermal, changes }));
   return { mesh, sys, dynSys: ctx.dynSys ?? sys, contacts, nonlinear: nonlinear ? { contacts: nonlinear.contacts, states: nonlinear.states, configurations } : null, cases, modal, check, code, warnings, elapsed: Date.now() - t0 };
+}
+
+/**
+ * Réponses sismiques temporelles d'un cas, une par coefficient de niveau. Avec des supports à
+ * contact, la réponse n'est pas proportionnelle au séisme : chaque coefficient est calculé ; sans
+ * contact, un seul calcul est mis à l'échelle. `reference` : calcul du plus grand coefficient.
+ */
+function timeHistoryRuns(ctx, lc, nonlinear, factors, collector = null) {
+  const list = [...new Set(factors.filter((k) => k > 0))].sort((a, b) => b - a);
+  if (!list.length) list.push(1);
+  const runs = new Map();
+  const reference = runTimeHistory(ctx, lc, { nonlinear, factor: list[0], collector });
+  runs.set(list[0], reference);
+  const scaled = (k) => {
+    const c = k / list[0];
+    const scale = (a) => a.map((v) => v * c);
+    return { ...reference, u: scale(reference.u), elemForces: scale(reference.elemForces), elemPlane: scale(reference.elemPlane), supportLoads: scale(reference.supportLoads), uLocal: scale(reference.uLocal), supportLoadsLocal: scale(reference.supportLoadsLocal) };
+  };
+  const at = (k) => {
+    if (!runs.has(k)) runs.set(k, reference.info.contacts.length && k > 0 ? runTimeHistory(ctx, lc, { nonlinear, factor: k, collector }) : scaled(k));
+    return runs.get(k);
+  };
+  return { reference, at };
 }
 
 /**

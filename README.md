@@ -43,7 +43,12 @@ exportables/importables en JSON.
    l'onglet Projet, calcule l'état réel de ces contacts et le frottement des
    supports (poids et dilatation par états ; séisme linéaire, sans frottement).
    Quand un appui décolle ou qu'un jeu se ferme en service, il vérifie aussi les
-   équations du code avec le poids recalculé dans cette configuration.
+   équations du code avec le poids recalculé dans cette configuration. Un
+   troisième solveur, temporel et lui aussi expérimental, remplace en plus
+   l'analyse spectrale par une intégration dans le temps : accélérogrammes
+   artificiels tirés des spectres saisis (nombre de jeux au choix), supports à
+   contact avec leur comportement réel sous séisme (décollement, chocs sur les
+   jeux, fins de course).
 3. **Chargements** : poids (fluide, calorifuge), pression, dilatation, séisme
    (niveaux B, C, D vérifiés avec un coefficient chacun sur le même séisme,
    spectre horizontal commun aux deux directions horizontales et
@@ -119,6 +124,8 @@ src/
              contact.js     supports à contact : raideur par zones, frottement
              nonlinear.js   résolution statique non linéaire (itération sur les zones)
              friction.js    frottement : résolution condensée aux nœuds frottants
+             accelerogram.js accélérogrammes artificiels compatibles avec un spectre
+             transient.js   base réduite (modes + vecteurs de Ritz), intégration HHT-α à contacts
   loads/                    types de chargement (registre)
              weight.js  pressure.js  thermal.js  seismic.js
   codes/                    codes de vérification (registre)
@@ -126,6 +133,7 @@ src/
              moment-family.js  shared.js  common.js
   analysis.js               orchestration (utilisable hors navigateur)
   nonlinear.js              calcul statique non linéaire par états (expérimental)
+  transient.js              séisme temporel (expérimental) ; transient-worker.js : tâche de fond
   ui/                       vue 3D canvas, panneaux, résultats, note de calcul,
                             formules (math.js)
 tests/                      validation analytique et non-régression

@@ -3,7 +3,7 @@
 import { fmt } from '../core/units.js';
 import { components } from '../components/index.js';
 import { SUPPORT_KINDS, SNUBBER_DIRS } from '../components/support.js';
-import { displayCases, modalSums, contactRows, configurationTexts } from './results.js';
+import { displayCases, modalSums, contactRows, configurationTexts, timeHistorySummary } from './results.js';
 import { spectrumFor, seismicLevels } from '../loads/seismic.js';
 import { codes } from '../codes/index.js';
 import { coveredText } from '../codes/common.js';
@@ -37,7 +37,7 @@ export function buildReport(state, snapshot) {
         ['Tolérance de fabrication et corrosion', m.settings.allowances ? 'prises en compte (épaisseur minimale)' : 'non prises en compte'],
         ['Épaisseur minimale (pression seule)', m.settings.checkThickness ? `vérifiée${r?.code?.thickness ? ` (${r.code.thickness.ref})` : ''}` : 'non vérifiée'],
         ['Supports', 'Linéaires bilatéraux, rigidité de pénalité 10¹⁰ N/mm / 10¹⁴ N·mm/rad'],
-        ['Solveur', m.settings.solver === 'nonlinear' ? `Non linéaire (expérimental) : poids et dilatation calculés par états, avec recherche de l’état des contacts (appuis simples, jeux, butées) ; ${m.components.some((c) => c.type === 'support' && +String(c.friction ?? '').replace(',', '.') > 0) ? 'frottement des supports (force opposée au déplacement depuis la position de montage)' : 'sans frottement'} ; séisme linéaire, tous supports actifs` : 'Linéaire'],
+        ['Solveur', m.settings.solver === 'nonlinear' || m.settings.solver === 'transient' ? `${m.settings.solver === 'transient' ? 'Temporel' : 'Non linéaire'} (expérimental) : poids et dilatation calculés par états, avec recherche de l’état des contacts (appuis simples, jeux, butées) ; ${m.components.some((c) => c.type === 'support' && +String(c.friction ?? '').replace(',', '.') > 0) ? 'frottement des supports (force opposée au déplacement depuis la position de montage)' : 'sans frottement'} ; ${m.settings.solver === 'transient' ? 'séisme intégré dans le temps sous des accélérogrammes artificiels compatibles avec les spectres, supports à contact avec leur loi réelle, sans frottement' : 'séisme linéaire, tous supports actifs'}` : 'Linéaire'],
         ['Code', r?.code?.label ?? m.code.id],
         // paramètres déclarés par le code, avec leur libellé (les clés obsolètes
         // d'anciens projets ne sont pas reprises)
@@ -81,7 +81,8 @@ export function buildReport(state, snapshot) {
     parts.push('<h2>4. Résultats</h2>');
     if (r.nonlinear) {
       const st = r.nonlinear.states;
-      parts.push('<h3>État des contacts (solveur non linéaire, expérimental)</h3>');
+      const history = r.cases.filter((c) => c.info?.method === 'timeHistory');
+      parts.push(`<h3>État des contacts${history.length ? ' avant séisme (solveur temporel, expérimental)' : ' (solveur non linéaire, expérimental)'}</h3>`);
       parts.push(`<p class="meta">États calculés : ${esc(st.map((x) => `${x.name} (${x.iterations} itération${x.iterations > 1 ? 's' : ''})`).join(', '))}. Le cas de poids est l’état froid ; chaque cas de dilatation est la différence entre l’état de service et l’état « poids seul » au même module.</p>`);
       if (r.nonlinear.contacts.length) parts.push(table(['Support', 'Contact', ...st.map((x) => x.name)], contactRows(r)));
       else parts.push('<p>Aucun support à contact : résultats identiques à ceux du solveur linéaire.</p>');
@@ -89,6 +90,15 @@ export function buildReport(state, snapshot) {
       if (cfg.length) {
         parts.push('<p class="meta">Le supportage change entre l’état froid et le service : les équations du code où le poids intervient sont vérifiées aussi avec le poids recalculé dans la configuration de service (contacts figés, effets thermiques exclus, sans frottement).</p>');
         parts.push(`<ul>${cfg.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`);
+      }
+      for (const c of history) {
+        const th = timeHistorySummary(r, c);
+        parts.push(`<h3>${esc(th.title)}</h3>`);
+        parts.push(`<p class="meta">${esc(th.text)}</p>`);
+        parts.push(table(th.directionHead, th.directions));
+        parts.push(`<p class="meta">${esc(th.directionNote)}</p>`);
+        parts.push(`<p class="meta">${esc(th.base)}</p>`);
+        if (th.contacts.length) parts.push(table(th.contactHead, th.contacts));
       }
     }
     if (r.warnings.length) parts.push(`<ul class="warn">${r.warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>`);

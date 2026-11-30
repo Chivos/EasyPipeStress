@@ -58,13 +58,37 @@ séisme restent ouverts.
 
 Non traités (pas de déplacements imposés sismiques, pas de spectres multiples).
 
-### 3 bis. Analyse sismique temporelle — évolution
+### 3 bis. Analyse sismique temporelle — réalisé (solveur temporel, expérimental), points ouverts
 
-L'application ne fait que de l'analyse spectrale et du statique équivalent. Le
-traitement rigoureux des jeux sous séisme demande une analyse temporelle
-linéaire par morceaux (méthode ADAMOS de PIPESTRESS : modes réévalués à chaque
-choc ou relâchement), avec des accélérogrammes en donnée d'entrée. Non prévue
-dans le découpage du solveur non linéaire (point 12).
+Réalisé : troisième solveur, au choix dans l'onglet Projet (THEORIE § 8). Poids
+et dilatation par états comme le solveur non linéaire ; séisme intégré dans le
+temps sous des accélérogrammes artificiels compatibles avec les spectres du
+cas, supports à contact avec leur loi réelle, sans frottement. Les solveurs
+linéaire et non linéaire ne sont pas modifiés.
+
+Points ouverts, à trancher à l'usage :
+
+1. **Validation externe.** Aucune comparaison avec un autre logiciel (méthode
+   ADAMOS de PIPESTRESS) : elle demanderait un jeu de données avec cartes de
+   jeux et fichiers d'accélérogrammes, et les mêmes accélérogrammes des deux
+   côtés. Le solveur ne sait pas lire d'accélérogramme imposé ; c'est le
+   préalable à cette comparaison.
+2. **États de départ.** Le séisme part de chaque état statique (froid,
+   service) et l'enveloppe est gardée. À confirmer : ne partir que de l'état de
+   service diviserait le temps de calcul par deux.
+3. **Raideur de contact des supports rigides** : 1,75·10⁶ N/mm sous séisme
+   (THEORIE § 8.2). L'effort de choc en dépend directement. À confirmer, ou à
+   remplacer par une valeur saisie dans le projet.
+4. **Variation de l'effort de dilatation sous séisme.** Quand un jeu fermé par
+   la dilatation se rouvre pendant le séisme, la variation d'effort qui en
+   résulte est comptée dans la réponse sismique, donc dans l'éq. (10) : c'est
+   majorant. La séparer demanderait de garder les signes.
+5. **Nombre de jeux et règle de dépouillement.** Trois jeux et valeur la plus
+   défavorable par défaut : sur un modèle linéaire, le résultat dépasse le
+   calcul spectral de 5 à 25 %. Sept jeux (moyenne) ramènent l'écart à quelques
+   pour-cent, pour un temps de calcul plus que doublé.
+6. **Temps de calcul.** 2 à 10 s pour les exemples, 12 s pour le collecteur
+   (coupure à 100 Hz, deux états de départ, trois jeux en parallèle).
 
 ### 3 ter. Cumul CQC et masse manquante : écart avec PIPESTRESS — à vérifier
 
@@ -301,7 +325,7 @@ Options :
 
 Sans modification tant que le choix n'est pas fait.
 
-### 12 ter. Support à ressort en butée sous séisme — à décider
+### 12 ter. Support à ressort en butée sous séisme — traité par le solveur temporel
 
 Constat. En statique, le solveur non linéaire arrête un support variable ou
 constant sur ses fins de course (butée rigide, effort repris affiché). En
@@ -309,36 +333,21 @@ séisme, il n'en tient pas compte : l'analyse spectrale est linéaire, le suppor
 y reste un ressort de raideur k (sans raideur pour un support constant), qu'il
 soit déjà en butée en service ou que le déplacement sismique lui fasse
 atteindre sa butée. Un avertissement le signale (« Course de support à ressort
-dépassée sous séisme »), sans effet sur les résultats. Vérifié sur le
-collecteur : avec une course de 6 mm, V2 est en butée basse en service
-(9,1 kN sur la butée) et son effort sismique reste celui du ressort libre
-(276 N).
+dépassée sous séisme »), sans effet sur les résultats.
 
-Ce qu'une analyse spectrale ne peut pas faire : suivre un support qui change
-d'état pendant le séisme (chocs, butée à un seul sens). C'est le domaine de
-l'analyse temporelle non linéaire (point 3 bis), non prévue.
+Réponse retenue : le solveur temporel (point 3 bis), où les fins de course sont
+des contacts comme les autres. Vérifié sur le collecteur avec une course de
+6 mm : V2 est en butée basse en service (9,1 kN sur la butée) ; son effort
+sismique passe de 276 N (ressort seul, solveur non linéaire) à 3,5 kN (butée
+active, solveur temporel), soit 12,1 kN au plus sur la butée, et
+l'avertissement disparaît.
 
-Ce qui est faisable dans le cadre spectral, par ordre de coût :
-
-1. **Support déjà en butée en service** : le compter bloqué en séisme (blocage
-   vertical rigide dans le système dynamique), comme les jeux fermés et les
-   appuis simples, qui y sont déjà comptés actifs. C'est une mise en cohérence
-   plus qu'une évolution.
-2. **Butée atteinte sous séisme** (déplacement de service ± déplacement
-   sismique supérieur à la course) : second calcul spectral avec les supports
-   concernés bloqués, et enveloppe des deux calculs (support libre, support
-   bloqué) pour les efforts, les contraintes et les réactions. C'est
-   l'alternative déjà notée au point 12 pour les supports sous séisme.
-3. Analyse temporelle avec contacts : seule réponse exacte, hors du périmètre
-   actuel.
-
-Limites des options 1 et 2 : la butée est prise dans les deux sens (une butée
-basse retient aussi vers le haut), l'effet de choc n'est pas représenté, et
-l'enveloppe peut être nettement majorante sur la réaction du support.
-
-À décider : mettre en œuvre l'option 1, l'option 2, ou s'en tenir à
-l'avertissement en considérant qu'un support à ressort qui atteint sa butée
-sous séisme est d'abord un défaut de choix du support (course insuffisante).
+Le solveur non linéaire reste inchangé (ressort libre sous séisme, avec
+avertissement). Les deux mises en cohérence envisagées dans le cadre spectral
+— compter bloqué un support déjà en butée en service ; enveloppe de deux
+calculs spectraux, support libre puis bloqué — ne sont pas mises en œuvre :
+à reprendre seulement si le temps de calcul du solveur temporel se révélait
+gênant.
 
 ## Validation
 

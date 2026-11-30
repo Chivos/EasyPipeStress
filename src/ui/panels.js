@@ -18,6 +18,7 @@ import { fmt } from '../core/units.js';
 import { splitPipe, proposeLabels, SPLIT_TOL } from '../core/edit.js';
 import { showModal } from './results.js';
 import { mathNode, mathTextNode } from './math.js';
+import { TRANSIENT } from '../transient.js';
 
 const section = (title, ...content) => h('section', { class: 'card' }, h('h3', {}, title), ...content);
 // Texte d'aide : masqué par défaut, affiché par le bouton (i) du titre qui le précède (tuckHelp).
@@ -120,10 +121,23 @@ function projectPanel(app) {
       key: 'solver',
       label: 'Solveur',
       type: 'select',
-      options: () => ['linear', 'nonlinear'],
-      optionLabel: (v) => (v === 'nonlinear' ? 'non linéaire — expérimental (appuis posés, jeux, butées, frottement)' : 'linéaire (par défaut)'),
-      title: 'Linéaire : les supports à contact reçoivent une hypothèse, contrôlée après calcul et signalée si elle est en défaut. Non linéaire (expérimental) : le poids et la dilatation sont calculés par états, avec recherche de l’état des contacts — appui simple qui décolle, jeu qui se ferme, butée d’un support à ressort. Le frottement des supports (coefficient μ, réglages avancés des supports) n’est pris en compte que par ce solveur. Le séisme reste linéaire, tous supports actifs, sans frottement.',
+      options: () => ['linear', 'nonlinear', 'transient'],
+      optionLabel: (v) => (v === 'nonlinear' ? 'non linéaire — expérimental (appuis posés, jeux, butées, frottement)' : v === 'transient' ? 'temporel — expérimental (non linéaire, séisme par accélérogrammes)' : 'linéaire (par défaut)'),
+      title:
+        'Linéaire : les supports à contact reçoivent une hypothèse, contrôlée après calcul et signalée si elle est en défaut. Non linéaire (expérimental) : le poids et la dilatation sont calculés par états, avec recherche de l’état des contacts — appui simple qui décolle, jeu qui se ferme, butée d’un support à ressort. Le frottement des supports (coefficient μ, réglages avancés des supports) n’est pris en compte que par ce solveur. Le séisme reste linéaire, tous supports actifs, sans frottement. ' +
+        'Temporel (expérimental) : poids et dilatation comme le solveur non linéaire ; le séisme n’est plus spectral, il est intégré dans le temps sous des accélérogrammes artificiels compatibles avec les spectres saisis, chaque support à contact gardant son comportement réel (appui qui décolle, jeu qui se ferme, butée de support à ressort), sans frottement. Calcul nettement plus long.',
     },
+    // nombre de jeux d'accélérogrammes : demandé seulement avec le solveur temporel
+    ...(m.settings.solver === 'transient'
+      ? [
+          {
+            key: 'accelerograms',
+            label: 'Nombre de jeux d’accélérogrammes',
+            type: 'number',
+            title: 'Chaque jeu comprend trois accélérogrammes indépendants (un par direction), appliqués ensemble. Trois jeux au minimum. Moins de sept jeux : la valeur la plus défavorable est retenue ; sept ou plus : la moyenne des maxima.',
+          },
+        ]
+      : []),
     {
       key: 'thermalModulus',
       label: 'Module d’Young de la dilatation',
@@ -153,7 +167,7 @@ function projectPanel(app) {
         { focusPrefix: 'meta' },
       ),
     ),
-    section('Paramètres de calcul', fieldForm(settingsFields, m.settings, (k, v) => set((mm) => (mm.settings[k] = v)), { model: m, focusPrefix: 'settings' })),
+    section('Paramètres de calcul', fieldForm(settingsFields, { ...m.settings, accelerograms: m.settings.accelerograms ?? TRANSIENT.count }, (k, v) => set((mm) => (mm.settings[k] = v)), { model: m, focusPrefix: 'settings' })),
     section(
       'Coordonnées imposées',
       help('Les coordonnées des autres nœuds sont déduites des DX, DY, DZ des tubes. Un nœud de chaque réseau non connexe doit être positionné (à défaut, il est placé à l’origine).'),
