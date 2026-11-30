@@ -518,3 +518,49 @@ test('modes propres affichés : ceux du calcul, un jeu par état de départ du s
   assert.deepEqual(modalSetsOf(th).map((x) => x.prefix), ['']);
   th.modal.modes.forEach((md, k) => near(md.freq, lin.modal.modes[k].freq, 1e-9, `mode ${k + 1}`));
 });
+
+test('support à ressort avec fins de course : butée atteinte sous séisme temporel', async () => {
+  const { supportPoint, pointResults } = await import('../src/ui/results.js');
+  // tuyau de 6 m ancré en 10, tenu en 20 par un support variable réglé sur le poids porté, course de ±0,5 mm
+  const model = (solver) => {
+    const m = beam({ tip: 'clamp', zpa: 1, solver });
+    const k = m.components.findIndex((c) => c.type === 'support' && c.label === 'A');
+    m.components[k] = { ...m.components[k], kind: 'variable', stiffness: 50, preload: 1013, travelUp: 0.5, travelDown: 0.5 };
+    return normalizeModel(ensureIds(m));
+  };
+  const r = runAnalysis(model('transient'));
+  const k = support(r, 'A'), node = r.mesh.supports[k].node;
+  const stop = r.nonlinear.contacts.findIndex((c) => c.kind === 'stop' && c.support === k);
+  assert.ok(stop >= 0);
+  assert.equal(r.nonlinear.states[0].contacts[stop].status, 'free');
+  const W = r.cases.find((c) => c.id === 'W'), S = r.cases.find((c) => c.type === 'seismic');
+  const info = S.info.contacts.find((c) => c.index === stop);
+  assert.equal(info.kind, 'stop');
+  assert.ok(info.changes >= 2, `butée atteinte et quittée (${info.changes} changements d’état)`);
+  assert.ok(info.rigid && info.stiffness === TRANSIENT.contactStiffness);
+  assert.ok(info.maxForce > 500, `effort sur la butée ${info.maxForce} N`);
+  // le déplacement total s'arrête sur la butée, à l'écrasement de celle-ci près
+  const { lo, hi } = S.extremes[0];
+  const down = W.u[node * 6 + 2] + lo.u[node * 6 + 2], up = W.u[node * 6 + 2] + hi.u[node * 6 + 2];
+  const crush = info.maxForce / TRANSIENT.contactStiffness;
+  assert.ok(down < -0.5 && down > -0.5 - 1.02 * crush - 1e-9, `déplacement vers le bas ${down} mm pour une course de 0,5 mm`);
+  assert.ok(up < 0.5 + 1.02 * crush + 1e-9, `déplacement vers le haut ${up} mm`);
+  // effort total sur le support au moment du choc le plus fort : celui de la butée, plus (butée basse) ou
+  // moins (butée haute) celui du ressort, qui reste voisin de sa précharge
+  const heaviest = Math.max(-(W.supportLoads[k * 6 + 2] + lo.supportLoads[k * 6 + 2]), W.supportLoads[k * 6 + 2] + hi.supportLoads[k * 6 + 2]);
+  assert.ok(Math.abs(heaviest - info.maxForce) < 1013 + 50 * 0.6 + 5, `effort total ${heaviest} N pour ${info.maxForce} N sur la butée`);
+  const table = pointResults(r, supportPoint(r, k).values);
+  near(table.combos.find((row) => row.label === 'W+S1-C (min)').vals[8], down, 1e-12, 'tableau : déplacement vertical minimal');
+  // texte du support : le séisme temporel n'y est plus décrit comme « support compté actif »
+  const text = supportPoint(r, k).subtitle;
+  assert.match(text, /Sous séisme calculé dans le temps, chaque contact garde sa loi/);
+  assert.match(text, /S1-C : butées \d+ changement\(s\) d’état, effort maximal du contact \d+ N \(raideur de contact 1750000 N\/mm\)/);
+  assert.doesNotMatch(text, /compté actif/);
+  // solveur non linéaire (séisme spectral) : la course est dépassée sans que la butée agisse, et c'est signalé
+  const nl = runAnalysis(model('nonlinear'));
+  const sn = nl.cases.find((c) => c.type === 'seismic');
+  assert.ok(sn.u[node * 6 + 2] > 0.5 + 0.2, `déplacement sismique spectral ${sn.u[node * 6 + 2]} mm, butée ignorée`);
+  assert.ok(nl.warnings.some((w) => /Course de support à ressort dépassée sous séisme/.test(w)));
+  assert.match(supportPoint(nl, k).subtitle, /Sous séisme, le support est compté actif/);
+  assert.ok(!r.warnings.some((w) => /Course de support à ressort dépassée sous séisme/.test(w)));
+});

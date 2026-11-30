@@ -970,7 +970,21 @@ function contactText(r, k) {
     const kinds = { ...CONTACT_KINDS, stop: 'butées' };
     const j = (r.nonlinear.states[0]?.friction ?? []).findIndex((f) => f.support === k);
     const rub = j >= 0 ? ` ; frottement μ = ${fmt(r.nonlinear.states[0].friction[j].mu, 2)} : ${r.nonlinear.states.map((st) => `${frictionStateText(st.friction[j])} sous ${st.name}`).join(', ')}` : '';
-    return ` Solveur non linéaire — ${mine.map(({ c, i }) => `${contactKindText(c, kinds)} : ${r.nonlinear.states.map((st) => `${contactStateText(c, st.contacts[i])} sous ${st.name}`).join(', ')}`).join(' ; ')}${rub}. Sous séisme, le support est compté actif${j >= 0 ? ', sans frottement' : ''}.`;
+    const statics = `${mine.map(({ c, i }) => `${contactKindText(c, kinds)} : ${r.nonlinear.states.map((st) => `${contactStateText(c, st.contacts[i])} sous ${st.name}`).join(', ')}`).join(' ; ')}${rub}`;
+    // solveur temporel : sous séisme, chaque contact garde sa loi (butée atteinte, jeu fermé, appui décollé)
+    const runs = [...new Set(r.cases.filter((c) => c.info?.method === 'timeHistory').map((c) => c.info))];
+    if (runs.length) {
+      // un calcul par coefficient de niveau : les niveaux de même coefficient sont cités ensemble
+      const seismic = runs.map((info) => {
+        const ids = r.cases.filter((c) => c.info === info).map((c) => c.id).join(', ');
+        const what = info.contacts
+          .filter((x) => mine.some(({ i }) => i === x.index))
+          .map((x) => `${kinds[x.kind]} ${x.changes ? `${x.changes} changement(s) d’état` : 'sans changement d’état'}, effort maximal du contact ${fmt(x.maxForce, 0)} N${x.rigid ? ` (raideur de contact ${fmt(x.stiffness, 0)} N/mm)` : ''}`);
+        return `${ids} : ${what.join(' ; ')}`;
+      });
+      return ` États statiques — ${statics}. Sous séisme calculé dans le temps, chaque contact garde sa loi, sans frottement — ${seismic.join(' ; ')}.`;
+    }
+    return ` Solveur non linéaire — ${statics}. Sous séisme, le support est compté actif${j >= 0 ? ', sans frottement' : ''}.`;
   }
   const sup = r.mesh.supports[k];
   const springs = r.mesh.springs.filter((s) => s.support === k && s.dynamicOnly);
