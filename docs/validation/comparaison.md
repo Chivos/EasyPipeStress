@@ -225,7 +225,7 @@ La base linéaire (cas 1, cas 2, modal) est celle du § 2 : seuls les états non
 
 ## 4. Jeu de données `nl-jeux-seisme.fre`
 
-Le calcul s’est arrêté sur une erreur d’ordre des cartes d’analyse (ordre imposé : `FREQ`, `LCAS`, `NCAS`, `RCAS`, `CCAS`, `CSTR`, puis `SPEC` ; jeu de données corrigé depuis). L’analyse modale avait déjà tourné : elle confirme l’essai 3 de la fiche (module à 300 °C, quatre supports actifs dans les deux sens). Les essais 1 et 2 restent à comparer.
+Les deux premières exécutions se sont arrêtées sur l’ordre des cartes d’analyse (ordre imposé : `FREQ`, `LCAS`, `NCAS`, `RCAS`, `CCAS`, `CSTR`, puis `SPEC`), après l’analyse modale, dont les fréquences sont rappelées ici. Le calcul complet a tourné depuis : sa comparaison, valeur par valeur, est dans `comparaison-jeux-seisme.md`.
 
 ### Fréquences propres — module à 300 °C, quatre supports bilatéraux
 

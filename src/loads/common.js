@@ -1,16 +1,27 @@
 // Outils partagés par les types de chargement.
 
 import { rotateToLocal, uniformLoadEquivalent } from '../fem/beam3d.js';
+import { elementNodalMasses } from '../fem/system.js';
 import { localResponses, planeMoments } from '../core/frames.js';
 
 /**
  * Charges dues à un champ d'accélération uniforme a (mm/s², repère global) :
  * charge répartie m·a sur chaque élément et forces m·a aux masses ponctuelles.
+ * Réglage settings.bodyLoads = 'lumped' (sans saisie dans l'interface, pour les comparaisons) :
+ * la charge de chaque élément est concentrée pour moitié à ses deux nœuds, sans moment
+ * d'encastrement, comme les masses du calcul dynamique. C'est l'option par défaut de certains
+ * logiciels de référence ; la charge répartie, exacte, reste le calcul normal.
  * @param parts quelles masses linéiques prendre en compte { metal, fluid, insul }
  */
 export function bodyForceLoads(sys, a, parts = { metal: true, fluid: true, insul: true }) {
   const { mesh, n } = sys;
   const F = new Float64Array(n);
+  if (mesh.lumpedLoads) {
+    const m = elementNodalMasses(mesh, parts);
+    for (let i = 0; i < mesh.nodes.length; i++) for (let d = 0; d < 3; d++) F[i * 6 + d] = m[i * 6 + d] * a[d];
+    if (parts.points !== false) for (const pm of mesh.pointMasses) for (let d = 0; d < 3; d++) F[pm.node * 6 + d] += pm.m * a[d];
+    return { F, elemEq: mesh.elements.map((e) => uniformLoadEquivalent([0, 0, 0], e.L)) };
+  }
   const elemEq = mesh.elements.map((e) => {
     const mpl = (parts.metal ? e.mpl.metal : 0) + (parts.fluid ? e.mpl.fluid : 0) + (parts.insul ? e.mpl.insul : 0);
     // la masse portée par la longueur d'arc est répartie sur la corde

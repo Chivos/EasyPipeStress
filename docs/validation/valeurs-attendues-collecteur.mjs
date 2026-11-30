@@ -15,6 +15,7 @@ import { normalizeModel } from '../../src/core/model.js';
 import { nonlinearHeader } from '../../src/core/examples.js';
 import { pipeSection } from '../../src/core/sections.js';
 import { runAnalysis } from '../../src/analysis.js';
+import { serviceState } from './comparaison-listings.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const K_E = 203 / 184; // E à 20 °C / E à 300 °C (P265GH)
@@ -305,10 +306,11 @@ function compute() {
   const model = normalizeModel(nonlinearHeader());
   const r = runAnalysis(model);
   const cases = Object.fromEntries(r.cases.map((c) => [c.id, c]));
-  const sum = (a, b) => a.map((v, i) => v + b[i]);
   const cold = cases.W;
-  // l'application rend le cas de dilatation comme la différence des deux états
-  const service = { u: sum(cold.u, cases.T1.u), elemForces: sum(cold.elemForces, cases.T1.elemForces), supportLoads: sum(cold.supportLoads, cases.T1.supportLoads) };
+  // état de service réel : poids + dilatation au module à chaud. Le cas de dilatation de
+  // l'application est cet état moins le poids seul calculé au même module ; l'ajouter au cas de
+  // poids à froid ne redonnerait pas les déplacements de service.
+  const service = serviceState(model, r);
   // base linéaire : supports bilatéraux sans jeu ni frottement (cas LCAS)
   const lm = nonlinearHeader({ friction: '' });
   lm.settings.solver = 'linear';
