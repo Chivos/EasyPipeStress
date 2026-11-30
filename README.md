@@ -183,9 +183,10 @@ Unités internes : mm, N, MPa, tonne, s (cohérentes). Saisies en kg et kg/m³.
 `npm test` compare le solveur à des solutions analytiques (console, effort
 thermique bridé, dilatation libre, fréquence propre, oscillateur sous spectre
 plat, masse manquante, coefficients CQC, facteurs de coude) et vérifie les
-équilibres globaux sur l'exemple. Le cœur du solveur temporel est comparé à
-trois cas de validation documentés de Code_Aster (chocs sur butée, impact de
-poutres). Voir [docs/THEORIE.md](docs/THEORIE.md).
+équilibres globaux sur l'exemple. Le solveur temporel est comparé à trois cas de validation documentés de
+Code_Aster (chocs sur butée, impact de poutres) et à deux références publiées
+de poutres à butées ; le solveur non linéaire, à une solution exacte de
+contact de poutre. Voir [docs/THEORIE.md](docs/THEORIE.md).
 
 ## Avertissement
 

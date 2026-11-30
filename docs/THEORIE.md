@@ -653,7 +653,10 @@ dans le plan / hors plan d'un coude, admissibles (1a)/(1b), f_a et rapport
 E_h/E_c, coefficients k, tableau C3.2.6-1 et méthode alternative du CODETI. Les cas de la littérature (`tests/reference.test.mjs`) sont rejoués à
 chaque exécution : NUREG/CR-1677 problèmes 1, 2 et 5, ligne BM3, SDLL14, listings des cinq jeux de données de `docs/validation/` ; les exemples 1
 et 2 de l'annexe S de l'ASME B31.3-2012 le sont dans `tests/sustained.test.mjs`. Le solveur temporel a ses
-propres contrôles (`tests/transient.test.mjs`, § 8.6).
+propres contrôles (`tests/transient.test.mjs`, § 8.6). Le solveur statique non
+linéaire est contrôlé sur la solution exacte d'une console plaquée sur un
+support rigide par son poids, avec 120 butées à jeu (Bosten et al. 2023,
+`tests/contact-references.test.mjs`).
 
 ### 5.4 Avertissements de validité
 
@@ -1196,6 +1199,13 @@ Tests automatiques (`tests/transient.test.mjs`) :
   déplacements tabulés à 0,8 %), barre libre lancée contre une barre
   encastrée (SDNL111, solution exacte des ondes à 0,4 % du plus grand
   déplacement) ;
+- base réduite et contacts sur deux références publiées, rejouées sur des
+  modèles de poutres (`tests/contact-references.test.mjs`) : poutre encastrée
+  heurtant un appui élastique à mi-portée (Salmon, Verma et Youtsos 1985 :
+  effort de choc à 0,1 % et moment à 0,3 % de la solution exacte pour
+  k = 10⁴), console à butées à jeu sous accélération du sol (problème d'essai
+  de la méthode des pseudo-forces, repris dans BNL-66292 : déplacements dans
+  la précision de lecture de la courbe de référence) ;
 - calcul en deux temps (tâches de fond) identique au calcul direct ;
 - mouvement enregistré : images dans l'ordre du temps, déplacement de départ
   de chaque contact égal à celui de l'état statique ; à chaque instant rejoué,
@@ -1210,6 +1220,11 @@ Tests automatiques (`tests/transient.test.mjs`) :
   `docs/validation/pistes-solveur-temporel.md`.
 - Les accélérogrammes sont artificiels ; des accélérogrammes réels ou imposés
   ne peuvent pas être fournis.
+- Pour un appui extrêmement raide, la base réduite surestime le moment de
+  flexion au point de choc : sur le cas de Salmon à k = 10⁶ (vingt fois la
+  raideur de contact d'un support rigide), 10 % avec 12 vecteurs de Ritz,
+  alors que l'effort de choc reste à 3 %. À k = 10⁴ les deux sont exacts à
+  moins de 1 %.
 - Un problème à chocs est sensible aux détails du calcul : deux calculs
   également légitimes (bases différentes, pas différents) s'écartent de
   quelques pour-cent sur les maxima. C'est la raison d'être des jeux multiples.

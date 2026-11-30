@@ -70,7 +70,9 @@ Points ouverts, à trancher à l'usage :
 
 1. **Validation externe.** Le cœur du solveur est comparé à trois cas
    documentés de Code_Aster (masse-ressort avec choc, masse-ressort à jeu sous
-   accélération d'appui, impact de deux poutres). Sur une tuyauterie, aucune
+   accélération d'appui, impact de deux poutres), et la base réduite à deux
+   références publiées sur des poutres (choc sur appui élastique de Salmon,
+   console à butées de la méthode des pseudo-forces). Sur une tuyauterie, aucune
    comparaison avec un autre logiciel (méthode ADAMOS de PIPESTRESS) : elle
    demanderait un jeu de données avec cartes de jeux et fichiers
    d'accélérogrammes, et les mêmes accélérogrammes des deux côtés. Le solveur
