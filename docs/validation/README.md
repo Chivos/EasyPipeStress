@@ -28,6 +28,7 @@ ouvert : le cumul CQC avec masse manquante du séisme du collecteur (1,5 %).
 | `comparaison-collecteur.md`, `comparaison-jeux-seisme.md` | Comparaison complète de ces deux cas : chaque valeur du listing face au calcul normal et au calcul dans la même discrétisation |
 | `comparaison-listings.mjs` | Script qui réécrit ces deux fiches : `node docs/validation/comparaison-listings.mjs` |
 | `comparaison.md` | Résultats de la comparaison : valeurs des listings du logiciel de comparaison, valeurs de l'application, écarts et leur origine |
+| `pistes-solveur-temporel.md` | Solveur temporel : cas de Code_Aster reproduits (tests automatiques), préalable et pistes de comparaison à explorer |
 | `comparaison.mjs` | Script qui réécrit cette fiche (`node docs/validation/comparaison.mjs`) ; contient les valeurs relevées dans les listings et le calcul « poids concentré aux points de masse » |
 
 Le modèle jumeau est l'exemple « Cas non linéaire – appui qui décolle, jeu

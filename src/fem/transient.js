@@ -140,13 +140,15 @@ const RECORDS = 4;
  * @param onStep     (q, dP) appelée à chaque état enregistré (coordonnées, écarts d'effort ΔP des
  *                   contacts) : fin de chaque pas courant, points réguliers des intervalles à pas
  *                   fin, instant du pic d'effort de chaque contact
+ * @param initial    { q, v } facultatif : coordonnées et vitesses à t = 0 (défaut : repos). L'accélération
+ *                   initiale est alors celle qui équilibre l'état donné.
  * @param onFrame    (q, total, t) facultative, pour rejouer le mouvement : coordonnées et effort
  *                   total de chaque contact à l'instant t, tous les `frameStride` pas courants et
  *                   un pas fin sur deux pendant les changements d'état (ordre chronologique)
  * @returns {{ steps, fineSteps, refined, iterations, unconverged, changes: number[], maxForce: number[] }}
  *          changes : changements d'état par contact ; maxForce : plus grand effort total par contact
  */
-export function integrate({ omega, xi, gamma, acc, contacts, dt, steps, substeps = 1, alpha = HHT_ALPHA, onStep, onFrame = null, frameStride = 1 }) {
+export function integrate({ omega, xi, gamma, acc, contacts, dt, steps, substeps = 1, alpha = HHT_ALPHA, onStep, onFrame = null, frameStride = 1, initial = null }) {
   const m = omega.length;
   const nc = contacts.length;
   const gam = 0.5 - alpha, beta = ((1 - alpha) * (1 - alpha)) / 4;
@@ -317,6 +319,22 @@ export function integrate({ omega, xi, gamma, acc, contacts, dt, steps, substeps
   };
   load(0, pA);
   pOld.set(pA);
+  if (initial) {
+    // départ hors du repos : état des contacts et accélération cohérents avec q₀ et q̇₀
+    if (initial.q) q.set(initial.q);
+    if (initial.v) v.set(initial.v);
+    for (let c = 0; c < nc; c++) {
+      let d = contacts[c].d0;
+      for (let i = 0; i < m; i++) d += psi[c][i] * q[i];
+      zone[c] = zoneOf(contacts[c].law, d);
+      const o = c * 5 + zone[c];
+      total[c] = bk[o] * d + bf[o];
+      dF[c] = total[c] - contacts[c].f0 - k0[c] * (d - contacts[c].d0);
+      if (dF[c] !== 0) for (let i = 0; i < m; i++) fc[i] += psi[c][i] * dF[c];
+      maxForce[c] = Math.max(maxForce[c], Math.abs(total[c]));
+    }
+    for (let i = 0; i < m; i++) acl[i] = pA[i] - cc[i] * v[i] - kk[i] * q[i] - fc[i];
+  }
   // sauvegarde de l'état avant un pas courant, pour le reprendre à pas fin
   const keep = { q: new Float64Array(m), v: new Float64Array(m), acl: new Float64Array(m), fc: new Float64Array(m), dF: new Float64Array(nc), total: new Float64Array(nc), zone: new Int8Array(nc) };
   const save = () => (keep.q.set(q), keep.v.set(v), keep.acl.set(acl), keep.fc.set(fc), keep.dF.set(dF), keep.total.set(total), keep.zone.set(zone));
