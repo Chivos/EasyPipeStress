@@ -522,7 +522,7 @@ export function contactStateText(c, st) {
 /** Libellé du frottement d'un support dans un état calculé : glissement (force à la limite) ou adhérence. */
 export function frictionStateText(f) {
   const N = (v) => `${fmt(Math.abs(v), 0)} N`;
-  if (!f.active) return 'sans objet (support inactif)';
+  if (!f.active) return 'sans objet (contact inactif)';
   if (!(f.limit > 1e-6)) return 'nul (support déchargé)';
   return f.slip ? `glisse (${N(f.force)}, ${fmt(f.delta, 2)} mm)` : `adhère (${N(f.force)} pour ${N(f.limit)} admis)`;
 }
@@ -555,8 +555,10 @@ export function contactRows(r) {
     row.changed = new Set(st).size > 1 || st.some((x) => ['lifted', 'closedPlus', 'closedMinus', 'stopHigh', 'stopLow'].includes(x));
     return row;
   });
+  // un frottement par contact frottant : la nature du contact est précisée quand le support en a plusieurs
+  const several = (f) => states[0].friction.filter((x) => x.support === f.support).length > 1;
   (states[0]?.friction ?? []).forEach((f0, j) => {
-    const row = [name(f0.support), `frottement μ = ${fmt(f0.mu, 2)}`, ...states.map((st) => frictionStateText(st.friction[j]))];
+    const row = [name(f0.support), `frottement μ = ${fmt(f0.mu, 2)}${several(f0) ? ` — ${contactKindText(contacts[f0.contact])}` : ''}`, ...states.map((st) => frictionStateText(st.friction[j]))];
     row.changed = states.some((st) => st.friction[j].active && st.friction[j].slip && st.friction[j].limit > 1e-6);
     rows.push(row);
   });
@@ -979,8 +981,10 @@ function contactText(r, k) {
     const snub = r.mesh.springs.some((s) => s.support === k && s.dynamicOnly && !s.gapped);
     if (!mine.length) return snub ? ' Libre en poids et en dilatation, bloqué en séisme.' : '';
     const kinds = { ...CONTACT_KINDS, stop: 'butées' };
-    const j = (r.nonlinear.states[0]?.friction ?? []).findIndex((f) => f.support === k);
-    const rub = j >= 0 ? ` ; frottement μ = ${fmt(r.nonlinear.states[0].friction[j].mu, 2)} : ${r.nonlinear.states.map((st) => `${frictionStateText(st.friction[j])} sous ${st.name}`).join(', ')}` : '';
+    const rubs = (r.nonlinear.states[0]?.friction ?? []).map((f, n) => ({ f, n })).filter(({ f }) => f.support === k);
+    const rub = rubs
+      .map(({ f, n }) => ` ; frottement${rubs.length > 1 ? ` (${contactKindText(r.nonlinear.contacts[f.contact], kinds)})` : ''} μ = ${fmt(f.mu, 2)} : ${r.nonlinear.states.map((st) => `${frictionStateText(st.friction[n])} sous ${st.name}`).join(', ')}`)
+      .join('');
     const statics = `${mine.map(({ c, i }) => `${contactKindText(c, kinds)} : ${r.nonlinear.states.map((st) => `${contactStateText(c, st.contacts[i])} sous ${st.name}`).join(', ')}`).join(' ; ')}${rub}`;
     // solveur temporel : sous séisme, chaque contact garde sa loi (butée atteinte, jeu fermé, appui décollé)
     const runs = [...new Set(r.cases.filter((c) => c.info?.method === 'timeHistory').map((c) => c.info))];
@@ -995,7 +999,7 @@ function contactText(r, k) {
       });
       return ` États statiques — ${statics}. Sous séisme calculé dans le temps, chaque contact garde sa loi, sans frottement — ${seismic.join(' ; ')}.`;
     }
-    return ` Solveur non linéaire — ${statics}. Sous séisme, le support est compté actif${j >= 0 ? ', sans frottement' : ''}.`;
+    return ` Solveur non linéaire — ${statics}. Sous séisme, le support est compté actif${rubs.length ? ', sans frottement' : ''}.`;
   }
   const sup = r.mesh.supports[k];
   const springs = r.mesh.springs.filter((s) => s.support === k && s.dynamicOnly);

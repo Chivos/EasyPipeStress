@@ -247,13 +247,13 @@ sur le calcul statique non linéaire de PIPESTRESS (aide en ligne).
 | Part du poids M_A | cas « poids seul » en non linéaire, à froid | en complément, **fait** : M_A vérifié aussi dans la configuration de service à contacts figés (ASME B31.3, annexe S, exemple 2), le plus sévère gouvernant |
 | Supports sous séisme | supports non linéaires comptés actifs, avec leur raideur | état figé dans l'état de service, ou enveloppe de deux calculs (supports libres / actifs) |
 | Modèle et algorithme | raideur par zones (d₁, d₂, k₁ à k₄), frottement par raideur ajustée dans les directions libres, mêmes critères de convergence (plus serrés) | — |
-| Frottement d'un support à deux directions | écart assumé : un frottement par support, suivant l'axe laissé libre, sous la somme des réactions | comme PIPESTRESS : chaque direction frotte dans tout son plan transversal, y compris suivant l'autre direction bloquée |
+| Frottement de plusieurs directions bloquées au même nœud (support à deux directions, ou deux supports) | chaque direction frotte pour son compte, de μ fois sa réaction, comme PIPESTRESS ; écart assumé : la déformation élastique d'une autre direction bloquée n'est pas comptée comme un glissement (effet inférieur à 0,15 % sur les cas comparés) | comme PIPESTRESS exactement : chaque direction frotte dans tout son plan transversal, y compris suivant l'autre direction bloquée. Essayé : le calcul n'aboutit pas toujours quand le frottement est fort (μ de 1,2 à 1,6) et les supports plus souples que la raideur d'adhérence |
 
 - **Fait (lot A)** : choix du solveur dans l'onglet Projet, calcul statique par
   états, raideur par zones (appuis simples, jeux, butées des supports à ressort),
   état des contacts affiché. Les équations des codes sont alimentées par les
   états sans autre changement (le lot B prévu n'a plus d'objet).
-- **Fait (frottement)** : coefficient μ par support, adhérence ou glissement dans
+- **Fait (frottement)** : coefficient μ par support, adhérence ou glissement de chaque contact dans
   chaque état, affiché avec l'état des contacts ; ignoré par le solveur linéaire,
   qui le signale.
 - **Fait (exemple)** : exemple livré « Cas non linéaire – appui qui décolle, jeu

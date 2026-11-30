@@ -20,20 +20,25 @@
 //   blocage dans les deux sens        k₁ = k₂ = k₃ = k₄ : linéaire ; contact seulement
 //                                     s'il frotte (sinon il reste un ressort ordinaire)
 //
-// Frottement (coefficient μ du support) : un frottement par support, dans les
-// directions que le support laisse libres (le plan transversal d'un appui simple,
-// le seul axe du tube pour un appui guidé). La force s'oppose au déplacement de la
-// tuyauterie dans ces directions ; quand le support glisse, elle vaut μ fois la
-// somme des réactions de ses directions actives. Elle est produite par une raideur
-// ajoutée dans les directions libres, ajustée par le solveur (fem/nonlinear.js,
-// fem/friction.js) : force et déplacement sont alors colinéaires par construction.
+// Frottement (coefficient μ du support) : chaque contact frotte pour son compte, de
+// μ fois sa propre réaction quand il glisse, dans le plan perpendiculaire à sa
+// direction (le plan horizontal pour un appui simple). La force s'oppose au
+// glissement de la tuyauterie sur le contact, compté depuis la position de montage.
+// Quand d'autres contacts du même nœud agissent (le guide d'un appui guidé, ou un
+// autre support saisi au même nœud), le glissement ne se fait plus que dans les
+// directions qu'ils laissent libres, plus le jeu qu'ils ont laissé parcourir avant
+// de se fermer : leur déformation élastique n'est pas un glissement. Un support à
+// deux directions frotte ainsi comme deux supports saisis séparément au même nœud,
+// et les deux frottements s'ajoutent suivant l'axe du tube. La force est produite
+// par une raideur ajoutée dans les directions libres, ajustée par le solveur
+// (fem/nonlinear.js, fem/friction.js).
 
 import { rigidStiffness } from '../components/support.js';
-import { vec } from '../core/linalg.js';
+import { vec, DenseLU } from '../core/linalg.js';
 
 // Frottement : critère de convergence et raideur d'adhérence.
-//  - ratio : écart relatif admis entre la force de frottement calculée et sa limite μ·Σ|R| ;
-//  - kMax : raideur (N/mm) d'un support qui adhère : il ne glisse pas tant que la force
+//  - ratio : écart relatif admis entre la force de frottement calculée et sa limite μ·|R| ;
+//  - kMax : raideur (N/mm) d'un contact qui adhère : il ne glisse pas tant que la force
 //    reste sous la limite. Valeur du logiciel de comparaison (10⁷ lb/in), pour des
 //    résultats comparables en adhérence.
 export const FRICTION = { ratio: 1e-6, kMax: 1.75e6 };
@@ -59,15 +64,61 @@ export function freeBasis(normals) {
   return [t1, vec.cross(q[0], t1)];
 }
 
-/** Supports frottants : { support, node, mu, contacts: indices de leurs contacts }. */
+/** Contacts frottants, un par contact : { support, node, mu, contact, contacts: [contact] }. */
 export function frictionUnits(contacts) {
-  const units = new Map();
+  const units = [];
   contacts.forEach((c, i) => {
-    if (!(c.mu > 0)) return;
-    if (!units.has(c.support)) units.set(c.support, { support: c.support, node: c.node, mu: c.mu, contacts: [] });
-    units.get(c.support).contacts.push(i);
+    if (c.mu > 0) units.push({ support: c.support, node: c.node, mu: c.mu, contact: i, contacts: [i] });
   });
-  return [...units.values()];
+  return units;
+}
+
+/** Position d'appui d'un contact actif dans la zone z : déplacement où son effort s'annule (jeu parcouru). */
+const seat = (c, z) => {
+  const d = z === 1 ? c.d1 : z === 4 ? c.d2 : 0;
+  return Number.isFinite(d) ? d : 0;
+};
+
+/**
+ * Glissement possible sur le contact `own` quand les contacts `act` du même nœud agissent
+ * (`own` compris, zones `zones`) : `free`, base des directions que tous laissent libres, et
+ * `offset`, glissement déjà fait dans les directions que les autres bloquent — le jeu parcouru
+ * avant leur fermeture, sans leur déformation élastique. Le glissement vaut alors
+ * free·(déplacement) + offset.
+ */
+export function slipFrame(contacts, zones, own, act) {
+  const order = [own, ...act.filter((i) => i !== own)];
+  const normals = order.map((i) => contacts[i].dir);
+  const free = freeBasis(normals);
+  const offset = [0, 0, 0];
+  if (order.length > 1 && order.some((i) => i !== own && seat(contacts[i], zones[i]) !== 0)) {
+    // déplacement v, dans les directions bloquées, qui met chaque contact à sa position d'appui
+    // (moindres carrés si les directions ne sont pas perpendiculaires), puis sa part dans le plan du contact
+    const q = [];
+    for (const n of normals) {
+      let v = [...n];
+      for (const e of q) v = vec.sub(v, vec.scale(e, vec.dot(v, e)));
+      if (vec.norm(v) > 1e-8) q.push(vec.unit(v));
+    }
+    const r = q.length;
+    const A = new Float64Array(r * r);
+    const b = new Float64Array(r);
+    order.forEach((i, m) => {
+      const row = q.map((e) => vec.dot(normals[m], e));
+      const s = seat(contacts[i], zones[i]);
+      for (let x = 0; x < r; x++) {
+        b[x] += row[x] * s;
+        for (let y = 0; y < r; y++) A[x * r + y] += row[x] * row[y];
+      }
+    });
+    const y = new DenseLU(A, r).solve(b);
+    let v = [0, 0, 0];
+    q.forEach((e, x) => (v = vec.add(v, vec.scale(e, y[x]))));
+    const n0 = normals[0];
+    const p = vec.sub(v, vec.scale(n0, vec.dot(v, n0)));
+    for (let a = 0; a < 3; a++) offset[a] = p[a];
+  }
+  return { free, offset };
 }
 
 /** Zone (1 à 4) du déplacement d pour le contact c. */

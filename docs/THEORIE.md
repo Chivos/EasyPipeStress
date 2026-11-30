@@ -821,57 +821,67 @@ d ≥ d₂. Le problème reste linéaire par morceaux. Ce modèle couvre :
 | Butées d'un support à ressort | courses basse et haute | k₂ = k₃ = raideur du ressort, k₁ et k₄ majorées de la butée |
 
 **Frottement.** Coefficient de Coulomb μ par support (réglages avancés des
-supports ; vide : pas de frottement). Le frottement d'un support s'oppose au
-déplacement de la tuyauterie, mesuré depuis la position de montage, dans les
-directions que le support laisse libres. Il suit une loi à deux régimes, δ étant
-ce déplacement et L = μ·Σ|R| la limite de frottement, somme des réactions des
-directions actives du support :
+supports ; vide : pas de frottement). Chaque direction bloquée d'un support
+(chaque contact) frotte pour son compte. La force s'oppose au glissement de la
+tuyauterie sur ce contact, mesuré depuis la position de montage, dans le plan
+perpendiculaire à la direction bloquée. Elle suit une loi à deux régimes, δ étant
+ce glissement et L = μ·|R| la limite de frottement, R étant la réaction du
+contact :
 
 - *adhérence* : la force vaut k_max·δ et reste inférieure à L ;
-- *glissement* : la force vaut L, dirigée suivant le déplacement.
+- *glissement* : la force vaut L, dirigée suivant le glissement.
 
-| Support | Directions libres | Limite L |
+| Support | Glissement | Limite L |
 |---|---|---|
 | Appui simple, étrier | plan horizontal | μ·\|R vertical\| |
 | Guide ou butée à une direction | plan transversal à la direction bloquée | μ·\|R\| |
-| Appui guidé (vertical et latéral) | axe du tube | μ·(\|R vertical\| + \|R latéral\|) |
-| Guide d'un tube vertical (deux directions) | axe du tube | μ·(\|R₁\| + \|R₂\|) |
+| Appui guidé (vertical et latéral) | l'appui et le guide glissent tous deux suivant l'axe du tube | μ·\|R vertical\| pour l'appui, μ·\|R latéral\| pour le guide ; les deux forces s'ajoutent suivant l'axe |
+| Guide d'un tube vertical (deux directions) | chaque direction suivant l'axe du tube | μ·\|R₁\| et μ·\|R₂\| |
 
-**Plusieurs supports au même nœud.** Le frottement est calculé support par
-support. Un appui simple et un guide saisis séparément au même nœud frottent
-chacun dans le plan qu'il laisse libre, de μ fois sa réaction. Quand le guide
-n'a pas de jeu, le calcul est identique à celui du support combiné « appui
-guidé » (contrôlé : mêmes réactions et mêmes déplacements, la somme des deux
-limites valant la limite du support combiné). Avec un jeu au guide, les deux
-saisies diffèrent : séparé, l'appui frotte suivant le glissement réel du tube
-sur sa semelle, composante transversale comprise, y compris une fois le jeu
-rattrapé ; combiné, dès que le guide est au contact, tout le frottement est
-porté par l'axe du tube. Sur une ligne d'essai, l'écart est de 3 % sur la
-poussée à l'ancrage, et pour une faible dilatation les deux saisies n'aboutissent
-pas au même état du jeu (ouvert pour l'une, fermé pour l'autre). La saisie
-séparée est la plus fidèle à la loi énoncée ; c'est aussi celle des jeux de
-données comparés au logiciel de référence. Les tableaux de résultats donnent le
-bilan du nœud (somme des efforts de ses supports) puis chaque support.
+**Plusieurs contacts au même nœud.** Quand d'autres contacts agissent au même
+nœud — l'autre direction du même support, ou un autre support saisi au même
+nœud —, le tube ne peut plus glisser que dans les directions qu'ils laissent
+tous libres. Le glissement d'un contact est alors la somme de deux termes :
 
-Seules les directions actives comptent : un appui décollé ne frotte pas ; un
-guide dont le jeu est ouvert non plus, et sa direction redevient libre. La force
-est produite par une raideur ajoutée dans les directions libres, ajustée jusqu'à
-donner la bonne force : force et déplacement sont colinéaires par construction.
-La raideur d'adhérence k_max vaut 1,75·10⁶ N/mm, valeur du logiciel de
-comparaison (10⁷ lb/in). Le frottement est sans objet pour un ancrage, un support
-à ressort ou un dispositif auto-bloquant.
+- le déplacement dans ces directions libres ;
+- le jeu parcouru dans les directions bloquées avant que les autres contacts ne
+  se ferment (nul pour un contact sans jeu).
 
-*Écart avec le logiciel de comparaison.* Chaque direction bloquée y porte son
-propre frottement, dans tout son plan transversal, y compris suivant une autre
-direction bloquée au même point. Pour un support à une direction, les deux
-modèles sont identiques. Pour un support à deux directions, l'application ne fait
-frotter que suivant l'axe laissé libre : le tube ne glisse pas à travers son
-guide, et l'adhérence d'une direction ne vient pas décharger l'autre. Deux
-supports distincts placés au même nœud gardent chacun leurs directions libres,
-comme dans le logiciel de comparaison.
+La déformation élastique d'un support souple n'est pas comptée comme un
+glissement. Exemple : un appui simple à côté d'un guide à jeu de 2 mm, le tube
+glissant de 13 mm suivant son axe. Le frottement de l'appui, μ·|R vertical|, est
+dirigé suivant le glissement (13 mm ; 2 mm), composante transversale comprise,
+même une fois le jeu fermé ; celui du guide est suivant l'axe seul.
+
+Un support combiné « appui guidé » et les mêmes fonctions saisies en deux
+supports au même nœud donnent ainsi exactement le même calcul (contrôlé : mêmes
+déplacements, mêmes réactions, mêmes frottements, avec ou sans jeu, supports
+rigides ou souples). Les tableaux de résultats donnent le bilan du nœud (somme
+des efforts de ses supports) puis chaque support, et l'état des contacts donne
+le frottement de chaque contact.
+
+Seuls les contacts actifs comptent : un appui décollé ne frotte pas ; un guide
+dont le jeu est ouvert non plus, et sa direction redevient libre. La force est
+produite par une raideur ajoutée dans les directions libres, ajustée jusqu'à
+donner la bonne force (et par une force constante pour la part du glissement due
+aux jeux parcourus) : force et glissement sont colinéaires par construction. La
+raideur d'adhérence k_max vaut 1,75·10⁶ N/mm, valeur du logiciel de comparaison
+(10⁷ lb/in). Le frottement est sans objet pour un ancrage, un support à ressort
+ou un dispositif auto-bloquant.
+
+*Écart avec le logiciel de comparaison.* Chaque direction bloquée y porte aussi
+son propre frottement, dans tout son plan transversal, y compris suivant une
+autre direction bloquée au même point : la déformation élastique de cette autre
+direction y est comptée comme un glissement. L'application ne la compte pas.
+Essayé à l'identique, ce couplage empêche parfois le calcul d'aboutir quand les
+supports sont plus souples que la raideur d'adhérence et le frottement fort
+(exemple « Cas test » à supports bilatéraux, μ de 1,2 à 1,6). L'effet est
+faible : sur les cas de comparaison (supports de 1000 kN/mm), 1 N sur 11 kN, et
+l'écart avec le logiciel de comparaison, à discrétisation égale, reste inférieur
+à 0,15 % sur les efforts des supports frottants.
 
 **Itérations.** À chaque itération, deux hypothèses : la zone où se trouve le
-déplacement de chaque contact, et la raideur de frottement de chaque support
+déplacement de chaque contact, et la raideur de frottement de chaque contact
 frottant. Un calcul linéaire est fait sur ces hypothèses, puis elles sont
 contrôlées :
 
@@ -999,8 +1009,11 @@ insuffisant. Aucune des trois n'est rigoureuse.
 - Frottement, cas à solution analytique sur la même console
   (`tests/friction.test.mjs`) : glissement axial sous dilatation (force μ·R,
   dilatation freinée), adhérence puis glissement latéral, force colinéaire au
-  déplacement, appui décollé sans frottement, appui guidé (somme des réactions,
-  glissement suivant l'axe), guide à jeu, étrier. Sur les modèles complets : loi
+  déplacement, appui décollé sans frottement, appui guidé (l'appui et le guide
+  glissent suivant l'axe, chacun de μ fois sa réaction, support rigide ou
+  souple), guide à jeu, étrier, glissement d'un contact quand d'autres contacts
+  du nœud agissent. Support combiné ou deux supports au même nœud
+  (`tests/support-groups.test.mjs`) : même calcul, avec ou sans jeu. Sur les modèles complets : loi
   de frottement et équilibre contrôlés pour tous les exemples avec μ de 0,05 à
   1,5 ; résultats inchangés quand μ est nul ou absent.
 - Robustesse : le frottement a été éprouvé sur 3 200 lignes tirées au hasard

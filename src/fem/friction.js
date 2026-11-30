@@ -4,15 +4,16 @@
 // supports frottants, et la réponse de la tuyauterie à ces nœuds est linéaire :
 // avec C la souplesse du système courant aux translations de ces nœuds, les
 // déplacements valent w = w₀ − C·g, g étant les forces que le frottement ajoute
-// à celles du système courant. Pour chaque support frottant,
+// à celles du système courant. Pour chaque contact frottant,
 //     g = (κ − k_f⁰)·t
-// t : déplacement de la tuyauterie dans les directions libres du support (depuis
-// la position de montage), k_f⁰ : raideur de frottement déjà dans le système,
-// κ : raideur sécante de la loi de frottement,
+// t : glissement de la tuyauterie sur le contact (déplacement dans les directions
+// libres au nœud depuis la position de montage, plus le glissement déjà fait dans
+// les directions bloquées par les autres contacts du nœud, constant), k_f⁰ :
+// raideur de frottement déjà dans le système, κ : raideur sécante de la loi,
 //     adhérence   k_max·|t| ≤ L   force k_max·t      κ = k_max
 //     glissement  sinon           force L·t/|t|      κ = L/|t|
-// avec L = μ·Σ|R| la limite de frottement, somme des réactions des directions
-// actives du support. La force est une fonction explicite des déplacements,
+// avec L = μ·|R| la limite de frottement, R étant la réaction du contact.
+// La force est une fonction explicite des déplacements,
 // régulière jusqu'à |t| = 0 : l'équation Ξ(g) = g − g(w₀ − C·g) = 0 se résout par
 // la méthode de Newton (jacobien exact, recherche linéaire sur le résidu de
 // force), sur un petit système dense.
@@ -29,8 +30,9 @@ const ACCEPT = 1e-7; // résidu admis quand le bruit d'arrondi empêche d'aller 
 /**
  * @param sys système éléments finis courant (raideurs de frottement kf comprises), factorisé
  * @param u déplacements calculés avec ce système
- * @param units supports frottants actifs : { index, node, mu, x0 (raideur courante), free (base des directions
- *   libres), normals: [{ n, k, f0 }] (directions actives : raideur et terme de charge), imp (déplacement imposé) }
+ * @param units contacts frottants actifs : { index, node, mu, x0 (raideur courante), free (base des directions
+ *   libres), offset (glissement constant dans les directions bloquées, facultatif), normals: [{ n, k, f0 }]
+ *   (directions dont la réaction donne la limite : raideur et terme de charge), imp (déplacement imposé) }
  * @returns Map index → raideur de frottement cohérente, ou null si la résolution n'aboutit pas
  */
 export function solveFriction({ sys, u, units, maxIter = 80 }) {
@@ -45,7 +47,8 @@ export function solveFriction({ sys, u, units, maxIter = 80 }) {
     // projecteur sur les directions libres
     const P = new Float64Array(9);
     for (const e of un.free) for (let r = 0; r < 3; r++) for (let q = 0; q < 3; q++) P[r * 3 + q] += e[r] * e[q];
-    return { ...un, a: pos.get(un.node), P };
+    const off = un.offset?.some((v) => v !== 0) ? un.offset : null;
+    return { ...un, a: pos.get(un.node), P, off };
   });
   const out = new Map();
   if (!list.length) return out;
@@ -80,6 +83,9 @@ export function solveFriction({ sys, u, units, maxIter = 80 }) {
     list.map((c) => {
       const rel = [w[c.a * 3] - c.imp[0], w[c.a * 3 + 1] - c.imp[1], w[c.a * 3 + 2] - c.imp[2]];
       const t = [0, 1, 2].map((r) => c.P[r * 3] * rel[0] + c.P[r * 3 + 1] * rel[1] + c.P[r * 3 + 2] * rel[2]);
+      // part du glissement dans les directions libres (la seule qui varie avec w)
+      const tf = c.off ? [...t] : t;
+      if (c.off) for (let r = 0; r < 3; r++) t[r] += c.off[r];
       const delta = Math.hypot(t[0], t[1], t[2]);
       let limit = 0;
       const grad = [0, 0, 0]; // ∂L/∂w
@@ -89,7 +95,7 @@ export function solveFriction({ sys, u, units, maxIter = 80 }) {
         for (let r = 0; r < 3; r++) grad[r] += c.mu * Math.sign(fn) * nm.k * nm.n[r];
       }
       const stick = held || KM * delta <= limit;
-      return { t, delta, limit, grad, stick, kappa: stick ? KM : limit / delta };
+      return { t, tf, delta, limit, grad, stick, kappa: stick ? KM : limit / delta };
     });
   /** Forces g(w) et résidu Ξ = g − g(w). */
   const residual = (g, st) => {
@@ -117,7 +123,7 @@ export function solveFriction({ sys, u, units, maxIter = 80 }) {
         for (let q = 0; q < 3; q++) {
           let v = -c.x0 * c.P[r * 3 + q];
           if (e.stick) v += KM * c.P[r * 3 + q];
-          else v += e.kappa * (c.P[r * 3 + q] - (e.t[r] * e.t[q]) / (e.delta * e.delta)) + (e.t[r] / e.delta) * e.grad[q];
+          else v += e.kappa * (c.P[r * 3 + q] - (e.t[r] * e.tf[q]) / (e.delta * e.delta)) + (e.t[r] / e.delta) * e.grad[q];
           H[o + r * 3 + q] += v;
         }
       }

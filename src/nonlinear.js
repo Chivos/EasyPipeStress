@@ -46,7 +46,7 @@ function addElemEq(a, b) {
 /**
  * @returns { cases: Map<idCas, résultat>, contacts, states, configurations, warnings }
  *   states : [{ name, iterations, contacts: [{ zone, status, d, force }], friction: [...] }] pour
- *   l'état froid puis chaque état de service (friction : un élément par support frottant) ;
+ *   l'état froid puis chaque état de service (friction : un élément par contact frottant) ;
  *   configurations : poids recalculé dans chaque configuration de supportage de service qui
  *   diffère de l'état froid : [{ id, weight, states: [noms], thermal: [idCas], changes, u,
  *   elemForces, supportLoads }], changes = [{ contact, from, to }] (états d'un contact, à froid
