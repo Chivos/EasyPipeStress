@@ -1,0 +1,152 @@
+IDEN JB=1 CD=8 IU=0 OU=0 GR=-Z VA=0 PL=/NL-COLLECTEUR/
+TITL CV=10 MD=1 HS=1 PR=0
+* ====================================================================
+* COLLECTEUR DN200 A TROIS DERIVATIONS, SUPPORTS NON LINEAIRES
+*  T1 (POINT 30) TE FORGE DN200 X DN150
+*  T2 (POINT 50) PIQUAGE RENFORCE DN200 X DN100, RENFORT DE 8 MM
+*  T3 (POINT 80) PIQUAGE NON RENFORCE DN200 X DN80
+*  APPUIS FROTTANTS, JEUX, SUPPORTS VARIABLES ET CONSTANT, AUTO-BLOQUANTS
+* VALEURS ATTENDUES : NL-COLLECTEUR-VALEURS-ATTENDUES.MD
+* ====================================================================
+* -------------------- ANALYSE MODALE
+* MP=400 : points de masse deux fois plus serres qu avec MP=100
+* (le poids est concentre en ces points, en statique aussi)
+FREQ RF=1 FR=100 MP=400 RP=0 TI=/ANALYSE MODALE/
+* -------------------- CAS LINEAIRES DE REFERENCE
+* (dans les cas LCAS et en dynamique, les NRST agissent comme des RSTN :
+*  blocage dans les deux sens, sans jeu ; les SNUB n agissent qu en
+*  dynamique)
+LCAS CA=1 TY=3 EQ=2 TI=/PP+P LINEAIRE/
+LCAS CA=2 TY=0 EQ=7 TI=/THERMIQUE LINEAIRE/
+* -------------------- SEISME SPECTRAL
+* CQC, SRSS des directions, correction de masse manquante, Z = 2/3
+RCAS CA=70 EV=1 TY=1 LO=0 SU=C FX=1 FY=1 FZ=0.6667 TI=/SEISME SPECTRAL/
+* -------------------- CAS NON LINEAIRES (NRST CALCULES PAR ZONES)
+* cas 100 : poids seul a 20 C
+* cas 101 : poids + dilatation a 300 C (la temperature vient de OPER CA=101)
+NCAS CA=100 TY=3 EQ=2 TI=/PP SEUL A FROID - MA/
+NCAS CA=101 TY=3 EQ=2 TI=/PP + DILATATION 300C/
+* -------------------- COMBINAISONS
+* etendue de dilatation = difference entre les deux etats non lineaires
+CCAS CA=200 RF=100 ME=9 EQ=7 OP=6 C1=100 C2=101 TI=/ETENDUE 100-101 - MC/
+CSTR CA=400 RF=100 ME=0 EQ=8 OP=6 MA=100 MC=200 TI=/PP + P + ETENDUE/
+* seisme, equation 10 niveau C : poids lineaire, puis poids du cas 100
+CSTR CA=500 RF=1 ME=3 EQ=4 MA=1 MB=70 TI=/EQ 10C - POIDS CAS 1/
+CSTR CA=510 RF=100 ME=3 EQ=4 MA=100 MB=70 TI=/EQ 10C - POIDS CAS 100/
+* -------------------- SPECTRE DE REPONSE
+* (les cartes SPEC viennent apres toutes les cartes d analyse)
+* frequence (Hz) / acceleration (g), meme spectre suivant X, Y et Z
+SPEC EV=1
+     LV=1
+     DI=X
+     FR=0.50000 AC=0.10000 FR=1.00000 AC=0.25000 FR=2.00000 AC=0.60000
+     FR=3.00000 AC=1.00000 FR=8.00000 AC=1.00000 FR=15.00000 AC=0.55000
+     FR=33.00000 AC=0.30000 FR=50.00000 AC=0.30000
+     DI=Y
+     FR=0.50000 AC=0.10000 FR=1.00000 AC=0.25000 FR=2.00000 AC=0.60000
+     FR=3.00000 AC=1.00000 FR=8.00000 AC=1.00000 FR=15.00000 AC=0.55000
+     FR=33.00000 AC=0.30000 FR=50.00000 AC=0.30000
+     DI=Z
+     FR=0.50000 AC=0.10000 FR=1.00000 AC=0.25000 FR=2.00000 AC=0.60000
+     FR=3.00000 AC=1.00000 FR=8.00000 AC=1.00000 FR=15.00000 AC=0.55000
+     FR=33.00000 AC=0.30000 FR=50.00000 AC=0.30000
+
+*----------------------------MATERIAL
+MATH CD=100 EX=2 TY=4 TX=350.00 TA=20.00 AL=/P265GH/
+MATD TE=20.00     EH=203.00 EX=11.20  SH=118.00 SY=265.00
+MATD TE=100.00    EH=198.00 EX=11.70  SH=118.00 SY=226.00
+MATD TE=150.00    EH=195.00 EX=12.10  SH=118.00 SY=213.00
+MATD TE=200.00    EH=191.00 EX=12.50  SH=118.00 SY=192.00
+MATD TE=250.00    EH=188.00 EX=12.90  SH=118.00 SY=171.00
+MATD TE=300.00    EH=184.00 EX=13.30  SH=118.00 SY=154.00
+MATD TE=350.00    EH=180.00 EX=13.60  SH=116.00 SY=141.00
+
+*----------------------------SECTION
+* acier seul (kg par m), plein d eau, sans calorifuge
+CROS CD=1 OD=219.1 WT=8.18 MA=42.549 SO=1
+CROS CD=2 OD=168.3 WT=7.11 MA=28.264 SO=1
+CROS CD=3 OD=114.3 WT=6.02 MA=16.075 SO=1
+CROS CD=4 OD=88.9 WT=5.49 MA=11.293 SO=1
+*----------------------------DESIGN AND OPERATING DATA
+MATL CD=100
+DESN TE=300. PR=3
+OPER CA=1   TE=20.  PR=3
+OPER CA=2   TE=300. PR=3
+OPER CA=100 TE=20.  PR=3
+OPER CA=101 TE=300. PR=3
+*----------------------------ANCHOR COORDINATES
+COOR PT=10 AX=0. AY=0. AZ=0.
+*----------------------------PIPING GEOMETRY
+* ==================== COLLECTEUR DN200
+CROS CD=1
+
+ANCH PT=10
+TANG PT=20 DX=2.0
+* A1 : appui simple frottant
+NRST PT=20 DZ=1 SP=1000. D1=0. K1=1000. MU=0.3
+TANG PT=30 DX=2.0
+TANG PT=40 DX=2.5
+* V1 : support variable 150 N par mm ; SN1 : auto-bloquant vertical
+VSUP PT=40 DZ=1 FO=3.460 SP=0.150
+SNUB PT=40 DZ=1 SP=100.
+TANG PT=50 DX=2.5
+TANG PT=60 DX=2.0
+* A2 : appui simple frottant ; G2 : butee Y, jeu -3 / +8 mm, frottante
+NRST PT=60 DZ=1 SP=1000. D1=0. K1=1000. MU=0.3
+NRST PT=60 DY=1 SP=1000. D1=-3. K1=1000. D2=8. K4=1000. MU=0.3
+TANG PT=70 DX=2.0
+BRAD PT=71 RA=0.305
+TANG PT=80 DY=3.0
+TANG PT=85 DY=1.0
+* V2 : support variable 100 N par mm
+VSUP PT=85 DZ=1 FO=5.830 SP=0.100
+TANG PT=90 DY=1.0
+BRAD PT=91 RA=0.305
+TANG PT=95 DZ=1.5
+* SN3 : auto-bloquant suivant Y
+SNUB PT=95 DY=1 SP=100.
+TANG PT=100 DZ=1.5
+BRAD PT=101 RA=0.305
+TANG PT=110 DX=2.5
+ANCH PT=110
+
+* ==================== DERIVATION 1 : TE FORGE T1, DN150
+JUNC PT=30
+CROS CD=2
+BRAN PT=31 TE=1 DY=0.3
+TANG PT=32 DY=1.2
+* G1 : butee X, jeu de 10 mm de chaque cote, frottante
+NRST PT=32 DX=1 SP=1000. D1=-10. K1=1000. D2=10. K4=1000. MU=0.3
+VALV PT=33 DY=0.4 MA=0.15 PB=32B TH=10
+TANG PT=34 DY=1.1
+* A3 : appui simple frottant
+NRST PT=34 DZ=1 SP=1000. D1=0. K1=1000. MU=0.3
+TANG PT=35 DY=1.0
+BRAD PT=36 RA=0.229
+TANG PT=37 DZ=-2.5
+ANCH PT=37
+
+* ==================== DERIVATION 2 : PIQUAGE RENFORCE T2, DN100
+JUNC PT=50
+CROS CD=3
+BRAN PT=51 TE=3 PD=8. DZ=0.3
+TANG PT=52 DZ=0.9
+BRAD PT=53 RA=0.152
+TANG PT=54 DY=2.5
+* C1 : support constant ; SN2 : auto-bloquant suivant X
+CSUP PT=54 DZ=1 FO=1.180
+SNUB PT=54 DX=1 SP=100.
+TANG PT=55 DY=2.5
+BRAD PT=56 RA=0.152
+TANG PT=57 DX=-3.0
+ANCH PT=57
+
+* ==================== DERIVATION 3 : PURGE DN80, EXTREMITE LIBRE
+JUNC PT=80
+CROS CD=4
+BRAN PT=81 TE=3 DZ=-0.3
+TANG PT=82 DZ=-0.4
+VALV PT=83 DZ=-0.25 MA=0.04 PB=82B TH=10
+TANG PT=84 DZ=-0.25
+
+ENDP

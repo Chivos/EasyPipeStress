@@ -234,3 +234,57 @@ test('cas de comparaison « NL-JEUX-SEISME » : chaque support change d’état 
   // modal et séisme : les quatre supports sont actifs, sans jeu (premier mode à 9,55 Hz ; 7,5 Hz si B1 seul l'était)
   near(r.modal.modes[0].freq, 9.552, 2e-3, 'premier mode');
 });
+
+test('cas de comparaison « NL-COLLECTEUR » : dérivations, contacts, ressorts, auto-bloquants, jeu de données', async () => {
+  // exemple livré, jumeau de docs/validation/nl-collecteur.fre ; valeurs de la fiche des valeurs attendues
+  const { compute, deck, checkDeck } = await import('../docs/validation/valeurs-attendues-collecteur.mjs');
+  const { model, r, mesh, cold, service, seismic } = compute();
+  assert.deepEqual(r.mesh.warnings, []);
+  // le jeu de données décrit la même géométrie que le modèle (24 points), ses deux variantes ne diffèrent que par le type de la purge
+  assert.equal(checkDeck(deck(model), model), 24);
+  const a = deck(model).split('\n'), b = deck(model, { branch: 0 }).split('\n');
+  assert.deepEqual(a.filter((l, i) => l !== b[i] && !l.startsWith('*') && !l.startsWith('IDEN')), ['BRAN PT=81 TE=3 DZ=-0.3']);
+  // contacts : poids seul, puis service (A3 décolle, G2 et G1 rattrapent leur jeu)
+  const [w, s] = r.nonlinear.states;
+  const of = (st) => Object.fromEntries(st.contacts.map((c, i) => [mesh.supports[r.nonlinear.contacts[i].support].label, c]));
+  assert.deepEqual(Object.entries(of(w)).map(([k, c]) => `${k} ${c.status}`), ['A1 contact', 'A2 contact', 'G2 open', 'A3 contact', 'G1 open']);
+  assert.deepEqual(Object.entries(of(s)).map(([k, c]) => `${k} ${c.status}`), ['A1 contact', 'A2 contact', 'G2 closedMinus', 'A3 lifted', 'G1 closedPlus']);
+  for (const [label, f] of [['A1', -4555], ['A2', -6996], ['G2', -6987], ['G1', 10872]]) near(of(s)[label].force, f, 3e-3, `${label} : effort en service`);
+  near(of(s).A3.d, 7.2, 3e-3, 'A3 : soulèvement');
+  near(of(s).G2.d, -3, 5e-3, 'G2 : jeu côté −');
+  near(of(s).G1.d, 10, 5e-3, 'G1 : jeu côté +');
+  // frottement : les quatre supports en contact glissent en service sous μ·R
+  const fr = Object.fromEntries(s.friction.map((x) => [mesh.supports[x.support].label, x]));
+  for (const label of ['A1', 'A2', 'G2', 'G1']) {
+    assert.ok(fr[label].slip, `${label} glisse`);
+    near(fr[label].force, 0.3 * Math.abs(of(s)[label].force), 1e-4, `${label} : μ·R`);
+  }
+  assert.equal(fr.A3.active, false);
+  // supports à ressort : effort = précharge − raideur × déplacement ; le support constant garde sa précharge
+  const k = (label) => mesh.supports.findIndex((x) => x.label === label);
+  const up = (st, label) => -st.supportLoads[k(label) * 6 + 2];
+  const dz = (st, node) => st.u[mesh.nodeIndex.get(node) * 6 + 2];
+  near(up(service, 'V2'), 5830 - 100 * dz(service, '85'), 1e-9, 'V2');
+  near(up(service, 'V2'), 7009, 3e-3, 'V2 en service');
+  near(up(service, 'V1'), 3460 - 150 * dz(service, '40'), 1e-9, 'V1');
+  near(up(service, 'C1'), 1180, 1e-9, 'C1');
+  // auto-bloquants : libres en statique, actifs en séisme
+  for (const [label, d, f] of [['SN1', 2, 1805], ['SN2', 0, 472], ['SN3', 1, 4611]]) {
+    for (const st of [cold, service]) assert.equal(st.supportLoads[k(label) * 6 + d], 0, `${label} en statique`);
+    near(Math.abs(seismic.supportLoads[k(label) * 6 + d]), f, 5e-3, `${label} en séisme`);
+  }
+  // dérivations : indice du collecteur aux trois branches, module de la dérivation réduite
+  const leg = (node, branch) => r.check.rows.find((x) => x.eq === '6' && !x.configuration && x.node === node && x.elem.endsWith('P') === branch);
+  for (const [node, i, zb] of [['30', 1.843, 166924], ['50', 2.549, 75325], ['80', 4.948, 44697]]) {
+    near(leg(node, false).detail.i, i, 5e-4, `té ${node} : i`);
+    near(leg(node, false).detail.Z, 285811, 1e-5, `té ${node} : Z du collecteur`);
+    near(leg(node, true).detail.i, i, 5e-4, `té ${node} : i de la dérivation`);
+    near(leg(node, true).detail.Z, zb, 1e-5, `té ${node} : Z de la dérivation`);
+  }
+  // éq. (7) dépassée à la dérivation du té forgé (jeu de G1 rattrapé), éq. (8) satisfaite
+  const worst = (eq) => r.check.rows.filter((x) => x.eq === eq && !x.configuration).reduce((m, x) => (x.ratio > m.ratio ? x : m));
+  assert.equal(worst('7').node, '30');
+  near(worst('7').stress, 188.78, 3e-3, 'éq. (7) au té 30');
+  near(worst('8').stress, 208.02, 3e-3, 'éq. (8) au té 30');
+  near(r.modal.modes[0].freq, 4.91, 3e-3, 'premier mode');
+});

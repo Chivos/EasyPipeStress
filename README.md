@@ -71,8 +71,10 @@ Le bouton **Exemple** propose plusieurs modèles : ligne DN150 inox entre trois
 piquages (té, robinet, masse, déplacement imposé), ligne DN100 × 3,6 inox,
 ligne DN200 acier carbone avec robinet, débitmètre, supports variables et
 support constant, cas test complet (collecteur DN200 avec té, réduction,
-robinet, supports variables, éq. (8) jouée), cas non linéaire (appui simple qui
-décolle à chaud, jeu rattrapé, frottement) et cas de validation de la
+robinet, supports variables, éq. (8) jouée), deux cas non linéaires (appui
+simple qui décolle à chaud, jeu rattrapé, frottement ; collecteur à trois
+dérivations — té forgé, piquage renforcé, piquage non renforcé — avec supports
+à ressort et dispositifs auto-bloquants) et cas de validation de la
 littérature : problème de Hovgaard (Code_Aster SSLL101 et SDLX02), Hovgaard à
 masses concentrées, structure à quatre pieds et ligne à deux robinets
 (NUREG/CR-1677, problèmes 1, 2 et 5), ligne BM3 (NUREG/CR-6645), exemple 2 de

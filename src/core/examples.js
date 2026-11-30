@@ -294,12 +294,111 @@ export function nonlinearSupports({ friction = 0.3 } = {}) {
   return ensureIds(m);
 }
 
+/** Précharges des supports à ressort du collecteur : poids repris, supports bloqués verticalement (N). */
+const HEADER_PRELOADS = { V1: 3460, V2: 5830, C1: 1180 };
+
+/**
+ * Collecteur DN200 à trois dérivations et supports non linéaires : té forgé, piquage renforcé,
+ * piquage non renforcé, appuis frottants, appui qui décolle, jeux rattrapés, supports variables
+ * et constant, dispositifs auto-bloquants. Cas de comparaison avec un logiciel de référence
+ * (docs/validation, jeu de données nl-collecteur.fre) ; `friction` vide donne la variante sans
+ * frottement.
+ */
+export function nonlinearHeader({ friction = 0.3 } = {}) {
+  const m = emptyModel();
+  m.meta.title = 'Cas non linéaire – collecteur à trois dérivations, ressorts, jeux, frottement, auto-bloquants';
+  m.meta.notes =
+    'Solveur non linéaire (expérimental). P265GH, 300 °C, 3 MPa, eau, sans calorifuge. Collecteur DN200 de 13 m, puis lyre vers PF2. ' +
+    'T1 té forgé DN200 × DN150, T2 piquage renforcé DN200 × DN100 (renfort de 8 mm), T3 piquage non renforcé DN200 × DN80 (purge à extrémité libre). ' +
+    'Appuis et butées de raideur 1000 kN/mm, frottement μ = 0,3 : A1 et A2 glissent, A3 décolle à chaud, le jeu de 10 mm de G1 et le jeu de 3 mm de G2 se ferment. ' +
+    'V1 et V2 supports variables (V2 descend de 12 mm à chaud), C1 support constant, réglés sur le poids repris. SN1 à SN3 dispositifs auto-bloquants de 100 kN/mm, actifs en séisme seulement. ' +
+    'Séisme : spectre ξ = 5 %, interpolation linéaire, modes jusqu’à 100 Hz + masse manquante, CQC, SRSS des directions, vertical = 2/3 horizontal. ' +
+    'Cas de comparaison avec un logiciel de référence : jeu de données et valeurs attendues dans docs/validation.';
+  m.settings.solver = 'nonlinear';
+  m.settings.bendInnerPoints = false;
+  const sec = (id, od, t) => ({ id, name: `${id} (${String(od).replace('.', ',')} × ${String(t).replace('.', ',')})`, od, t, millTol: 12.5, corrosion: 0, fluidDensity: 1000, insulThk: 0, insulDensity: 0 });
+  m.sections = [sec('DN200', 219.1, 8.18), sec('DN150', 168.3, 7.11), sec('DN100', 114.3, 6.02), sec('DN80', 88.9, 5.49)];
+  const cond = { material: 'P265GH', T1: 300, P1: 3 };
+  const pipes = [
+    // collecteur DN200 suivant +X, puis lyre : +Y, montée, +X jusqu'à PF2
+    ['10', '20', 2000, 0, 0, 'DN200'],
+    ['20', '30', 2000, 0, 0, 'DN200'],
+    ['30', '40', 2500, 0, 0, 'DN200'],
+    ['40', '50', 2500, 0, 0, 'DN200'],
+    ['50', '60', 2000, 0, 0, 'DN200'],
+    ['60', '70', 2000, 0, 0, 'DN200'],
+    ['70', '80', 0, 3000, 0, 'DN200'],
+    ['80', '85', 0, 1000, 0, 'DN200'],
+    ['85', '90', 0, 1000, 0, 'DN200'],
+    ['90', '95', 0, 0, 1500, 'DN200'],
+    ['95', '100', 0, 0, 1500, 'DN200'],
+    ['100', '110', 2500, 0, 0, 'DN200'],
+    // dérivation 1 (té forgé T1, nœud 30) : DN150 suivant +Y, robinet, descente vers PF3
+    ['30', '32', 0, 1500, 0, 'DN150'],
+    ['33', '34', 0, 1100, 0, 'DN150'],
+    ['34', '35', 0, 1000, 0, 'DN150'],
+    ['35', '37', 0, 0, -2500, 'DN150'],
+    // dérivation 2 (piquage renforcé T2, nœud 50) : DN100 montant, puis +Y et −X vers PF4
+    ['50', '52', 0, 0, 1200, 'DN100'],
+    ['52', '54', 0, 2500, 0, 'DN100'],
+    ['54', '55', 0, 2500, 0, 'DN100'],
+    ['55', '57', -3000, 0, 0, 'DN100'],
+    // dérivation 3 (piquage non renforcé T3, nœud 80) : purge DN80 descendante, extrémité libre
+    ['80', '82', 0, 0, -700, 'DN80'],
+    ['83', '84', 0, 0, -250, 'DN80'],
+  ];
+  for (const [n1, n2, dx, dy, dz, section] of pipes) m.components.push({ type: 'pipe', n1, n2, dx, dy, dz, section, ...cond });
+  m.components.push({ type: 'valve', n1: '32', n2: '33', dx: 0, dy: 400, dz: 0, mass: 150, stiffFactor: 10, section: 'DN150', label: 'Robinet DN150' });
+  m.components.push({ type: 'valve', n1: '82', n2: '83', dx: 0, dy: 0, dz: -250, mass: 40, stiffFactor: 10, section: 'DN80', label: 'Robinet de purge' });
+  for (const [node, radius] of [['70', 305], ['90', 305], ['100', 305], ['35', 229], ['52', 152], ['55', 152]]) m.components.push({ type: 'bend', node, radiusType: '', radius, t: '', divisions: '' });
+  m.components.push({ type: 'tee', node: '30', teeType: 'welding', pad: '', sif: '', label: 'T1' });
+  m.components.push({ type: 'tee', node: '50', teeType: 'reinforced', pad: 8, sif: '', label: 'T2' });
+  m.components.push({ type: 'tee', node: '80', teeType: 'unreinforced', pad: '', sif: '', label: 'T3' });
+  const k = 1e6; // N/mm
+  const support = (o) => m.components.push({ type: 'support', ...o });
+  for (const [node, label] of [['10', 'PF1'], ['110', 'PF2'], ['37', 'PF3'], ['57', 'PF4']]) support({ node, kind: 'anchor', label });
+  // appuis simples frottants ; A2 et G2 : deux supports distincts au même nœud, chacun avec son frottement
+  support({ node: '20', kind: 'rest', stiffness: k, friction, label: 'A1' });
+  support({ node: '60', kind: 'rest', stiffness: k, friction, label: 'A2' });
+  support({ node: '60', kind: 'custom', dofs: 'DY', stiffness: k, gap: '3/8', friction, label: 'G2' });
+  support({ node: '34', kind: 'rest', stiffness: k, friction, label: 'A3' });
+  support({ node: '32', kind: 'custom', dofs: 'DX', stiffness: k, gap: '10', friction, label: 'G1' });
+  // supports à ressort
+  support({ node: '40', kind: 'variable', stiffness: 150, preload: HEADER_PRELOADS.V1, label: 'V1' });
+  support({ node: '85', kind: 'variable', stiffness: 100, preload: HEADER_PRELOADS.V2, label: 'V2' });
+  support({ node: '54', kind: 'constant', preload: HEADER_PRELOADS.C1, label: 'C1' });
+  // dispositifs auto-bloquants
+  support({ node: '40', kind: 'snubber', dir: 'Z', stiffness: 1e5, label: 'SN1' });
+  support({ node: '54', kind: 'snubber', dir: 'X', stiffness: 1e5, label: 'SN2' });
+  support({ node: '95', kind: 'snubber', dir: 'Y', stiffness: 1e5, label: 'SN3' });
+  const seismic = m.loadCases.find((c) => c.type === 'seismic');
+  const pts = [[0.5, 0.1], [1, 0.25], [2, 0.6], [3, 1], [8, 1], [15, 0.55], [33, 0.3], [50, 0.3]];
+  Object.assign(seismic, {
+    levels: [
+      { level: 'B', enabled: false, factor: 1 },
+      { level: 'C', enabled: true, factor: 1 },
+      { level: 'D', enabled: false, factor: 1 },
+    ],
+    damping: 5,
+    cutoff: 100,
+    modal: 'CQC',
+    directional: 'SRSS',
+    missingMass: true,
+    rigid: 'none',
+    interp: 'linear',
+    sameHorizontal: false,
+    spectra: { X: { factor: 1, points: pts.map((q) => [...q]) }, Y: { factor: 1, points: pts.map((q) => [...q]) }, Z: { factor: 0.6667, points: pts.map((q) => [...q]) } },
+  });
+  return ensureIds(m);
+}
+
 export const EXAMPLES = [
   { id: 'dn150', title: 'Ligne DN150 inox entre trois piquages', description: 'Trois coudes LR, un té forgé, un robinet, une masse ponctuelle, appui bilatéral guidé, déplacement imposé de piquage ; poids, pression, dilatation, séisme B/C/D.', build: exampleModel },
   { id: 'pipestress', title: 'Ligne DN100 × 3,6 inox – séisme niveau C', description: 'Trois coudes, un appui bilatéral guidé, deux points fixes (coudes vérifiés aux extrémités, Sc = 117 MPa). Poids, dilatation, modal et séisme niveau C (SMS).', build: pipestressBenchmark },
   { id: 'springs', title: 'Ligne DN200 acier carbone – supports à ressort', description: 'Pompe → échangeur : colonne montante, robinet de 350 kg, débitmètre de 60 kg, deux supports variables et un support constant réglés sur le poids.', build: springSupportedLine },
   { id: 'benchmark', title: 'Cas test – collecteur DN200 (té, réduction, robinet, supports variables)', description: 'Poids, dilatation à 300 °C (éq. (7) dépassée au té et aux coudes, éq. (8) jouée), séisme spectral niveau C ; points fixes, supports variables, appui bilatéral guidé, guide, butée axiale ; té forgé, réduction concentrique, robinet.', build: fullBenchmark },
   { id: 'nonlinear', title: 'Cas non linéaire – appui qui décolle, jeu rattrapé, frottement', description: 'Solveur non linéaire (expérimental) : ligne DN200 à 300 °C, appui simple qui décolle quand la colonne montante se dilate, guide dont le jeu de 5 mm se ferme, frottement μ = 0,3 ; état des contacts dans chaque état calculé.', build: nonlinearSupports },
+  { id: 'nl-collecteur', title: 'Cas non linéaire – collecteur à trois dérivations, ressorts, auto-bloquants', description: 'Solveur non linéaire (expérimental) : collecteur DN200 à 300 °C, té forgé, piquage renforcé et piquage non renforcé ; appuis frottants, appui qui décolle, deux jeux qui se ferment, supports variables et constant, trois dispositifs auto-bloquants ; séisme spectral niveau C.', build: nonlinearHeader },
   { id: 'hovgaard', title: 'Validation – problème de Hovgaard (SSLL101, SDLX02)', description: 'Cas test Code_Aster SSLL101 (Kellogg 1956) : tuyauterie non plane à deux coudes, encastrée aux extrémités ; poids, dilatation et forces nodales (SSLL101), analyse modale et réponse spectrale (SDLX02) comparées aux valeurs de référence.', build: hovgaard },
   { id: 'nureg1677-1', title: 'Validation – Hovgaard à masses concentrées (NUREG/CR-1677, problème 1)', description: 'Benchmark NRC : tube sans masse, neuf masses ponctuelles, spectre tabulé en période, cinq modes en SRSS sans masse manquante ; fréquences, déplacements et réactions comparés au rapport.', build: nureg1677p1 },
   { id: 'nureg1677-2', title: 'Validation – structure à quatre pieds (NUREG/CR-1677, problème 2)', description: 'Benchmark NRC : cadre rectangulaire sur quatre pieds encastrés, tube sans masse, quatorze masses ponctuelles, cinq modes en SRSS sans masse manquante ; double symétrie et modes voisins ; fréquences et déplacements comparés au rapport.', build: nureg1677p2 },

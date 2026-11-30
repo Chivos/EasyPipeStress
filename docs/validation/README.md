@@ -18,12 +18,19 @@ jeux de données et pour le modal du troisième : résultats dans
 | `nl-jeux-seisme-valeurs-attendues.md` | Valeurs attendues des trois essais, avec ce que donnerait chaque hypothèse contraire (côtés des jeux inversés, supports inactifs en séisme, modal au module à froid) |
 | `nl-jeux-seisme.json` | Modèle jumeau de ce cas, à ouvrir dans l'application (bouton Ouvrir) |
 | `valeurs-attendues-jeux.mjs` | Script qui réécrit cette fiche et ce modèle : `node docs/validation/valeurs-attendues-jeux.mjs` |
+| `nl-collecteur.fre` | Collecteur DN200 à trois dérivations (té forgé, piquage renforcé, piquage non renforcé), cinq supports non linéaires frottants, deux supports variables, un support constant, trois dispositifs auto-bloquants ; statique non linéaire, modal et séisme spectral |
+| `nl-collecteur-piquage.fre` | Même jeu de données, la purge DN80 déclarée en piquage de la figure C 3680.2 (`TE=0`), type que l'application n'a pas encore |
+| `nl-collecteur-valeurs-attendues.md` | Valeurs attendues du cas « NL-COLLECTEUR », efforts dans la convention du logiciel de comparaison (action du support sur la tuyauterie) |
+| `valeurs-attendues-collecteur.mjs` | Script qui réécrit ces deux jeux de données et cette fiche, après avoir contrôlé que leurs coordonnées sont celles du modèle : `node docs/validation/valeurs-attendues-collecteur.mjs` |
 | `comparaison.md` | Résultats de la comparaison : valeurs des listings du logiciel de comparaison, valeurs de l'application, écarts et leur origine |
 | `comparaison.mjs` | Script qui réécrit cette fiche (`node docs/validation/comparaison.mjs`) ; contient les valeurs relevées dans les listings et le calcul « poids concentré aux points de masse » |
 
 Le modèle jumeau est l'exemple « Cas non linéaire – appui qui décolle, jeu
 rattrapé, frottement » de l'application (bouton Exemple). Pour la variante sans
 frottement, vider la colonne « Frottement μ » des trois supports.
+
+Le modèle jumeau du cas « NL-COLLECTEUR » est l'exemple « Cas non linéaire –
+collecteur à trois dérivations, ressorts, auto-bloquants ».
 
 Chaque jeu de données contient deux cas linéaires et un modal (les supports non
 linéaires y agissent comme des blocages ordinaires), pour contrôler d'abord que
@@ -72,3 +79,26 @@ Pour le cas « NL-JEUX-SEISME », restent à contrôler à la prochaine exécuti
   bien libre vers −X dans le cas 100 ;
 - le poids étant concentré aux points de masse dans le logiciel de comparaison,
   attendre 2 % d'écart sur les déplacements dus au poids seul (cas 100).
+
+Pour le cas « NL-COLLECTEUR », jamais exécuté, sont à contrôler à la première
+exécution :
+
+- cartes écrites d'après l'aide en ligne et jamais exécutées par nous :
+  `BRAN TE=3 PD=8.` (piquage renforcé), `SNUB`, la dérivation de purge à
+  extrémité libre (sans ancrage), `FREQ MP=400`, la présence simultanée de
+  `RCAS` et de `NCAS`, `CSTR CA=510` (poids d'un cas non linéaire + séisme).
+  Les autres écritures (`BRAN TE=1`, `VSUP`, `CSUP`, `VALV`, `NRST` avec `MU`,
+  `RCAS`, `SPEC`, `CSTR ME=3`) ont déjà tourné dans des jeux de données
+  précédents ;
+- si le calcul s'arrête sur une carte du séisme, retirer `RCAS`, `SPEC`,
+  `CSTR CA=500` et `CSTR CA=510` laisse intacts les cas statiques et le modal ;
+- `MP=400` resserre les points de masse (0,35 à 0,53 m selon le diamètre, deux
+  fois moins qu'avec `MP=100`), pour réduire l'effet du poids concentré ; les
+  positions réelles se lisent dans le listing (points `Z…`) et serviront au
+  calcul « poids concentré » de la comparaison ;
+- les auto-bloquants doivent être sans effort dans les cas 1, 2, 100 et 101 et
+  chargés dans le cas 70 ;
+- la variante `nl-collecteur-piquage.fre` ne diffère que par `TE=0` sur la
+  carte `BRAN PT=81` : mêmes déplacements et mêmes efforts, seules les
+  contraintes au point 80 changent. Si la carte est refusée (conditions
+  d'emploi, champ manquant), le jeu principal n'est pas touché.

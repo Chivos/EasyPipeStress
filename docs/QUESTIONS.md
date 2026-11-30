@@ -223,6 +223,13 @@ sur le calcul statique non linéaire de PIPESTRESS (aide en ligne).
   avait tourné et confirme l'essai 3 (modal au module à chaud, supports actifs
   dans les deux sens). Jeu de données et valeurs attendues dans
   [validation/](validation/README.md).
+- **Reste à faire (cas « NL-COLLECTEUR »)** : comparaison du collecteur à
+  trois dérivations (té forgé, piquage renforcé, piquage non renforcé), avec
+  supports variables et constant, appuis frottants, jeux et dispositifs
+  auto-bloquants, livré comme exemple. Jeu de données `nl-collecteur.fre` et
+  fiche des valeurs attendues prêts. La variante `nl-collecteur-piquage.fre`
+  déclare la purge en piquage de la figure C 3680.2 : elle donnera les indices
+  de PIPESTRESS pour ce type, avant de l'ajouter (point 8).
 - **Limites** : un seul cas de poids actif, forces nodales en linéaire ;
   frottement compté depuis la position de montage dans chaque état, sans retour
   à froid ; séisme sans frottement.
