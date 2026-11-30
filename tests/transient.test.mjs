@@ -399,3 +399,31 @@ test('lecteur : saut au choc suivant, juste avant la fermeture du contact', asyn
   p.seek(0.05);
   near(p.u[1], 1, 1e-6, 'état de départ', 1e-6);
 });
+
+test('animation par niveau : enregistrement partagé à coefficient égal, mis à l’échelle sinon', async () => {
+  const { SeismicPlayer } = await import('../src/ui/player.js');
+  // trois niveaux de même coefficient : un seul mouvement, proposé pour chaque niveau
+  const same = runAnalysis(example('dn150', (m) => (m.settings.solver = 'transient')), { record: true });
+  const cases = same.cases.filter((c) => c.type === 'seismic');
+  assert.deepEqual(cases.map((c) => c.id), ['S1-B', 'S1-C', 'S1-D']);
+  assert.ok(cases.every((c) => c.history && c.history === cases[0].history));
+  assert.ok(cases[0].info.timing.integration > 0 && cases[0].info.timing.signals >= 0);
+  // modèle sans contact, coefficients 1 et 2 : le niveau C rejoue le mouvement du niveau D, divisé par deux
+  const levels = [{ level: 'C', enabled: true, factor: 1 }, { level: 'D', enabled: true, factor: 2 }];
+  const r = runAnalysis(beam({ tip: 'clamp', zpa: 1, levels }), { record: true });
+  const c = r.cases.find((x) => x.id === 'S1-C'), d = r.cases.find((x) => x.id === 'S1-D');
+  assert.equal(d.history.gain, undefined);
+  assert.equal(c.history.gain, 0.5);
+  assert.equal(c.history.runs, d.history.runs);
+  const pc = new SeismicPlayer(c.history), pd = new SeismicPlayer(d.history);
+  // déplacement vertical du nœud qui bouge le plus sous séisme (en travée)
+  let mid = 2;
+  for (let k = 2; k < d.u.length; k += 6) if (d.u[k] > d.u[mid]) mid = k;
+  for (const t of [3.2, 7.75, 11.1]) {
+    pc.seek(t);
+    pd.seek(t);
+    const u0 = d.history.runs[0].u0[mid];
+    near(pc.u[mid] - u0, 0.5 * (pd.u[mid] - u0), 1e-9, `mouvement sismique à t = ${t} s`, 1e-12);
+    assert.ok(Math.abs(pd.u[mid] - u0) > 0);
+  }
+});

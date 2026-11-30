@@ -435,6 +435,8 @@ export function prepareTimeHistory(ctx, lc, { nonlinear = null, factor = 1, opti
         records: sum((r) => r.records),
         unconverged: sum((r) => r.unconverged),
         iterations: sum((r) => r.iterations),
+        // temps de calcul cumulé des jeux (ms) ; menés de front, l'attente réelle est moindre
+        timing: { signals: sum((r) => r.ms?.signals ?? 0), integration: sum((r) => r.ms?.integration ?? 0) },
         factor,
       },
       modal,
@@ -490,7 +492,10 @@ export function runSet(shared, s) {
   const targets = Object.fromEntries(Object.entries(spectra).map(([d, sp]) => [d, targetOf(sp, interp)]));
   // les spectres sont définis à l'amortissement du cas : les accélérogrammes y sont comparés au même
   const xiSpec = damping.dampingLaw === 'variable' ? (f) => dampingOf(damping, f) : dampingOf(damping, 1);
+  const clock = () => globalThis.performance?.now() ?? Date.now();
+  const t0 = clock();
   const set = accelerogramSets({ spectra: targets, count: s + 1, first: s, fMin, fMax, xi: xiSpec, duration, dt: dtGen, key: [spectra, interp ?? null, damping] })[0];
+  const t1 = clock();
   const acc = DIRS.map((d) => (set[d] ? resample(set[d], steps, dt, scale) : null));
   const nc = bases[0].contacts.length;
   const out = { worst: new Float64Array(responses), changes: new Array(nc).fill(0), maxForce: new Array(nc).fill(0), unconverged: 0, iterations: 0, fineSteps: 0, refined: 0, records: 0 };
@@ -539,6 +544,8 @@ export function runSet(shared, s) {
   });
   out.checks = Object.fromEntries(Object.keys(spectra).map((d) => [d, { min: set[d].check.min, max: set[d].check.max, mean: set[d].check.mean, pga: set[d].pga }]));
   out.correlation = set.correlation;
+  // temps passé (ms) : accélérogrammes (nul s'ils étaient en mémoire), intégration et dépouillement
+  out.ms = { signals: t1 - t0, integration: clock() - t1 };
   return out;
 }
 

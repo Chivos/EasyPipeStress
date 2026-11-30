@@ -1146,6 +1146,10 @@ sur une réglette, dont l'index suit le tube. Un choc dure une milliseconde :
 la lecture se fait au ralenti (jusqu'à 1/200), et une commande place la
 lecture quelques millisecondes avant le choc suivant.
 
+Chaque niveau de séisme a son animation. Deux niveaux de même coefficient
+partagent le même enregistrement ; sans support à contact, un niveau déduit
+d'un autre par proportionnalité rejoue le même mouvement, mis à l'échelle.
+
 Ce qui est rejoué est un tirage, pas le résultat : les valeurs dépouillées
 (§ 8.4) sont l'enveloppe ou la moyenne de tous les jeux et de tous les états
 de départ. L'effort affiché à une butée est celui de l'image la plus proche ;

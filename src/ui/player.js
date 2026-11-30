@@ -10,11 +10,13 @@ const APART = 0.02;
 
 export class SeismicPlayer {
   /**
-   * @param history enregistrement du cas : { duration, contacts, runs: [{ names, frames, stride, data, m, vectors, u0 }] }
+   * @param history enregistrement du cas : { duration, contacts, gain, runs: [{ names, frames, stride, data, m, vectors, u0 }] }
+   *                gain : facteur du mouvement sismique (niveau déduit d'un autre par proportionnalité), 1 par défaut
    * @param run     numéro de l'état de départ joué
    */
   constructor(history, run = 0) {
     this.history = history;
+    this.gain = history.gain ?? 1;
     this.t = 0;
     this.playing = false;
     this.speed = 0.25; // temps simulé par seconde réelle
@@ -84,7 +86,7 @@ export class SeismicPlayer {
     this.u.set(u0);
     for (let i = 0; i < m; i++) {
       const qa = a < 0 ? 0 : data[a * stride + 1 + i];
-      const q = qa + w * (data[b * stride + 1 + i] - qa);
+      const q = this.gain * (qa + w * (data[b * stride + 1 + i] - qa));
       if (q === 0) continue;
       const o = i * n;
       for (let j = 0; j < n; j++) this.u[j] += q * vectors[o + j];
