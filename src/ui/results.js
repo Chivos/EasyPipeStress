@@ -810,6 +810,10 @@ export function showModal(title, body, { label = title, wide = false } = {}) {
  * (valeurs min et max selon le signe du séisme) et enveloppe en valeur absolue.
  * `values(c)` rend les composantes du cas c (signées, ou enveloppe ≥ 0 pour un
  * séisme) ; `derived` : résultantes [libellé, indices des composantes].
+ * Séisme du solveur temporel : le minimum et le maximum de chaque total sont ceux
+ * du calcul dans le temps parti de l'état combiné (`extremes` du cas), et non
+ * l'état ± l'enveloppe — un appui simple ne tire pas, un jeu ouvert à froid ne
+ * reçoit pas en service le choc qu'il reçoit à froid.
  */
 export function pointResults(r, values, derived = []) {
   const fe = r.cases.filter((c) => c.fe !== false);
@@ -825,12 +829,24 @@ export function pointResults(r, values, derived = []) {
   const hasP = r.cases.some((c) => c.type === 'pressure');
   const wLabel = [W.map((c) => c.id).join('+'), hasP ? 'P' : ''].filter(Boolean).join('+');
   const w = W.reduce((a, c) => add(a, vals.get(c)), zero());
-  const bases = [{ label: wLabel || '(aucun poids)', vals: w }, ...T.map((t) => ({ label: `${wLabel ? `${wLabel}+` : ''}${t.id}`, vals: add(w, vals.get(t)) }))];
-  const combos = bases.map((b) => ({ ...b, der: res(b.vals) }));
+  // état statique de chaque base, tel que le solveur le nomme : poids seul, poids + dilatation
+  const wName = W.map((c) => c.id).join('+');
+  const bases = [{ label: wLabel || '(aucun poids)', vals: w, state: wName }, ...T.map((t) => ({ label: `${wLabel ? `${wLabel}+` : ''}${t.id}`, vals: add(w, vals.get(t)), state: `${wName}${wName ? '+' : ''}${t.id}` }))];
+  const combos = bases.map((b) => ({ label: b.label, vals: b.vals, der: res(b.vals) }));
   for (const b of bases) {
     for (const s of S) {
       const sv = vals.get(s);
       const label = `${b.label}+${s.id}`;
+      // solveur temporel : variations extrêmes signées du séisme parti de cet état
+      const ext = s.extremes?.find((e) => e.names.includes(b.state)) ?? (s.extremes?.length === 1 ? s.extremes[0] : null);
+      if (ext) {
+        const lo = add(b.vals, Array.from(values(ext.lo)));
+        const hi = add(b.vals, Array.from(values(ext.hi)));
+        const upper = res(lo.map((v, i) => Math.max(Math.abs(v), Math.abs(hi[i]))));
+        combos.push({ label: `${label} (min)`, vals: lo, der: null, seismic: true, exact: true });
+        combos.push({ label: `${label} (max)`, vals: hi, der: upper, seismic: true, exact: true });
+        continue;
+      }
       // borne haute des résultantes : composantes cumulées en valeur absolue
       const upper = res(b.vals.map((v, i) => Math.abs(v) + sv[i]));
       combos.push({ label: `${label} (min)`, vals: add(b.vals, sv, -1), der: null, seismic: true });
@@ -877,7 +893,9 @@ function openPointResults(title, subtitle, r, columns, values, derived, digits) 
       h(
         'p',
         { class: 'help' },
-        'Séisme : réponse enveloppe non signée (±). Pour chaque combinaison avec séisme, min = combinaison − |séisme| et max = combinaison + |séisme|, composante par composante. ',
+        combos.some((row) => row.exact)
+          ? 'Séisme calculé dans le temps : la ligne du cas élémentaire est l’enveloppe non signée (±), tous états de départ confondus ; pour chaque combinaison, min et max sont les valeurs extrêmes du total pendant le séisme parti de cet état (poids seul, ou poids + dilatation), composante par composante. '
+          : 'Séisme : réponse enveloppe non signée (±). Pour chaque combinaison avec séisme, min = combinaison − |séisme| et max = combinaison + |séisme|, composante par composante. ',
         derived.length ? 'Résultantes avec séisme : borne haute obtenue en cumulant les composantes en valeur absolue (affichée sur la ligne max). ' : '',
         'La pression ne crée pas d’effort dans le modèle de poutre (pas d’effet de fond).',
       ),

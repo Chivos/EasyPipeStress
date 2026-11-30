@@ -143,7 +143,9 @@ function timeHistoryRuns(ctx, lc, nonlinear, factors, { collector = null, record
     const scale = (a) => a.map((v) => v * c);
     // mouvement enregistré : le même, à rejouer multiplié par le rapport des coefficients
     const history = reference.history ? { history: { ...reference.history, gain: c } } : {};
-    return { ...reference, ...history, u: scale(reference.u), elemForces: scale(reference.elemForces), elemPlane: scale(reference.elemPlane), supportLoads: scale(reference.supportLoads), uLocal: scale(reference.uLocal), supportLoadsLocal: scale(reference.supportLoadsLocal) };
+    const all = (e) => Object.fromEntries(Object.entries(e).map(([key, a]) => [key, scale(a)]));
+    const extremes = reference.extremes ? { extremes: reference.extremes.map((e) => ({ names: e.names, lo: all(e.lo), hi: all(e.hi) })) } : {};
+    return { ...reference, ...history, ...extremes, u: scale(reference.u), elemForces: scale(reference.elemForces), elemPlane: scale(reference.elemPlane), supportLoads: scale(reference.supportLoads), uLocal: scale(reference.uLocal), supportLoadsLocal: scale(reference.supportLoadsLocal) };
   };
   const at = (k) => {
     if (!runs.has(k)) runs.set(k, reference.info.contacts.length && k > 0 ? runTimeHistory(ctx, lc, { nonlinear, factor: k, collector, record }) : scaled(k));
