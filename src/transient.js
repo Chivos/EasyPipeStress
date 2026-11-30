@@ -80,13 +80,16 @@ function resample(acc, steps, dt, scale) {
  * et d'autre d'un nœud, déplacement local égal au déplacement global…) ne sont suivies qu'une
  * fois. Le dépouillement, qui domine le temps de calcul, en est allégé d'un tiers environ.
  * @param rows lignes (Float64Array L) : réponse de chaque coordonnée, puis de chaque contact
- * @returns {{ data: Float64Array (rows × unique), unique: number, map: Int32Array L }} map : colonne suivie, ou −1
+ * @returns {{ data: Float64Array (rows × unique), unique: number, map: Int32Array L, sign: Int8Array L }}
+ *          map : colonne suivie, ou −1 ; sign : +1 si la grandeur est égale à la colonne suivie, −1 si elle lui est opposée
  */
 export function compressResponses(rows, L) {
   const nr = rows.length;
   const map = new Int32Array(L).fill(-1);
+  const sign = new Int8Array(L);
   const seen = new Map();
   const cols = [];
+  const leads = [];
   for (let k = 0; k < L; k++) {
     let big = 0, lead = 0;
     for (let i = 0; i < nr; i++) {
@@ -102,23 +105,25 @@ export function compressResponses(rows, L) {
     if (c === undefined) {
       c = cols.length;
       cols.push(k);
+      leads.push(lead);
       seen.set(key, c);
     }
     map[k] = c;
+    sign[k] = lead * leads[c];
   }
   const unique = cols.length;
   const data = new Float64Array(nr * unique);
   for (let i = 0; i < nr; i++) for (let c = 0; c < unique; c++) data[i * unique + c] = rows[i][cols[c]];
-  return { data, unique, map };
+  return { data, unique, map, sign };
 }
 
 /**
- * Maximum, sur tous les pas, de |Σᵢ hᵢ(t)·Rᵢ| pour chaque grandeur suivie.
- * @param hist   historique (steps × nr) des coordonnées et des variations d'effort des contacts
- * @param data   matrice des réponses unitaires (nr × unique)
- * @param worst  maxima, mis à jour en place (enveloppe de plusieurs états de départ)
+ * Minimum et maximum, sur tous les pas, de Σᵢ hᵢ(t)·Rᵢ pour chaque grandeur suivie.
+ * @param hist    historique (steps × nr) des coordonnées et des variations d'effort des contacts
+ * @param data    matrice des réponses unitaires (nr × unique)
+ * @param lo, hi  extrêmes, mis à jour en place ; partant de zéro, ils comptent l'état de départ (variation nulle)
  */
-export function responseMaxima(hist, steps, nr, data, unique, worst) {
+export function responseExtremes(hist, steps, nr, data, unique, lo, hi) {
   const tmp = new Float64Array(unique);
   for (let t = 0; t < steps; t++) {
     const o = t * nr;
@@ -138,11 +143,11 @@ export function responseMaxima(hist, steps, nr, data, unique, worst) {
       for (let k = 0; k < unique; k++) tmp[k] += qi * data[a + k];
     }
     for (let k = 0; k < unique; k++) {
-      const a = Math.abs(tmp[k]);
-      if (a > worst[k]) worst[k] = a;
+      const v = tmp[k];
+      if (v < lo[k]) lo[k] = v;
+      else if (v > hi[k]) hi[k] = v;
     }
   }
-  return worst;
 }
 
 /** Spectre cible (g) d'une direction, à partir de ses données : (f) → accélération. */
@@ -337,6 +342,7 @@ export function prepareTimeHistory(ctx, lc, { nonlinear = null, factor = 1, opti
       data: b.resp.data,
       unique: b.resp.unique,
       map: b.resp.map,
+      sign: b.resp.sign,
     })),
   };
 
@@ -375,6 +381,25 @@ export function prepareTimeHistory(ctx, lc, { nonlinear = null, factor = 1, opti
         ];
       }),
     );
+    // variations extrêmes signées depuis chaque état de départ, dépouillées comme les maxima : elles
+    // donnent le minimum et le maximum réels d'une grandeur totale (état statique + séisme)
+    const startList = groups.flatMap((g, j) => g.starts.map((st, i) => ({ st, j, i })));
+    const extremes = list.length
+      ? startList.map(({ st, j, i }) => {
+          const per = list.map((r) => r.extremes.find((e) => e.base === j && e.start === i));
+          const lo = new Float64Array(L), hi = new Float64Array(L);
+          for (let k = 0; k < L; k++) {
+            let a = 0, b = 0;
+            for (const e of per) {
+              a = rule === 'mean' ? a + e.lo[k] / per.length : Math.min(a, e.lo[k]);
+              b = rule === 'mean' ? b + e.hi[k] / per.length : Math.max(b, e.hi[k]);
+            }
+            lo[k] = a;
+            hi[k] = b;
+          }
+          return { names: st.names, lo: unpack(lo, sysRef), hi: unpack(hi, sysRef) };
+        })
+      : null;
     // mouvement enregistré (premier jeu, chaque état de départ) : coordonnées de la base dans le
     // temps, vecteurs de la base et déplacements de l'état de départ, pour rejouer le séisme à l'écran
     const recorded = list[0]?.history;
@@ -396,6 +421,7 @@ export function prepareTimeHistory(ctx, lc, { nonlinear = null, factor = 1, opti
       signed: false,
       ...unpack(comb, sysRef),
       ...(history ? { history } : {}),
+      ...(extremes ? { extremes } : {}),
       info: {
         method: 'timeHistory',
         pending,
@@ -498,19 +524,21 @@ export function runSet(shared, s) {
   const t1 = clock();
   const acc = DIRS.map((d) => (set[d] ? resample(set[d], steps, dt, scale) : null));
   const nc = bases[0].contacts.length;
-  const out = { worst: new Float64Array(responses), changes: new Array(nc).fill(0), maxForce: new Array(nc).fill(0), unconverged: 0, iterations: 0, fineSteps: 0, refined: 0, records: 0 };
+  // worst : plus grande variation en valeur absolue, tous états de départ confondus ;
+  // extremes : variations minimale et maximale (signées) depuis chaque état de départ
+  const out = { worst: new Float64Array(responses), extremes: [], changes: new Array(nc).fill(0), maxForce: new Array(nc).fill(0), unconverged: 0, iterations: 0, fineSteps: 0, refined: 0, records: 0 };
   const CHUNK = 1024;
   if (recording) out.history = [];
   bases.forEach((base, j) => {
-    const { omega, xi, gamma, contacts, data, unique, map } = base;
+    const { omega, xi, gamma, contacts, data, unique, map, sign } = base;
     const m = omega.length, nr = m + nc;
-    const worst = new Float64Array(unique);
     const buf = new Float64Array(CHUNK * nr);
     base.starts.forEach((d0, i) => {
       const film = recording ? frameRecorder(m, nc, 0.9 * shared.frameStride * dt) : null;
+      const lo = new Float64Array(unique), hi = new Float64Array(unique);
       let fill = 0;
       const flush = () => {
-        if (fill) responseMaxima(buf, fill, nr, data, unique, worst);
+        if (fill) responseExtremes(buf, fill, nr, data, unique, lo, hi);
         out.records += fill;
         fill = 0;
       };
@@ -538,9 +566,18 @@ export function runSet(shared, s) {
       run.changes.forEach((v, c) => (out.changes[c] += v));
       run.maxForce.forEach((v, c) => (out.maxForce[c] = Math.max(out.maxForce[c], v)));
       for (const key of ['unconverged', 'iterations', 'fineSteps', 'refined']) out[key] += run[key];
+      // retour à toutes les grandeurs : une grandeur opposée à la colonne suivie échange minimum et maximum
+      const ext = { base: j, start: i, lo: new Float64Array(responses), hi: new Float64Array(responses) };
+      for (let k = 0; k < responses; k++) {
+        const c = map[k];
+        if (c < 0) continue;
+        ext.lo[k] = sign[k] < 0 ? -hi[c] : lo[c];
+        ext.hi[k] = sign[k] < 0 ? -lo[c] : hi[c];
+        const a = Math.max(-ext.lo[k], ext.hi[k]);
+        if (a > out.worst[k]) out.worst[k] = a;
+      }
+      out.extremes.push(ext);
     });
-    // enveloppe des configurations de départ, sur toutes les grandeurs
-    for (let k = 0; k < responses; k++) if (map[k] >= 0 && worst[map[k]] > out.worst[k]) out.worst[k] = worst[map[k]];
   });
   out.checks = Object.fromEntries(Object.keys(spectra).map((d) => [d, { min: set[d].check.min, max: set[d].check.max, mean: set[d].check.mean, pga: set[d].pga }]));
   out.correlation = set.correlation;

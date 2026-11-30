@@ -1119,6 +1119,17 @@ variation autour de l'état de départ : enveloppe des états de départ, puis
 règle de dépouillement des jeux (§ 8.1). Il est sans signe et se cumule au
 poids dans les équations du code exactement comme une réponse spectrale.
 
+Les tableaux d'efforts sur supports, d'efforts internes et de déplacements
+présentent des totaux : état statique plus séisme. Avec une réponse spectrale,
+le total est l'état ± l'enveloppe. Ici, les variations minimale et maximale de
+chaque grandeur sont gardées avec leur signe, pour chaque état de départ, et le
+total affiché est celui du séisme parti de l'état combiné : « poids + séisme »
+vient du départ à froid, « poids + dilatation + séisme » du départ en service.
+Un appui simple n'y apparaît donc jamais en traction, et un jeu ouvert à froid
+mais fermé en service n'y reçoit pas, en service, le choc qu'il reçoit à
+froid. Les équations du code gardent l'enveloppe sans signe, tous états
+confondus.
+
 Le coefficient d'un niveau de critère multiplie les accélérogrammes. Avec des
 supports à contact, la réponse n'est pas proportionnelle : chaque coefficient
 distinct est calculé. Sans contact, un seul calcul est mis à l'échelle.

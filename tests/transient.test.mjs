@@ -12,7 +12,7 @@ import { FeSystem } from '../src/fem/system.js';
 import { spectrumAt } from '../src/fem/spectral.js';
 import { exactStep, responseSpectrum, generateAccelerogram, accelerogramSets, correlation, MATCH } from '../src/fem/accelerogram.js';
 import { reducedBasis, integrate } from '../src/fem/transient.js';
-import { runTimeHistory, prepareTimeHistory, runSet, compressResponses, responseMaxima, accelerogramCount, TRANSIENT } from '../src/transient.js';
+import { runTimeHistory, prepareTimeHistory, runSet, compressResponses, responseExtremes, accelerogramCount, TRANSIENT } from '../src/transient.js';
 
 const near = (a, b, rel, msg, abs = 0) => assert.ok(Math.abs(a - b) <= rel * Math.abs(b) + abs, `${msg}: ${a} vs ${b}`);
 const example = (id, edit = () => {}) => {
@@ -118,10 +118,18 @@ test('dépouillement : grandeurs identiques au signe près suivies une seule foi
   const c = compressResponses(rows, 6);
   assert.equal(c.unique, 3); // colonnes 0 et 2 opposées, 1 et 5 égales, 3 nulle
   assert.deepEqual(Array.from(c.map), [0, 1, 0, -1, 2, 1]);
+  assert.deepEqual(Array.from(c.sign), [1, 1, -1, 0, 1, 1]);
   const hist = Float64Array.of(1, 0, 0.5, -1, -2, 1);
-  const worst = responseMaxima(hist, 3, 2, c.data, c.unique, new Float64Array(c.unique));
-  const brute = (k) => Math.max(...[0, 1, 2].map((t) => Math.abs(hist[2 * t] * rows[0][k] + hist[2 * t + 1] * rows[1][k])));
-  [0, 1, 2, 4, 5].forEach((k) => near(worst[c.map[k]], brute(k), 1e-12, `grandeur ${k}`));
+  const lo = new Float64Array(c.unique), hi = new Float64Array(c.unique);
+  responseExtremes(hist, 3, 2, c.data, c.unique, lo, hi);
+  // minimum et maximum de chaque grandeur, l'état de départ (zéro) compris ; une grandeur opposée
+  // à la colonne suivie échange minimum et maximum
+  const series = (k) => [0, ...[0, 1, 2].map((t) => hist[2 * t] * rows[0][k] + hist[2 * t + 1] * rows[1][k])];
+  [0, 1, 2, 4, 5].forEach((k) => {
+    const [a, b] = c.sign[k] < 0 ? [-hi[c.map[k]], -lo[c.map[k]]] : [lo[c.map[k]], hi[c.map[k]]];
+    near(a, Math.min(...series(k)), 1e-12, `minimum de la grandeur ${k}`, 1e-12);
+    near(b, Math.max(...series(k)), 1e-12, `maximum de la grandeur ${k}`, 1e-12);
+  });
 });
 
 // ------------------------------------------------------------------ base réduite
@@ -426,4 +434,60 @@ test('animation par niveau : enregistrement partagé à coefficient égal, mis �
     near(pc.u[mid] - u0, 0.5 * (pd.u[mid] - u0), 1e-9, `mouvement sismique à t = ${t} s`, 1e-12);
     assert.ok(Math.abs(pd.u[mid] - u0) > 0);
   }
+});
+
+test('efforts totaux sous séisme temporel : minimum et maximum réels depuis chaque état de départ', async () => {
+  const { pointResults } = await import('../src/ui/results.js');
+  // appui simple, séisme fort : l'appui décolle et retombe
+  const r = runAnalysis(beam({ tip: 'rest', zpa: 1.5 }));
+  const s = r.cases.find((c) => c.type === 'seismic');
+  const k = support(r, 'A');
+  const weight = r.cases.find((c) => c.id === 'W').supportLoads[k * 6 + 2]; // tuyauterie sur l'appui : vers le bas, négatif
+  assert.ok(weight < 0);
+  assert.equal(s.extremes.length, 1);
+  const { lo, hi } = s.extremes[0];
+  // l'enveloppe non signée du cas est le plus grand des deux écarts
+  s.supportLoads.forEach((v, i) => near(v, Math.max(-lo.supportLoads[i], hi.supportLoads[i]), 1e-12, `enveloppe ${i}`, 1e-9));
+  s.u.forEach((v, i) => near(v, Math.max(-lo.u[i], hi.u[i]), 1e-12, `enveloppe u ${i}`, 1e-12));
+  // un appui simple ne tire pas : l'effort total reste dirigé vers le bas, et son maximum est l'effort de choc
+  const top = weight + hi.supportLoads[k * 6 + 2], bottom = weight + lo.supportLoads[k * 6 + 2];
+  near(top, 0, 0, 'appui décollé : effort total nul au plus', 1e-6);
+  near(-bottom, s.info.contacts[0].maxForce, 0.02, 'effort total maximal = effort de choc du contact');
+  // l'ancienne présentation, état ± enveloppe, annonçait une traction du même ordre que le choc
+  assert.ok(weight + s.supportLoads[k * 6 + 2] > 1000);
+  // tableau des efforts sur support : lignes min et max tirées du calcul dans le temps
+  const table = pointResults(r, (c) => Array.from(c.supportLoads.slice(k * 6, k * 6 + 6)));
+  const row = (label) => table.combos.find((x) => x.label === label);
+  near(row('W+S1-C (max)').vals[2], top, 1e-12, 'ligne max', 1e-9);
+  near(row('W+S1-C (min)').vals[2], bottom, 1e-12, 'ligne min');
+  assert.ok(row('W+S1-C (min)').exact);
+  near(table.env.vals[2], -bottom, 1e-12, 'enveloppe du tableau');
+  // solveur non linéaire (séisme spectral) : présentation ± inchangée
+  const nl = runAnalysis(beam({ tip: 'rest', zpa: 1.5, solver: 'nonlinear' }));
+  const sn = nl.cases.find((c) => c.type === 'seismic');
+  const tn = pointResults(nl, (c) => Array.from(c.supportLoads.slice(k * 6, k * 6 + 6)));
+  assert.equal(sn.extremes, undefined);
+  near(tn.combos.find((x) => x.label === 'W+S1-C (max)').vals[2], weight + sn.supportLoads[k * 6 + 2], 1e-12, 'spectral : état + enveloppe');
+
+  // deux états de départ : chaque combinaison prend le séisme parti de son état
+  const ex = runAnalysis(example('nonlinear', (m) => (m.settings.solver = 'transient')));
+  const se = ex.cases.find((c) => c.id === 'S1-C');
+  assert.deepEqual(se.extremes.map((e) => e.names), [['W'], ['W+T1']]);
+  const lifted = ex.nonlinear.contacts.findIndex((c, i) => c.kind === 'rest' && ex.nonlinear.states[1].contacts[i].status === 'lifted');
+  assert.ok(lifted >= 0);
+  const ks = ex.nonlinear.contacts[lifted].support;
+  const te = pointResults(ex, (c) => Array.from(c.supportLoads.slice(ks * 6, ks * 6 + 6)));
+  const service = (suffix) => te.combos.find((x) => x.label === `W+P+T1+S1-C (${suffix})`).vals[2];
+  // appui décollé en service et qui le reste pendant le séisme : aucun effort, là où l'enveloppe en annonçait
+  const changes = se.info.contacts.find((c) => c.index === lifted).changes;
+  if (se.extremes[1].lo.supportLoads[ks * 6 + 2] === 0) {
+    near(service('min'), service('max'), 0, 'appui resté décollé en service', 1e-6);
+    assert.ok(Math.abs(service('min')) < 1);
+  }
+  assert.ok(se.supportLoads[ks * 6 + 2] > 100 || changes === 0);
+  // mise à l'échelle d'un niveau (modèle sans contact) : extrêmes proportionnels
+  const levels = [{ level: 'C', enabled: true, factor: 1 }, { level: 'D', enabled: true, factor: 2 }];
+  const g = runAnalysis(beam({ tip: 'clamp', zpa: 1, levels }));
+  const c1 = g.cases.find((x) => x.id === 'S1-C'), d2 = g.cases.find((x) => x.id === 'S1-D');
+  c1.extremes[0].hi.supportLoads.forEach((v, i) => near(v, 0.5 * d2.extremes[0].hi.supportLoads[i], 1e-12, `extrême ${i}`, 1e-12));
 });
