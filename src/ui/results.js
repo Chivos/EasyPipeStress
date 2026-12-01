@@ -6,6 +6,7 @@ import { h } from './dom.js';
 import { fmt } from '../core/units.js';
 import { combineSigned } from '../analysis.js';
 import { SUPPORT_KINDS } from '../components/support.js';
+import { MATCH } from '../fem/accelerogram.js';
 
 // Échelle « 4 plages » des taux de travail
 const BANDS = [
@@ -629,7 +630,17 @@ export function timeHistorySummary(r, c) {
     `amortissement modal du cas ; pas de temps ${fmt(1000 * i.dt, 2)} ms` +
     (i.substeps > 1 ? `, ${i.substeps} fois plus fin pendant les changements d’état des contacts (${i.refined} intervalle(s) repris).` : '.') +
     (i.contacts.some((s) => s.rigid) ? ` Support à contact rigide (sans raideur saisie) : raideur de contact de ${fmt(Math.max(...i.contacts.filter((s) => s.rigid).map((s) => s.stiffness)), 0)} N/mm sous séisme.` : '');
-  const directions = Object.entries(i.directions).map(([d, v]) => [d, `${fmt(100 * v.captured, 0)} %`, fmt(v.zpa, 3), fmt(v.pga, 3), `${fmt(v.ratioMin, 2)} / ${fmt(v.ratioMean, 2)} / ${fmt(v.ratioMax, 2)}`]);
+  // rapport maximal : sa fréquence est donnée quand il dépasse la valeur visée
+  const hz = (f) => `${fmt(f, f < 10 ? 1 : 0)} Hz`;
+  const directions = Object.entries(i.directions).map(([d, v]) => [d, `${fmt(100 * v.captured, 0)} %`, fmt(v.zpa, 3), fmt(v.pga, 3), `${fmt(v.ratioMin, 2)} / ${fmt(v.ratioMean, 2)} / ${fmt(v.ratioMax, 2)}${v.ratioMax > MATCH.maxRatio + 0.005 && v.ratioAt ? ` (vers ${hz(v.ratioAt)})` : ''}`]);
+  // sous la bande utile, le spectre demandé peut être très dépassé sans conséquence : signalé à part
+  const useful = i.useful ?? i.band;
+  const outside = Object.entries(i.directions).filter(([, v]) => v.ratioMaxAll > Math.max(MATCH.maxRatio, v.ratioMax) + 0.005 && v.ratioAtAll < useful[0]);
+  const bandNote =
+    useful[0] > i.band[0] * 1.001
+      ? ` Minimum : de ${fmt(i.band[0], 1)} à ${fmt(i.band[1], 0)} Hz. Moyenne et maximum : sur la bande utile, à partir de ${hz(useful[0])} (moitié de la première fréquence propre).` +
+        (outside.length ? ` En dessous, loin des fréquences propres de la tuyauterie, le spectre demandé est dépassé jusqu’à ${fmt(Math.max(...outside.map(([, v]) => v.ratioMaxAll)), 1)} fois : il y décroît plus vite qu’un signal ne peut le suivre.` : '')
+      : ` De ${fmt(i.band[0], 1)} à ${fmt(i.band[1], 0)} Hz.`;
   const contacts = i.contacts.map((s) => {
     const law = r.nonlinear?.contacts[s.index];
     return [name(s.support), law ? contactKindText(law) : CONTACT_KINDS[s.kind], [...new Set(s.status0.map((st) => STATUS_TEXT[st] ?? st))].join(' / '), s.changes ? String(s.changes) : 'aucun', `${fmt(s.maxForce, 0)} N`];
@@ -639,7 +650,9 @@ export function timeHistorySummary(r, c) {
     text,
     base,
     directionHead: ['Dir.', 'Masse modale', 'ZPA (g)', 'Max. (g)', 'Spectre obtenu / demandé'],
-    directionNote: `ZPA : accélération à période nulle du spectre demandé. Max. : plus grande accélération des signaux. Dernière colonne : spectre de réponse des signaux rapporté au spectre demandé, de ${fmt(i.band[0], 1)} à ${fmt(i.band[1], 0)} Hz (minimum / moyenne / maximum).`,
+    directionNote:
+      `ZPA : accélération à période nulle du spectre demandé. Max. : plus grande accélération des signaux. Dernière colonne : spectre de réponse des signaux rapporté au spectre demandé (minimum / moyenne / maximum), contrôlé sur 100 fréquences par décade ; ` +
+      `le spectre des signaux n’est jamais plus de 10 % sous le spectre demandé, ni sous lui sur plus de ${MATCH.window - 1} fréquences de suite.${bandNote}`,
     directions,
     contactHead: ['Support', 'Contact', 'Au départ', 'Changements d’état', 'Effort max. (statique + séisme)'],
     contacts,

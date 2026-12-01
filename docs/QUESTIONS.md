@@ -91,10 +91,27 @@ Points ouverts, à trancher à l'usage :
    majorant. La séparer demanderait de garder les signes.
 5. **Nombre de jeux et règle de dépouillement.** Trois jeux et valeur la plus
    défavorable par défaut : sur un modèle linéaire, le résultat dépasse le
-   calcul spectral de 5 à 25 %. Sept jeux (moyenne) ramènent l'écart à quelques
-   pour-cent, pour un temps de calcul plus que doublé.
+   calcul spectral de 9 à 18 % en médiane sur les exemples. Sept jeux (moyenne)
+   réduisent l'écart, pour un temps de calcul plus que doublé.
 6. **Temps de calcul.** 2 à 10 s pour les exemples, 12 s pour le collecteur
    (coupure à 100 Hz, deux états de départ, trois jeux en parallèle).
+7. **Critères de compatibilité des accélérogrammes.** Ce sont ceux de l'USNRC
+   SRP 3.7.1 révision 4 (option 1, approche 2), relus sur le texte : jamais
+   plus de 10 % sous le spectre, jamais plus de 9 fréquences de suite sous le
+   spectre (100 par décade), dépassement de 30 % au plus sur la bande
+   d'intérêt. Comparaison point par point : THEORIE § 8.1. Écarts à trancher :
+   - **nombre de jeux** : le SRP en demande 4 au moins en linéaire et
+     davantage en non linéaire ; l'application en accepte 3 (EN 1998-1), valeur
+     par défaut. Passer le minimum à 4 ou 5 allonge le calcul d'autant ;
+   - **densité spectrale de puissance** : contrôle demandé en plus par le SRP
+     (annexe B), non fait (THEORIE § 8.7). L'ajouter demande d'établir une
+     densité cible par spectre (plusieurs centaines de signaux d'essai) ;
+   - **amortissement** : le SRP ajuste les signaux au spectre à 5 % puis
+     calcule la structure avec son amortissement ; l'application ajuste au
+     spectre saisi, supposé donné à l'amortissement du cas. Séparer les deux
+     amortissements permettrait de partir d'un spectre à 5 % ;
+   - **début de la bande utile** pour un modèle dont les contacts, en
+     s'ouvrant, feraient chuter la première fréquence de plus de moitié.
 
 ### 3 ter. Cumul CQC et masse manquante : écart avec PIPESTRESS — à vérifier
 

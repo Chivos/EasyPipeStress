@@ -1061,12 +1061,70 @@ accélérogrammes artificiels compatibles [15] :
   enveloppe le spectre demandé, puis écrêtage des pics isolés d'accélération.
 
 Critères, contrôlés sur 100 fréquences par décade entre la plus basse
-fréquence du spectre (ou la moitié de la première fréquence propre) et la
-coupure (33 Hz au moins) : spectre obtenu jamais inférieur à 90 % du spectre
-demandé, moyenne des rapports au moins égale à 1 (EN 1998-1 § 3.2.3.1.2 [17],
-ASCE 4 [8]). En pratique la moyenne vaut 1,00 à 1,10 et l'accélération maximale
-du signal 1,1 fois l'accélération à période nulle. Ces rapports sont affichés
-avec les résultats.
+fréquence du spectre (ou la moitié de la première fréquence propre, si elle est
+plus basse) et la coupure (33 Hz au moins) :
+
+- le spectre obtenu n'est jamais inférieur à 90 % du spectre demandé ;
+- il ne reste jamais sous le spectre demandé sur plus de 9 fréquences de suite
+  (±12 % en fréquence) : pas de plage déficitaire, même si le signal dépasse le
+  spectre ailleurs ;
+- la moyenne des rapports vaut au moins 1 sur la bande utile ;
+- sur la bande utile, le dépassement visé est de 30 % au plus. Parmi les
+  itérations, le signal gardé est celui dont le spectre est en moyenne le plus
+  près du spectre demandé ; si le dépassement passe 30 % et paraît évitable, un
+  second tirage est fait et le meilleur des deux est gardé.
+
+La **bande utile** commence à la moitié de la première fréquence propre
+(EN 1998-1 § 3.2.3.1.2 [17] : jusqu'à deux fois la première période). En dessous,
+les deux premiers critères restent contrôlés, mais le dépassement n'est pas
+compté. Un spectre de réponse ne peut pas décroître plus vite que f² vers les
+basses fréquences : un spectre saisi qui chute plus vite y est forcément
+dépassé, loin des fréquences propres de la tuyauterie. Sans cette distinction,
+cet excès suffisait à satisfaire la moyenne pendant que la bande des modes
+restait quelques pour-cent sous le spectre.
+
+Le dépassement de 30 % n'est pas toujours tenable : palier très au-dessus de
+l'accélération à période nulle (le signal qui atteint le palier a une
+accélération maximale plus forte), front raide du spectre, amortissement faible
+(1 à 2 %). Le calcul est alors majoré aux fréquences concernées ; un
+avertissement donne le rapport et sa fréquence.
+
+Origine des critères : le guide de l'autorité de sûreté américaine, USNRC
+SRP 3.7.1 révision 4 [20], § II.1.B, option 1, approche 2, relu sur le texte.
+Le minimum de 90 % et la moyenne figurent aussi dans l'EN 1998-1 § 3.2.3.1.2
+[17] et l'ASCE 4 [8]. Comparaison point par point :
+
+| SRP 3.7.1 rév. 4 | Application |
+|---|---|
+| Durée d'au moins 20 s, pas de 0,01 s au plus | 20 s, pas d'un dixième de la période de coupure (3 ms au plus) |
+| Spectre calculé sur 100 fréquences par décade, de 0,1 à 50 Hz ou sur la bande d'intérêt | 100 par décade, de la plus basse fréquence du spectre (ou la moitié de la première fréquence propre) à la coupure |
+| Spectre à 5 % d'amortissement | à l'amortissement du cas, qui est aussi celui des modes |
+| Jamais plus de 10 % sous le spectre ; au plus 9 fréquences de suite en dessous | identique, garanti |
+| Jamais plus de 30 % au-dessus, sur la bande d'intérêt | visé sur la bande utile ; signalé quand le spectre ne peut pas être suivi |
+| En plus : densité spectrale de puissance sans creux (au moins 70 % d'une densité cible, moyennée sur ±20 %, annexe B) | **non contrôlé** (voir § 8.7) |
+| Composantes indépendantes : corrélation de 0,16 au plus | identique |
+| Phase forte (5 à 75 % de l'intensité d'Arias) d'au moins 6 s | 8 à 10 s |
+| Pas de dérive du déplacement | vitesse et déplacement finaux nuls ; dérive possible en cours de signal (§ 8.7) |
+| Plusieurs jeux : 4 au moins en linéaire, davantage en non linéaire | 3 au moins (EN 1998-1), au choix de l'utilisateur |
+| Non linéaire : valeur la plus défavorable avec moins de 7 calculs, moyenne à partir de 7 ; linéaire : moyenne permise | règle des 7 calculs pour tous les modèles : identique en non linéaire, plus sévère en linéaire |
+| Avec plusieurs jeux, les critères d'enveloppe peuvent porter sur la moyenne des jeux | tenus par chaque signal : plus sévère |
+
+La méthode elle-même (somme d'harmoniques rapprochées, enveloppe, amplitudes
+corrigées par le rapport spectre demandé / spectre obtenu, pics écrêtés,
+correction de dérive) est celle de Levy et Wilkinson [21], qui donnent aussi
+l'origine de la limite de 0,16 (corrélation moyenne de 104 enregistrements
+réels) et un repère d'admissibilité : un spectre dont l'accélération à période
+nulle est inférieure au quart environ de son maximum n'a pas de signal qui le
+suive. Le modèle de signal (phases aléatoires, transformée de Fourier inverse,
+enveloppe trapézoïdale d'une dizaine de secondes de phase forte) est aussi
+celui que l'USNRC emploie pour établir ses densités spectrales cibles [22].
+
+En pratique, sur les exemples à 5 % d'amortissement : moyenne de 1,03 à 1,10,
+maximum de 1,22 à 1,29, accélération maximale du signal égale à 1,1 fois
+l'accélération à période nulle. Ces rapports sont affichés avec les résultats.
+Le spectre du signal est lu aux pas de temps seulement : il est sous-estimé de
+0,5 % au plus vers les hautes fréquences (recoupé par une intégration de
+Newmark à pas fin), dans le sens de la sécurité.
 
 Un **jeu** comprend trois accélérogrammes, un par direction, tirés
 indépendamment (coefficient de corrélation limité à 0,16) et appliqués
@@ -1212,7 +1270,12 @@ le maximum exact du choc est celui du tableau des contacts.
 Tests automatiques (`tests/transient.test.mjs`) :
 
 - intégration exacte de l'oscillateur ; compatibilité, accélération maximale,
-  durée de phase forte et indépendance des accélérogrammes ;
+  durée de phase forte et indépendance des accélérogrammes ; critères recalculés
+  sur une série de 16 tirages (minimum, plages sous le spectre, moyenne,
+  dépassement, fréquences hors grille) ; spectre de réponse recoupé par une
+  intégration de Newmark ; spectre trop raide aux basses fréquences : critères
+  tenus sur la bande utile ; spectre qui ne peut pas être suivi : dépassement
+  signalé ;
 - réponse harmonique d'un oscillateur ; choc d'une masse sur une butée raide
   (effort maximal analytique à 2 %) ;
 - base réduite orthonormée, souplesse statique exacte au contact ;
@@ -1248,7 +1311,34 @@ Tests automatiques (`tests/transient.test.mjs`) :
   expérimental. Les pistes sont dans
   `docs/validation/pistes-solveur-temporel.md`.
 - Les accélérogrammes sont artificiels ; des accélérogrammes réels ou imposés
-  ne peuvent pas être fournis.
+  ne peuvent pas être fournis. Le générateur n'a été comparé à aucun autre :
+  seuls ses critères sont contrôlés.
+- Densité spectrale de puissance : le contrôle du SRP 3.7.1 rév. 4 (annexe B
+  [20], [22]) n'est pas fait. Essai hors application, sur 30 signaux et une
+  densité cible établie par la procédure de l'annexe B : entre 1 et 12 Hz, la
+  densité des signaux, moyennée sur ±20 %, descend en médiane à 0,61 fois la
+  cible à sa fréquence la plus faible (0,36 au pire), contre 0,51 (0,18 au
+  pire) pour des signaux tirés directement de la densité cible. L'ajustement au
+  spectre ne creuse donc pas la densité, mais le seuil de 70 % n'est pas tenu à
+  toutes les fréquences, surtout sous 3 Hz où une dizaine de secondes de phase
+  forte donne une estimation très dispersée. Ce contrôle protège surtout un
+  calcul fait avec un seul signal, ou à un amortissement différent de celui de
+  l'ajustement ; ici chaque mode est calculé à l'amortissement de l'ajustement
+  et sa réponse est tenue directement par les critères sur le spectre.
+- Le déplacement du sol intégré peut dériver en cours de signal (il revient à
+  zéro à la fin). Sans effet sur le calcul, qui n'utilise que l'accélération ;
+  à corriger avant tout usage des signaux en déplacement imposé.
+- Corrélation entre composantes : contrôlée sans décalage (0,16 au plus). Avec
+  un décalage de ±2,7 s, le maximum mesuré sur 8 jeux est de 0,27 : c'est le
+  niveau attendu de signaux indépendants.
+- Amortissement faible : la phase forte ne dure qu'une dizaine de secondes, et
+  les harmoniques sont espacées de 0,03 à 0,04 Hz. Le critère de richesse de
+  Levy et Wilkinson [21] (espacement relatif inférieur à 2ξ) n'est tenu qu'à
+  partir de 0,4 Hz à 5 %, 1 Hz à 2 % et 2 Hz à 1 % d'amortissement ; en dessous,
+  le spectre des signaux est plus irrégulier entre les fréquences contrôlées.
+- Pour tenir les critères de minimum, le spectre des signaux est en moyenne 3 à
+  10 % au-dessus du spectre demandé sur la bande utile. Un ajustement plus fin
+  (correction locale dans le temps) réduirait cette marge.
 - Pour un appui extrêmement raide, la base réduite surestime le moment de
   flexion au point de choc : sur le cas de Salmon à k = 10⁶ (vingt fois la
   raideur de contact d'un support rigide), 10 % avec 12 vecteurs de Ritz,
@@ -1287,3 +1377,6 @@ Tests automatiques (`tests/transient.test.mjs`) :
 17. EN 1998-1:2004, *Eurocode 8 – Calcul des structures pour leur résistance aux séismes – Partie 1*, § 3.2.3.1.2 et 4.3.3.4.3.
 18. E. L. Wilson, M.-W. Yuan, J. M. Dickens, « Dynamic analysis by direct superposition of Ritz vectors », *Earthquake Eng. Struct. Dyn.* 10, 1982.
 19. H. M. Hilber, T. J. R. Hughes, R. L. Taylor, « Improved numerical dissipation for time integration algorithms in structural dynamics », *Earthquake Eng. Struct. Dyn.* 5, 1977.
+20. USNRC, NUREG-0800, *Standard Review Plan*, section 3.7.1 « Seismic Design Parameters », révision 4, décembre 2014 (ML14198A460), § II.1.B et annexes A et B.
+21. S. Levy, J. P. D. Wilkinson, « Generation of artificial time-histories, rich in all frequencies, from given response spectra », *Nuclear Engineering and Design* 38, 1976, p. 241-251.
+22. J. R. Nie, J. Xu, J. I. Braverman, « Development of target power spectral density functions compatible with design response spectra », ASME PVP2015-45243, 2015.

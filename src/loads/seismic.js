@@ -45,6 +45,9 @@ export function spectrumFor(lc, d, vertical = 'Z') {
   return lc.spectra?.[key];
 }
 
+/** L'amortissement est-il utilisé ? Combinaison CQC du calcul spectral, ou solveur temporel (m : modèle). */
+const damped = (lc, m) => lc.modal !== 'SRSS' || m?.settings?.solver === 'transient';
+
 export const seismic = {
   id: 'seismic',
   label: 'Séisme',
@@ -59,13 +62,18 @@ export const seismic = {
       default: 'constant',
       optionLabel: (v) => (v === 'variable' ? 'Variable selon la fréquence' : 'Constant'),
       title: 'Amortissement associé au spectre saisi. Il ne modifie pas les accélérations (le spectre saisi les fixe) : il sert aux coefficients de corrélation de la combinaison CQC, mode par mode.',
-      show: (lc) => lc.modal !== 'SRSS',
+      // solveur temporel : l'amortissement sert toujours, quelle que soit la combinaison modale
+      transient: {
+        label: 'Amortissement',
+        title: 'Amortissement associé au spectre saisi. Solveur temporel : les accélérogrammes sont rendus compatibles avec le spectre à cet amortissement, et chaque mode est calculé avec lui.',
+      },
+      show: damped,
     },
-    { key: 'damping', label: 'Amortissement du spectre', unit: '%', type: 'number', show: (lc) => lc.modal !== 'SRSS' && lc.dampingLaw !== 'variable' },
-    { key: 'dampLow', label: 'Amortissement ξ₁ (basses fréquences)', unit: '%', type: 'number', placeholder: '5', show: (lc) => lc.modal !== 'SRSS' && lc.dampingLaw === 'variable' },
-    { key: 'fLow', label: 'jusqu’à f₁', unit: 'Hz', type: 'number', placeholder: '10', show: (lc) => lc.modal !== 'SRSS' && lc.dampingLaw === 'variable' },
-    { key: 'dampHigh', label: 'Amortissement ξ₂ (hautes fréquences)', unit: '%', type: 'number', placeholder: '2', show: (lc) => lc.modal !== 'SRSS' && lc.dampingLaw === 'variable' },
-    { key: 'fHigh', label: 'à partir de f₂ (variation linéaire entre f₁ et f₂)', unit: 'Hz', type: 'number', placeholder: '20', show: (lc) => lc.modal !== 'SRSS' && lc.dampingLaw === 'variable' },
+    { key: 'damping', label: 'Amortissement du spectre', unit: '%', type: 'number', show: (lc, m) => damped(lc, m) && lc.dampingLaw !== 'variable' },
+    { key: 'dampLow', label: 'Amortissement ξ₁ (basses fréquences)', unit: '%', type: 'number', placeholder: '5', show: (lc, m) => damped(lc, m) && lc.dampingLaw === 'variable' },
+    { key: 'fLow', label: 'jusqu’à f₁', unit: 'Hz', type: 'number', placeholder: '10', show: (lc, m) => damped(lc, m) && lc.dampingLaw === 'variable' },
+    { key: 'dampHigh', label: 'Amortissement ξ₂ (hautes fréquences)', unit: '%', type: 'number', placeholder: '2', show: (lc, m) => damped(lc, m) && lc.dampingLaw === 'variable' },
+    { key: 'fHigh', label: 'à partir de f₂ (variation linéaire entre f₁ et f₂)', unit: 'Hz', type: 'number', placeholder: '20', show: (lc, m) => damped(lc, m) && lc.dampingLaw === 'variable' },
     { key: 'cutoff', label: 'Fréquence de coupure', unit: 'Hz', type: 'number' },
     { key: 'maxModes', label: 'Nombre maximal de modes', type: 'number' },
     { key: 'modal', label: 'Combinaison modale', type: 'select', options: () => ['CQC', 'SRSS'] },

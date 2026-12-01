@@ -4,6 +4,7 @@
 
 import { spectrumAt, zpa } from './fem/spectral.js';
 import { spectrumFor } from './loads/seismic.js';
+import { MATCH } from './fem/accelerogram.js';
 
 const DIRS = ['X', 'Y', 'Z'];
 const round = (x, d = 1) => Math.round(x * 10 ** d) / 10 ** d;
@@ -23,6 +24,16 @@ export function seismicDiagnostics(lc, r, mesh) {
     if (!resolved) {
       const shortest = Math.min(...contacts.map((c) => c.period));
       out.push(`${name} : raideur de contact trop grande pour le pas de temps le plus fin (période de contact ${round(1e6 * shortest, 0)} µs, pas ${round((1e6 * dt) / substeps, 0)} µs) ; les efforts de choc sont approchés. Donner aux supports concernés leur raideur réelle.`);
+    }
+    // spectre des signaux nettement au-dessus du spectre demandé dans la bande utile : résultats majorés
+    const high = Object.entries(r.info.directions ?? {})
+      .filter(([, v]) => v.ratioMax > MATCH.maxRatio + 0.005)
+      .map(([d, v]) => `${d} : × ${round(v.ratioMax, 2)} vers ${round(v.ratioAt, v.ratioAt < 10 ? 1 : 0)} Hz`);
+    if (high.length) {
+      out.push(
+        `${name} : le spectre des accélérogrammes dépasse le spectre demandé de plus de ${Math.round(100 * (MATCH.maxRatio - 1))} % (${high.join(' ; ')}). ` +
+          'Le spectre demandé ne peut pas être suivi de plus près à ces fréquences (accélération maximale du signal, front raide du spectre ou amortissement faible) ; les résultats des modes voisins sont majorés d’autant.',
+      );
     }
   }
   // 1. modes omis sous la coupure (contrôle de Sturm non corrigé)

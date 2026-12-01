@@ -10,7 +10,8 @@ import { EXAMPLES } from '../src/core/examples.js';
 import { runAnalysis } from '../src/analysis.js';
 import { FeSystem } from '../src/fem/system.js';
 import { spectrumAt } from '../src/fem/spectral.js';
-import { exactStep, responseSpectrum, generateAccelerogram, accelerogramSets, correlation, MATCH } from '../src/fem/accelerogram.js';
+import { seismic } from '../src/loads/seismic.js';
+import { exactStep, responseSpectrum, generateAccelerogram, accelerogramSets, correlation, logFrequencies, MATCH } from '../src/fem/accelerogram.js';
 import { reducedBasis, integrate } from '../src/fem/transient.js';
 import { runTimeHistory, prepareTimeHistory, runSet, compressResponses, responseExtremes, accelerogramCount, TRANSIENT } from '../src/transient.js';
 
@@ -36,10 +37,14 @@ test('pas exact d’un oscillateur : vibration libre amortie', () => {
 
 test('accélérogramme artificiel : spectre enveloppé, accélération maximale, durée de phase forte', () => {
   const g = generateAccelerogram({ target, fMin: 0.5, fMax: 33, dt: 0.003, seed: 7 });
-  // critères de compatibilité : jamais sous 90 % du spectre, en moyenne au-dessus
+  // critères de compatibilité : jamais sous 90 % du spectre, jamais plus de 9 fréquences de suite sous
+  // le spectre, en moyenne au-dessus, dépassement limité à 30 %
   assert.ok(g.check.min >= MATCH.minRatio - 1e-9, `rapport minimal ${g.check.min}`);
-  assert.ok(g.check.mean >= 1 && g.check.mean <= 1.2, `rapport moyen ${g.check.mean}`);
-  assert.ok(g.check.max <= 1.45, `rapport maximal ${g.check.max}`);
+  assert.ok(g.check.run < MATCH.window, `suite de fréquences sous le spectre ${g.check.run}`);
+  assert.ok(g.check.mean >= 1 && g.check.mean <= 1.12, `rapport moyen ${g.check.mean}`);
+  assert.ok(g.check.max <= MATCH.maxRatio, `rapport maximal ${g.check.max}`);
+  assert.ok(g.check.fAtMax >= 0.5 && g.check.fAtMax <= 33);
+  assert.equal(g.check.maxAll, g.check.max, 'bande utile = toute la bande par défaut');
   // contrôle indépendant, à des fréquences hors de la grille d'ajustement
   const freqs = Array.from({ length: 40 }, (_, i) => 0.6 * (30 / 0.6) ** ((i + 0.37) / 40));
   const ratios = responseSpectrum(g.a, g.dt, freqs, 0.05).map((s, i) => s / target(freqs[i]));
@@ -60,6 +65,88 @@ test('accélérogramme artificiel : spectre enveloppé, accélération maximale,
   });
   assert.ok(t75 - t5 >= 6, `phase forte ${t75 - t5} s`);
   near(g.duration, 20, 1e-12, 'durée');
+});
+
+test('accélérogrammes : critères tenus sur une série de tirages', () => {
+  const N = 16;
+  const freqs = Array.from(logFrequencies(0.5, 33, MATCH.perDecade));
+  const off = Array.from({ length: 50 }, (_, i) => 0.55 * (32 / 0.55) ** ((i + 0.41) / 50));
+  let within = 0;
+  for (let seed = 101; seed < 101 + N; seed++) {
+    const g = generateAccelerogram({ target, fMin: 0.5, fMax: 33, dt: 0.003, seed });
+    // critères recalculés ici, sans se fier au contrôle du générateur
+    const r = Array.from(responseSpectrum(g.a, g.dt, freqs, 0.05), (v, j) => v / target(freqs[j]));
+    assert.ok(Math.min(...r) >= MATCH.minRatio - 1e-6, `tirage ${seed} : minimum ${Math.min(...r)}`);
+    let run = 0, longest = 0;
+    for (const x of r) {
+      run = x < 1 - 1e-9 ? run + 1 : 0;
+      longest = Math.max(longest, run);
+    }
+    assert.ok(longest < MATCH.window, `tirage ${seed} : ${longest} fréquences de suite sous le spectre`);
+    const mean = r.reduce((a, x) => a + x, 0) / r.length;
+    assert.ok(mean >= 1 - 1e-9 && mean <= 1.12, `tirage ${seed} : moyenne ${mean}`);
+    const max = Math.max(...r);
+    near(max, g.check.max, 1e-9, `tirage ${seed} : maximum annoncé`);
+    assert.ok(max <= 1.4, `tirage ${seed} : maximum ${max}`);
+    if (max <= MATCH.maxRatio) within++;
+    assert.ok(g.check.attempts <= MATCH.attempts);
+    // entre les fréquences de contrôle
+    const ro = Array.from(responseSpectrum(g.a, g.dt, off, 0.05), (v, j) => v / target(off[j]));
+    assert.ok(Math.min(...ro) > 0.87, `tirage ${seed} : minimum hors grille ${Math.min(...ro)}`);
+    // accélération maximale : écrêtée à 1,1 fois l'accélération à période nulle
+    assert.ok(g.pga >= 0.3 && g.pga <= 0.3 * 1.12, `tirage ${seed} : accélération maximale ${g.pga}`);
+  }
+  // le dépassement de 30 % est une valeur visée (un second tirage si besoin), tenue presque toujours
+  assert.ok(within >= N - 1, `${within} tirages sur ${N} sous ${MATCH.maxRatio}`);
+});
+
+test('spectre de réponse : recoupement par un autre schéma d’intégration (Newmark)', () => {
+  // accélération moyenne constante, pas divisé par 16 : pseudo-accélération ω²·|u|max
+  const newmark = (a, dt, f, xi) => {
+    const sub = 16, hs = dt / sub, w = 2 * Math.PI * f, k = w * w, c = 2 * xi * w;
+    const keff = k + (2 * c) / hs + 4 / (hs * hs);
+    let u = 0, v = 0, acc = -a[0], peak = 0;
+    for (let i = 0; i < a.length - 1; i++) {
+      for (let s = 1; s <= sub; s++) {
+        const ag = a[i] + ((a[i + 1] - a[i]) * s) / sub;
+        const un = (-ag + (4 / (hs * hs)) * u + (4 / hs) * v + acc + c * ((2 / hs) * u + v)) / keff;
+        const vn = (2 / hs) * (un - u) - v;
+        acc = (4 / (hs * hs)) * (un - u) - (4 / hs) * v - acc;
+        u = un;
+        v = vn;
+        peak = Math.max(peak, Math.abs(u));
+      }
+    }
+    return k * peak;
+  };
+  const g = generateAccelerogram({ target, fMin: 0.5, fMax: 33, dt: 0.003, seed: 3 });
+  const fs = [0.7, 1.5, 3, 5, 8, 12, 20, 30];
+  for (const xi of [0.02, 0.05]) {
+    const exact = responseSpectrum(g.a, g.dt, fs, xi);
+    fs.forEach((f, i) => {
+      const ref = newmark(g.a, g.dt, f, xi);
+      // le schéma exact ne lit le maximum qu'aux pas de temps : il ne peut être qu'un peu en dessous
+      assert.ok(exact[i] <= ref * 1.001 && exact[i] >= ref * 0.985, `${f} Hz, ξ = ${xi} : ${exact[i]} pour ${ref}`);
+    });
+  }
+});
+
+test('bande utile : un spectre qui chute trop vite aux basses fréquences ne fausse pas les critères', () => {
+  // spectre en f³ sous 2 Hz : aucun signal ne peut le suivre (un spectre ne décroît pas plus vite que f²)
+  const steep = (f) => (f < 2 ? 1.5 * (f / 2) ** 3 : f < 8 ? 1.5 : f < 20 ? 1.5 - (f - 8) / 12 : 0.5);
+  const args = { target: steep, fMin: 0.2, fMax: 33, dt: 0.003, seed: 5 };
+  const all = generateAccelerogram(args), kept = generateAccelerogram({ ...args, fKeep: 2 });
+  // sans bande utile : le dépassement des basses fréquences est compté, et la cible n'est pas atteignable
+  assert.ok(all.check.max > 2, `sans bande utile : maximum ${all.check.max}`);
+  // avec : dépassement jugé à partir de 2 Hz ; celui d'en dessous reste connu, avec sa fréquence
+  near(kept.check.fKeep, 2, 0.03, 'début de la bande utile');
+  assert.ok(kept.check.max <= 1.4, `bande utile : maximum ${kept.check.max}`);
+  assert.ok(kept.check.maxAll > 2 && kept.check.fAtMaxAll < 2, `toute la bande : ${kept.check.maxAll} à ${kept.check.fAtMaxAll} Hz`);
+  // dans la bande utile, le signal n'est pas déficitaire : moyenne au moins égale à 1, pas de plage sous le spectre
+  const freqs = Array.from(logFrequencies(2, 33, MATCH.perDecade));
+  const r = Array.from(responseSpectrum(kept.a, kept.dt, freqs, 0.05), (v, j) => v / steep(freqs[j]));
+  assert.ok(r.reduce((a, x) => a + x, 0) / r.length >= 1 - 1e-3, 'moyenne sur la bande utile');
+  assert.ok(kept.check.min >= MATCH.minRatio - 1e-9 && kept.check.run < MATCH.window);
 });
 
 test('jeux d’accélérogrammes : composantes indépendantes, tirages reproductibles', () => {
@@ -179,6 +266,16 @@ test('modèle linéaire : le calcul temporel recoupe le calcul spectral', () => 
   assert.equal(i.contacts.length, 0);
   assert.equal(sb.signed, false);
   for (const d of ['X', 'Y', 'Z']) assert.ok(i.directions[d].ratioMin >= 0.9 - 1e-9 && i.directions[d].pga >= 0.95 * i.directions[d].zpa);
+  // compatibilité : pas de plage sous le spectre ; dépassement jugé sur la bande utile, qui commence à
+  // la moitié de la première fréquence propre, et limité à 30 % (sans avertissement)
+  near(i.useful[0], 0.5 * b.modal.modes[0].freq, 1e-9, 'début de la bande utile');
+  assert.deepEqual(i.band, [0.5, 33]);
+  for (const d of ['X', 'Y', 'Z']) {
+    const v = i.directions[d];
+    assert.ok(v.ratioRun < MATCH.window && v.ratioMax <= MATCH.maxRatio + 1e-9 && v.ratioMean >= 1 - 1e-9, `${d} : ${JSON.stringify(v)}`);
+    assert.ok(v.ratioAt >= i.useful[0] - 1e-9 && v.ratioMaxAll >= v.ratioMax);
+  }
+  assert.ok(!b.warnings.some((w) => /dépasse le spectre demandé/.test(w)));
   // enveloppe de trois jeux : au-dessus du spectral en médiane, sans s'en écarter
   const ratios = [];
   const big = Math.max(...sa.elemForces.map(Math.abs));
@@ -192,6 +289,49 @@ test('modèle linéaire : le calcul temporel recoupe le calcul spectral', () => 
   // taux de travail de l'éq. (10) du même ordre
   const eq10 = (r) => r.check.summary.governing.find((g) => g.eq === '10C').ratio;
   assert.ok(eq10(b) / eq10(a) > 0.95 && eq10(b) / eq10(a) < 1.25, `éq. (10) ${eq10(b)} pour ${eq10(a)}`);
+});
+
+test('spectre qui ne peut pas être suivi : dépassement signalé, avec sa fréquence', () => {
+  // palier dix fois plus haut que l'accélération à période nulle : le signal qui atteint le palier a
+  // forcément une accélération maximale, donc un spectre aux hautes fréquences, bien au-dessus
+  const r = runAnalysis(
+    example('dn150', (m) => {
+      m.settings.solver = 'transient';
+      const lc = m.loadCases.find((c) => c.type === 'seismic');
+      for (const d of ['X', 'Y', 'Z']) lc.spectra[d].points = [[0.5, 0.1], [3, 2], [10, 2], [20, 0.2], [50, 0.2]];
+    }),
+  );
+  const i = r.cases.find((c) => c.id === 'S1-C').info;
+  const v = i.directions.X;
+  assert.ok(v.ratioMax > 1.5 && v.ratioAt > 15, `dépassement ${v.ratioMax} vers ${v.ratioAt} Hz`);
+  // les critères de minimum restent tenus
+  assert.ok(v.ratioMin >= MATCH.minRatio - 1e-9 && v.ratioRun < MATCH.window);
+  const w = r.warnings.filter((x) => /dépasse le spectre demandé de plus de 30 %/.test(x));
+  assert.equal(w.length, 1, r.warnings.join('\n'));
+  assert.match(w[0], /X : × \d/);
+  assert.match(w[0], /Hz/);
+});
+
+test('amortissement du cas sismique : toujours saisi avec le solveur temporel', () => {
+  const keys = (lc, solver) => seismic.fields.filter((f) => !f.show || f.show(lc, { settings: { solver } })).map((f) => f.key).filter((k) => /^damp|^fLow|^fHigh/.test(k));
+  // calcul spectral : l'amortissement ne sert qu'à la combinaison CQC
+  assert.deepEqual(keys({ modal: 'CQC' }, 'linear'), ['dampingLaw', 'damping']);
+  assert.deepEqual(keys({ modal: 'SRSS' }, 'linear'), []);
+  // solveur temporel : amortissement des accélérogrammes et des modes, quelle que soit la combinaison
+  assert.deepEqual(keys({ modal: 'SRSS' }, 'transient'), ['dampingLaw', 'damping']);
+  assert.deepEqual(keys({ modal: 'SRSS', dampingLaw: 'variable' }, 'transient'), ['dampingLaw', 'dampLow', 'fLow', 'dampHigh', 'fHigh']);
+  assert.match(seismic.fields.find((f) => f.key === 'dampingLaw').transient.title, /accélérogrammes/);
+  // et il change bien le calcul : à spectre égal, moins d'amortissement modal ne change pas le spectre
+  // des signaux (rendus compatibles au même amortissement), les réponses restent du même ordre
+  const run = (damping) => runAnalysis(example('dn150', (m) => { m.settings.solver = 'transient'; m.loadCases.find((c) => c.type === 'seismic').damping = damping; }));
+  const [a, b] = [run(5), run(2)];
+  const sa = a.cases.find((c) => c.id === 'S1-C'), sb = b.cases.find((c) => c.id === 'S1-C');
+  assert.ok(Array.from(sa.elemForces).some((v, k) => Math.abs(v - sb.elemForces[k]) > 1e-3 * Math.abs(v) + 1), 'l’amortissement saisi est utilisé');
+  const big = Math.max(...sa.elemForces.map(Math.abs));
+  const ratios = [];
+  sa.elemForces.forEach((v, k) => Math.abs(v) > 0.2 * big && ratios.push(sb.elemForces[k] / v));
+  ratios.sort((x, y) => x - y);
+  assert.ok(ratios[ratios.length >> 1] > 0.8 && ratios[ratios.length >> 1] < 1.25, `médiane 2 % / 5 % : ${ratios[ratios.length >> 1]}`);
 });
 
 test('sept jeux : moyenne des maxima ; calcul en deux temps identique au calcul direct', () => {

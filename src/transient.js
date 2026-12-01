@@ -306,6 +306,9 @@ export function prepareTimeHistory(ctx, lc, { nonlinear = null, factor = 1, opti
   const lastF = Math.max(...dirs.map((d) => Math.max(...spectra[d].points.map((q) => q[0]))));
   const fMin = Math.max(0.1, Math.min(...dirs.map(first), ...bases.map((b) => 0.5 * b.f1)));
   const fMax = Math.max(cutoff, Math.min(33, lastF));
+  // bande utile : à partir de la moitié de la première fréquence propre (EN 1998-1 : jusqu'à deux fois
+  // la première période). En dessous, le dépassement du spectre par les signaux n'est pas compté.
+  const fKeep = Math.max(fMin, Math.min(...bases.map((b) => 0.5 * b.f1)));
   const dtGen = TRANSIENT.duration / Math.ceil(TRANSIENT.duration * TRANSIENT.stepsPerPeriod * fMax);
   // pas d'intégration : celui des accélérogrammes, ou plus fin (étude de convergence)
   const steps = Math.round(TRANSIENT.duration / dtGen) * Math.max(1, Math.round((options.stepsPerPeriod ?? TRANSIENT.stepsPerPeriod) / TRANSIENT.stepsPerPeriod));
@@ -321,6 +324,7 @@ export function prepareTimeHistory(ctx, lc, { nonlinear = null, factor = 1, opti
     damping: { dampingLaw: lc.dampingLaw, damping: lc.damping, dampLow: lc.dampLow, dampHigh: lc.dampHigh, fLow: lc.fLow, fHigh: lc.fHigh },
     fMin,
     fMax,
+    fKeep,
     duration: TRANSIENT.duration,
     dtGen,
     dt,
@@ -368,6 +372,9 @@ export function prepareTimeHistory(ctx, lc, { nonlinear = null, factor = 1, opti
       dirs.map((d) => {
         const checks = list.map((r) => r.checks[d]);
         const captured = Math.min(...bases.map((b) => b.captured[d]));
+        // plus grand dépassement du spectre demandé : sur la bande utile, et sur toute la bande contrôlée
+        const top = checks.reduce((a, c) => (!a || c.max > a.max ? c : a), null);
+        const topAll = checks.reduce((a, c) => (!a || c.maxAll > a.maxAll ? c : a), null);
         return [
           d,
           {
@@ -379,6 +386,10 @@ export function prepareTimeHistory(ctx, lc, { nonlinear = null, factor = 1, opti
             ratioMin: Math.min(...checks.map((c) => c.min)),
             ratioMax: Math.max(...checks.map((c) => c.max)),
             ratioMean: sum((r) => r.checks[d].mean) / Math.max(1, list.length),
+            ratioAt: top?.fAtMax ?? null,
+            ratioMaxAll: topAll?.maxAll ?? null,
+            ratioAtAll: topAll?.fAtMaxAll ?? null,
+            ratioRun: Math.max(0, ...checks.map((c) => c.run)),
           },
         ];
       }),
@@ -439,6 +450,7 @@ export function prepareTimeHistory(ctx, lc, { nonlinear = null, factor = 1, opti
         dt,
         steps,
         band: [fMin, fMax],
+        useful: [fKeep, fMax],
         correlation: Math.max(0, ...list.map((r) => r.correlation)),
         states: starts.map((st) => st.names),
         contacts: contacts.map((c, k) => ({
@@ -516,14 +528,14 @@ function frameRecorder(m, nc, gap) {
  * @param s      numéro du jeu (0, 1, 2…)
  */
 export function runSet(shared, s) {
-  const { spectra, interp, damping, fMin, fMax, duration, dtGen, dt, steps, scale, substeps, alpha, responses, bases } = shared;
+  const { spectra, interp, damping, fMin, fMax, fKeep, duration, dtGen, dt, steps, scale, substeps, alpha, responses, bases } = shared;
   const recording = shared.record && s === 0;
   const targets = Object.fromEntries(Object.entries(spectra).map(([d, sp]) => [d, targetOf(sp, interp)]));
   // les spectres sont définis à l'amortissement du cas : les accélérogrammes y sont comparés au même
   const xiSpec = damping.dampingLaw === 'variable' ? (f) => dampingOf(damping, f) : dampingOf(damping, 1);
   const clock = () => globalThis.performance?.now() ?? Date.now();
   const t0 = clock();
-  const set = accelerogramSets({ spectra: targets, count: s + 1, first: s, fMin, fMax, xi: xiSpec, duration, dt: dtGen, key: [spectra, interp ?? null, damping] })[0];
+  const set = accelerogramSets({ spectra: targets, count: s + 1, first: s, fMin, fMax, fKeep, xi: xiSpec, duration, dt: dtGen, key: [spectra, interp ?? null, damping] })[0];
   const t1 = clock();
   const acc = DIRS.map((d) => (set[d] ? resample(set[d], steps, dt, scale) : null));
   const nc = bases[0].contacts.length;
@@ -582,7 +594,12 @@ export function runSet(shared, s) {
       out.extremes.push(ext);
     });
   });
-  out.checks = Object.fromEntries(Object.keys(spectra).map((d) => [d, { min: set[d].check.min, max: set[d].check.max, mean: set[d].check.mean, pga: set[d].pga }]));
+  out.checks = Object.fromEntries(
+    Object.keys(spectra).map((d) => {
+      const c = set[d].check;
+      return [d, { min: c.min, max: c.max, mean: c.mean, fAtMax: c.fAtMax, maxAll: c.maxAll, fAtMaxAll: c.fAtMaxAll, run: c.run, attempts: c.attempts, pga: set[d].pga }];
+    }),
+  );
   out.correlation = set.correlation;
   // temps passé (ms) : accélérogrammes (nul s'ils étaient en mémoire), intégration et dépouillement
   out.ms = { signals: t1 - t0, integration: clock() - t1 };
