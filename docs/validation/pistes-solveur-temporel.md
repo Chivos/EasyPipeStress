@@ -172,18 +172,30 @@ manuels de vérification des logiciels d'éléments finis généralistes.
 
 ### 3.8 Accélérogrammes
 
+Critères et méthode comparés à l'USNRC SRP 3.7.1 révision 4, à Levy et Wilkinson
+(1976) et à Nie, Xu et Braverman (2015) : THEORIE § 8.1 et 8.7. Restent à faire :
+
+- Contrôle de densité spectrale de puissance (SRP 3.7.1 annexe B) : densité
+  cible par itérations sur le spectre moyen de signaux synthétiques (Nie et
+  al.), puis densité de chaque signal, moyennée sur ±20 %, au moins égale à
+  70 % de la cible. Essai fait hors application : le seuil n'est pas tenu à
+  toutes les fréquences, ni par le générateur ni par des signaux tirés de la
+  cible ; il faudrait relever les amplitudes des bandes déficitaires, puis
+  recontrôler le spectre.
 - Le générateur n'a été comparé à aucun autre (SIMQKE, GENE_ACCE_SEISME de
   Code_Aster). Une comparaison signal à signal n'aurait pas de sens (phases
   tirées au hasard) ; on peut comparer les critères et les statistiques d'une
   série de tirages.
-- Relire l'USNRC SRP 3.7.1 pour confirmer les seuils repris de mémoire (9
-  fréquences consécutives sous le spectre, dépassement de 30 %) et ajouter le
-  contrôle de densité spectrale de puissance.
 - Ajustement plus fin : après les itérations sur les amplitudes de Fourier,
   corriger les creux restants par des ondelettes placées à l'instant du maximum
   de l'oscillateur (méthode de Lilhanand et Tseng, reprise par Abrahamson).
   Gain à évaluer : la marge moyenne au-dessus du spectre (3 à 10 % aujourd'hui)
   serait réduite.
+- Dérive du déplacement en cours de signal : filtrage passe-haut ou correction
+  de ligne de base d'ordre plus élevé.
+- Avertissement a priori quand le spectre saisi n'est pas admissible (repère de
+  Levy et Wilkinson : accélération à période nulle inférieure au quart du
+  maximum ; pente de plus de f² aux basses fréquences).
 - Lire le maximum de l'oscillateur entre les pas de temps (0,5 % aujourd'hui).
 - L'import d'un accélérogramme (§ 2) permettrait de rejouer un signal publié.
 
