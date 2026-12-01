@@ -9,9 +9,13 @@
 //  - amplitudes de Fourier corrigées par itérations du rapport spectre cible / spectre du
 //    signal, le spectre du signal étant calculé par l'intégration exacte de Nigam & Jennings
 //    (1969) pour une excitation linéaire par morceaux ;
-//  - mise à l'échelle finale pour que le spectre du signal enveloppe la cible : jamais plus de
-//    10 % en dessous, moyenne des rapports au moins égale à 1, sur 100 fréquences par décade ;
-//    la correction n'étant pas monotone, le signal qui dépasse le moins la cible est gardé ;
+//  - mise à l'échelle finale pour que le spectre du signal enveloppe la cible, sur 100
+//    fréquences par décade : jamais plus de 10 % en dessous, jamais plus de 9 fréquences de
+//    suite en dessous (pas de plage déficitaire), moyenne des rapports au moins égale à 1 ;
+//  - dépassement de la cible jugé sur la bande utile de la structure (à partir de `fKeep`) : la
+//    correction n'étant pas monotone, le signal gardé est celui dont le spectre est en moyenne le
+//    plus près de la cible, et un second tirage est fait si le dépassement passe 30 % alors
+//    qu'il paraît évitable ;
 //  - composantes d'un même jeu tirées indépendamment, corrélation contrôlée (≤ 0,16).
 // Les tirages sont pseudo-aléatoires à graine fixe : un même modèle redonne les mêmes signaux.
 
@@ -147,26 +151,56 @@ export function correlation(a, b) {
   return saa > 0 && sbb > 0 ? sab / Math.sqrt(saa * sbb) : 0;
 }
 
-/** Critères d'enveloppe du spectre cible, contrôlés sur 100 fréquences par décade. */
-export const MATCH = { minRatio: 0.9, meanRatio: 1.0, perDecade: 100, maxCorrelation: 0.16, goodEnough: 1.15 };
+/** Les harmoniques du signal commencent à LOW_EDGE fois la plus basse fréquence contrôlée. */
+const LOW_EDGE = 0.75;
+
+/**
+ * Critères de compatibilité avec le spectre cible, contrôlés sur 100 fréquences par décade.
+ *  - minRatio : rapport minimal spectre du signal / cible, à toute fréquence ;
+ *  - window : sur `window` fréquences consécutives (±12 % en fréquence), une au moins atteint la
+ *    cible — pas de plage déficitaire, même si le signal dépasse la cible ailleurs ;
+ *  - meanRatio : moyenne minimale des rapports sur la bande utile ;
+ *  - maxRatio : dépassement visé sur la bande utile ; au-delà, un nouveau tirage (attempts en tout),
+ *    sauf si le premier dépasse retryBelow : la cible n'est alors pas atteignable (accélération
+ *    maximale du signal, front raide du spectre) et un autre tirage n'y changerait rien.
+ */
+export const MATCH = { minRatio: 0.9, meanRatio: 1.0, perDecade: 100, window: 10, maxRatio: 1.3, retryBelow: 1.5, attempts: 2, maxCorrelation: 0.16, goodEnough: 1.15, closeEnough: 1.01 };
 
 /**
  * Accélérogramme compatible avec un spectre.
  * @param target   fonction f (Hz) → accélération spectrale cible (g), à l'amortissement ξ
  * @param fMin,fMax bande de fréquences à respecter (Hz)
+ * @param fKeep    début de la bande utile (Hz, fMin par défaut) : en dessous, les critères de
+ *                 minimum restent contrôlés, mais un dépassement de la cible n'est pas compté
  * @param duration durée totale (s) ; phase forte = la moitié
  * @param dt       pas de temps (s)
  * @param seed     graine du tirage des phases
- * @returns {{ a: Float64Array, dt, duration, pga, check: { min, max, mean, below, points } }}
- *   a en g ; check : rapport spectre du signal / spectre cible aux fréquences de contrôle
+ * @returns {{ a: Float64Array, dt, duration, pga, check }}
+ *   a en g ; check : rapport spectre du signal / spectre cible aux fréquences de contrôle —
+ *   { min, run (plus longue suite de fréquences sous la cible), below, points } sur toute la bande,
+ *   { mean, max, fAtMax } sur la bande utile, { maxAll, fAtMaxAll } sur toute la bande,
+ *   attempts (tirages faits), iterations
  */
-export function generateAccelerogram({ target, fMin, fMax, xi = 0.05, duration = 20, dt, seed = 1, iterations = 20, clip = 1.1 }) {
+export function generateAccelerogram(options) {
+  let best = null;
+  for (let attempt = 0; attempt < MATCH.attempts; attempt++) {
+    const g = drawAccelerogram({ ...options, seed: (options.seed ?? 1) + 15485863 * attempt });
+    if (!best || g.check.max < best.check.max) best = g;
+    best.check.attempts = attempt + 1;
+    if (g.check.max <= MATCH.maxRatio || (attempt === 0 && g.check.max > MATCH.retryBelow)) break;
+  }
+  return best;
+}
+
+/** Un tirage : phases aléatoires, ajustement des amplitudes, mise à l'échelle, écrêtage. */
+function drawAccelerogram({ target, fMin, fMax, fKeep = fMin, xi = 0.05, duration = 20, dt, seed = 1, iterations = 20, clip = 1.1 }) {
   const nT = Math.round(duration / dt) + 1;
   let n = 1;
   while (n < nT) n <<= 1;
   const df = 1 / (n * dt);
   const hi = Math.min(fMax, 0.4 / dt); // en deçà de la fréquence de Nyquist
-  const k0 = Math.max(1, Math.ceil(fMin / df)), k1 = Math.min(n / 2 - 1, Math.floor(hi / df));
+  // harmoniques un peu en deçà de fMin : elles alimentent la réponse aux premières fréquences contrôlées
+  const k0 = Math.max(1, Math.ceil((LOW_EDGE * fMin) / df)), k1 = Math.min(n / 2 - 1, Math.floor(hi / df));
   const rand = prng(seed);
   const phase = new Float64Array(n / 2);
   const amp = new Float64Array(n / 2);
@@ -193,20 +227,48 @@ export function generateAccelerogram({ target, fMin, fMax, xi = 0.05, duration =
     baseline(a, dt);
   };
   for (let k = k0; k <= k1; k++) phase[k] = 2 * Math.PI * rand();
-  /** Rapports spectre du signal / cible, et facteur d'échelle qui fait envelopper la cible. */
+  const nc = ctrl.length;
+  // bande utile : à partir de fKeep (deux fréquences de contrôle au moins)
+  let jKeep = 0;
+  while (jKeep < nc - 2 && ctrl[jKeep] < fKeep * (1 - 1e-9)) jKeep++;
+  const ratio = new Float64Array(nc);
+  /**
+   * Rapports spectre du signal / cible, et facteur d'échelle qui fait envelopper la cible : minimum
+   * et fenêtre glissante sur toute la bande, moyenne et maximum sur la bande utile.
+   */
   const assess = (got) => {
-    let min = Infinity, max = 0, mean = 0;
-    for (let j = 0; j < ctrl.length; j++) {
+    let min = Infinity, max = 0, mean = 0, jMax = jKeep, maxAll = 0, jAll = 0;
+    for (let j = 0; j < nc; j++) {
       const r = got[j] / want[j];
+      ratio[j] = r;
       if (r < min) min = r;
-      if (r > max) max = r;
+      if (r > maxAll) {
+        maxAll = r;
+        jAll = j;
+      }
+      if (j < jKeep) continue;
       mean += r;
+      if (r > max) {
+        max = r;
+        jMax = j;
+      }
     }
-    mean /= ctrl.length;
-    const scale = Math.max(MATCH.meanRatio / mean, MATCH.minRatio / min);
-    return { scale, min: min * scale, max: max * scale, mean: mean * scale };
+    mean /= nc - jKeep;
+    // plus petit des maxima pris sur `window` fréquences consécutives : il doit atteindre la cible
+    const W = Math.min(MATCH.window, nc);
+    let low = Infinity;
+    for (let j = 0; j + W <= nc; j++) {
+      let top = 0;
+      for (let k = j; k < j + W; k++) if (ratio[k] > top) top = ratio[k];
+      if (top < low) low = top;
+    }
+    const scale = Math.max(MATCH.meanRatio / mean, MATCH.minRatio / min, (1 + 1e-12) / low);
+    return { scale, min: min * scale, max: max * scale, mean: mean * scale, fAtMax: ctrl[jMax], maxAll: maxAll * scale, fAtMaxAll: ctrl[jAll] };
   };
-  // la correction itérative n'est pas monotone : le meilleur signal rencontré est gardé
+  // la correction itérative n'est pas monotone : le meilleur signal rencontré est gardé. Meilleur :
+  // sous le dépassement visé, celui dont le spectre est en moyenne le plus près de la cible (le moins
+  // majoré une fois les critères de minimum tenus) ; au-dessus, celui qui dépasse le moins
+  const better = (x, y) => (x.max <= MATCH.maxRatio && y.max <= MATCH.maxRatio ? x.mean < y.mean : x.max < y.max);
   let best = null;
   for (let it = 0; it <= iterations; it++) {
     synth();
@@ -220,8 +282,8 @@ export function generateAccelerogram({ target, fMin, fMax, xi = 0.05, duration =
       continue;
     }
     const q = assess(got);
-    if (!best || q.max < best.q.max) best = { q, a: Float64Array.from(a), got: Float64Array.from(got), it };
-    if (q.max <= MATCH.goodEnough || it === iterations) break;
+    if (!best || better(q, best.q)) best = { q, a: Float64Array.from(a), got: Float64Array.from(got), it };
+    if ((q.max <= MATCH.goodEnough && q.mean <= MATCH.closeEnough) || it === iterations) break;
     // correction des amplitudes par le rapport cible / obtenu, interpolé en log f, bornée par itération
     let j = 0;
     for (let k = k0; k <= k1; k++) {
@@ -258,10 +320,15 @@ export function generateAccelerogram({ target, fMin, fMax, xi = 0.05, duration =
     for (let j = 0; j < ctrl.length; j++) got[j] *= q.scale;
     q.scale = 1;
   }
-  let pga = 0, below = 0;
+  let pga = 0, below = 0, run = 0, cur = 0;
   for (let i = 0; i < nT; i++) if (Math.abs(out[i]) > pga) pga = Math.abs(out[i]);
-  for (let j = 0; j < ctrl.length; j++) if ((got[j] / want[j]) * q.scale < 1) below++;
-  return { a: out, dt, duration, pga, check: { min: q.min, max: q.max, mean: q.mean, below, points: ctrl.length, fMin, fMax: hi, iterations: best.it } };
+  for (let j = 0; j < nc; j++) {
+    cur = (got[j] / want[j]) * q.scale < 1 - 1e-9 ? cur + 1 : 0;
+    if (cur) below++;
+    if (cur > run) run = cur;
+  }
+  const check = { min: q.min, max: q.max, mean: q.mean, fAtMax: q.fAtMax, maxAll: q.maxAll, fAtMaxAll: q.fAtMaxAll, below, run, points: nc, fMin, fMax: hi, fKeep: ctrl[jKeep], iterations: best.it, attempts: 1 };
+  return { a: out, dt, duration, pga, check };
 }
 
 /** Correction de dérive : terme linéaire retiré pour annuler la vitesse et le déplacement finaux. */
@@ -289,12 +356,12 @@ const cache = new Map();
  * @param key      clé de mémorisation décrivant les spectres (les signaux sont réutilisés d'un calcul à l'autre)
  * @returns jeux [{ X, Y, Z, correlation }] ; chaque composante : résultat de generateAccelerogram, ou null
  */
-export function accelerogramSets({ spectra, count, first = 0, fMin, fMax, xi, duration, dt, seed = 20240, key = null }) {
+export function accelerogramSets({ spectra, count, first = 0, fMin, fMax, fKeep = fMin, xi, duration, dt, seed = 20240, key = null }) {
   const dirs = ['X', 'Y', 'Z'].filter((d) => spectra[d]);
   const sets = [];
   for (let s = first; s < count; s++) {
     // un jeu ne dépend pas du nombre demandé : passer de 3 à 7 jeux garde les trois premiers
-    const id = key ? JSON.stringify([key, fMin, fMax, typeof xi === 'number' ? xi : null, duration, dt, seed, s]) : null;
+    const id = key ? JSON.stringify([key, fMin, fMax, fKeep, typeof xi === 'number' ? xi : null, duration, dt, seed, s]) : null;
     if (id && cache.has(id)) {
       sets.push(cache.get(id));
       continue;
@@ -304,7 +371,7 @@ export function accelerogramSets({ spectra, count, first = 0, fMin, fMax, xi, du
     for (let attempt = 0; attempt < 6; attempt++) {
       const set = {};
       dirs.forEach((d, i) => {
-        set[d] = generateAccelerogram({ target: spectra[d], fMin, fMax, xi, duration, dt, seed: seed + 7919 * s + 104729 * attempt + 31 * (i + 1) });
+        set[d] = generateAccelerogram({ target: spectra[d], fMin, fMax, fKeep, xi, duration, dt, seed: seed + 7919 * s + 104729 * attempt + 31 * (i + 1) });
       });
       let rho = 0;
       for (let i = 0; i < dirs.length; i++) for (let j = i + 1; j < dirs.length; j++) rho = Math.max(rho, Math.abs(correlation(set[dirs[i]].a, set[dirs[j]].a)));

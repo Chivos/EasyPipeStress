@@ -1061,12 +1061,46 @@ accélérogrammes artificiels compatibles [15] :
   enveloppe le spectre demandé, puis écrêtage des pics isolés d'accélération.
 
 Critères, contrôlés sur 100 fréquences par décade entre la plus basse
-fréquence du spectre (ou la moitié de la première fréquence propre) et la
-coupure (33 Hz au moins) : spectre obtenu jamais inférieur à 90 % du spectre
-demandé, moyenne des rapports au moins égale à 1 (EN 1998-1 § 3.2.3.1.2 [17],
-ASCE 4 [8]). En pratique la moyenne vaut 1,00 à 1,10 et l'accélération maximale
-du signal 1,1 fois l'accélération à période nulle. Ces rapports sont affichés
-avec les résultats.
+fréquence du spectre (ou la moitié de la première fréquence propre, si elle est
+plus basse) et la coupure (33 Hz au moins) :
+
+- le spectre obtenu n'est jamais inférieur à 90 % du spectre demandé ;
+- il ne reste jamais sous le spectre demandé sur plus de 9 fréquences de suite
+  (±12 % en fréquence) : pas de plage déficitaire, même si le signal dépasse le
+  spectre ailleurs ;
+- la moyenne des rapports vaut au moins 1 sur la bande utile ;
+- sur la bande utile, le dépassement visé est de 30 % au plus. Parmi les
+  itérations, le signal gardé est celui dont le spectre est en moyenne le plus
+  près du spectre demandé ; si le dépassement passe 30 % et paraît évitable, un
+  second tirage est fait et le meilleur des deux est gardé.
+
+La **bande utile** commence à la moitié de la première fréquence propre
+(EN 1998-1 § 3.2.3.1.2 [17] : jusqu'à deux fois la première période). En dessous,
+les deux premiers critères restent contrôlés, mais le dépassement n'est pas
+compté. Un spectre de réponse ne peut pas décroître plus vite que f² vers les
+basses fréquences : un spectre saisi qui chute plus vite y est forcément
+dépassé, loin des fréquences propres de la tuyauterie. Sans cette distinction,
+cet excès suffisait à satisfaire la moyenne pendant que la bande des modes
+restait quelques pour-cent sous le spectre.
+
+Le dépassement de 30 % n'est pas toujours tenable : palier très au-dessus de
+l'accélération à période nulle (le signal qui atteint le palier a une
+accélération maximale plus forte), front raide du spectre, amortissement faible
+(1 à 2 %). Le calcul est alors majoré aux fréquences concernées ; un
+avertissement donne le rapport et sa fréquence.
+
+Origine des critères : le minimum de 90 % et la moyenne sont ceux de l'EN 1998-1
+§ 3.2.3.1.2 [17] et de l'ASCE 4 [8]. La limite de 9 fréquences consécutives et
+celle de 30 % sont, de mémoire, celles de la pratique nucléaire américaine
+(USNRC, SRP 3.7.1) : le texte n'a pas pu être relu, à confirmer
+([QUESTIONS](QUESTIONS.md), point 3 bis).
+
+En pratique, sur les exemples à 5 % d'amortissement : moyenne de 1,03 à 1,10,
+maximum de 1,22 à 1,29, accélération maximale du signal égale à 1,1 fois
+l'accélération à période nulle. Ces rapports sont affichés avec les résultats.
+Le spectre du signal est lu aux pas de temps seulement : il est sous-estimé de
+0,5 % au plus vers les hautes fréquences (recoupé par une intégration de
+Newmark à pas fin), dans le sens de la sécurité.
 
 Un **jeu** comprend trois accélérogrammes, un par direction, tirés
 indépendamment (coefficient de corrélation limité à 0,16) et appliqués
@@ -1212,7 +1246,12 @@ le maximum exact du choc est celui du tableau des contacts.
 Tests automatiques (`tests/transient.test.mjs`) :
 
 - intégration exacte de l'oscillateur ; compatibilité, accélération maximale,
-  durée de phase forte et indépendance des accélérogrammes ;
+  durée de phase forte et indépendance des accélérogrammes ; critères recalculés
+  sur une série de 16 tirages (minimum, plages sous le spectre, moyenne,
+  dépassement, fréquences hors grille) ; spectre de réponse recoupé par une
+  intégration de Newmark ; spectre trop raide aux basses fréquences : critères
+  tenus sur la bande utile ; spectre qui ne peut pas être suivi : dépassement
+  signalé ;
 - réponse harmonique d'un oscillateur ; choc d'une masse sur une butée raide
   (effort maximal analytique à 2 %) ;
 - base réduite orthonormée, souplesse statique exacte au contact ;
@@ -1248,7 +1287,12 @@ Tests automatiques (`tests/transient.test.mjs`) :
   expérimental. Les pistes sont dans
   `docs/validation/pistes-solveur-temporel.md`.
 - Les accélérogrammes sont artificiels ; des accélérogrammes réels ou imposés
-  ne peuvent pas être fournis.
+  ne peuvent pas être fournis. Le générateur n'a été comparé à aucun autre :
+  seuls ses critères sont contrôlés. La densité spectrale de puissance des
+  signaux n'est pas contrôlée.
+- Pour tenir les critères de minimum, le spectre des signaux est en moyenne 3 à
+  10 % au-dessus du spectre demandé sur la bande utile. Un ajustement plus fin
+  (correction locale dans le temps) réduirait cette marge.
 - Pour un appui extrêmement raide, la base réduite surestime le moment de
   flexion au point de choc : sur le cas de Salmon à k = 10⁶ (vingt fois la
   raideur de contact d'un support rigide), 10 % avec 12 vecteurs de Ritz,

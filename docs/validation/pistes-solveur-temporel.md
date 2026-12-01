@@ -170,6 +170,23 @@ accélérogrammes des deux côtés.
 À chercher : cas de choc ou de jeu avec solution de référence dans les
 manuels de vérification des logiciels d'éléments finis généralistes.
 
+### 3.8 Accélérogrammes
+
+- Le générateur n'a été comparé à aucun autre (SIMQKE, GENE_ACCE_SEISME de
+  Code_Aster). Une comparaison signal à signal n'aurait pas de sens (phases
+  tirées au hasard) ; on peut comparer les critères et les statistiques d'une
+  série de tirages.
+- Relire l'USNRC SRP 3.7.1 pour confirmer les seuils repris de mémoire (9
+  fréquences consécutives sous le spectre, dépassement de 30 %) et ajouter le
+  contrôle de densité spectrale de puissance.
+- Ajustement plus fin : après les itérations sur les amplitudes de Fourier,
+  corriger les creux restants par des ondelettes placées à l'instant du maximum
+  de l'oscillateur (méthode de Lilhanand et Tseng, reprise par Abrahamson).
+  Gain à évaluer : la marge moyenne au-dessus du spectre (3 à 10 % aujourd'hui)
+  serait réduite.
+- Lire le maximum de l'oscillateur entre les pas de temps (0,5 % aujourd'hui).
+- L'import d'un accélérogramme (§ 2) permettrait de rejouer un signal publié.
+
 ## 4. Accès aux sources
 
 | Source | État |
