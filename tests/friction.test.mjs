@@ -12,7 +12,7 @@ import { EXAMPLES, nonlinearSupports } from '../src/core/examples.js';
 import { DenseLU } from '../src/core/linalg.js';
 import { buildMesh } from '../src/core/mesher.js';
 import { FeSystem } from '../src/fem/system.js';
-import { buildContacts, freeBasis, frictionUnits, FRICTION } from '../src/fem/contact.js';
+import { buildContacts, freeBasis, frictionUnits, slipFrame, FRICTION } from '../src/fem/contact.js';
 import { solveContactState, NonlinearError } from '../src/fem/nonlinear.js';
 import { weightLoads } from '../src/loads/weight.js';
 
@@ -55,8 +55,9 @@ const load = (r, label, d, ids = ['W', 'T1']) => {
   return r.cases.filter((c) => ids.includes(c.id)).reduce((a, c) => a + c.supportLoads[k * 6 + d], 0);
 };
 const tip = (r, d, ids = ['W', 'T1']) => r.cases.filter((c) => ids.includes(c.id)).reduce((a, c) => a + c.u[r.mesh.nodeIndex.get('20') * 6 + d], 0);
-/** Frottement du support `label` dans l'état `name`. */
-const rub = (r, label, name = 'W+T1') => r.nonlinear.states.find((s) => s.name === name).friction.find((f) => r.mesh.supports[f.support].label === label);
+/** Frottement du support `label` dans l'état `name` (premier contact frottant ; `rubs` : tous). */
+const rubs = (r, label, name = 'W+T1') => r.nonlinear.states.find((s) => s.name === name).friction.filter((f) => r.mesh.supports[f.support].label === label);
+const rub = (r, label, name) => rubs(r, label, name)[0];
 /** Invariants de la loi de frottement et équilibre de chaque état calculé. */
 function checkStates(r, msg) {
   for (const st of r.nonlinear.states) {
@@ -201,22 +202,65 @@ test('frottement : aucun effort sur un appui décollé', () => {
   checkStates(r, 'appui décollé');
 });
 
-test('frottement : appui guidé, glissement suivant l’axe seul sous la somme des réactions', () => {
+test('frottement : appui guidé, l’appui et le guide glissent suivant l’axe, chacun de μ fois sa réaction', () => {
   const dy = 2;
-  const m = cantilever({ hot: true });
-  m.components.push(sup('10', 'anchor', { imposed: `0 ${dy} 0` }), sup('20', 'restguide', { friction: MU }));
-  const r = run(m);
+  const build = (extra = {}) => {
+    const m = cantilever({ hot: true });
+    m.components.push(sup('10', 'anchor', { imposed: `0 ${dy} 0` }), sup('20', 'restguide', { friction: MU, ...extra }));
+    return run(m);
+  };
+  const r = build();
   // le guide retient l'extrémité latéralement : réaction 3EI·δ/L³ ; elle frotte comme la réaction verticale
   const lateral = KB * dy;
   near(Math.abs(load(r, 'restguide20', 1)), lateral, 1e-4, 'réaction du guide');
-  const f = rub(r, 'restguide20');
-  assert.equal(f.slip, true);
-  near(f.limit, MU * (R0 + lateral), 1e-4, 'limite μ·(R vertical + R latéral)');
-  near(Math.abs(f.dir[0]), 1, 1e-9, 'frottement suivant l’axe du tube');
-  near(load(r, 'anchor10', 0), -MU * (R0 + lateral), 1e-4, 'réaction axiale de l’encastrement');
+  const fs = rubs(r, 'restguide20');
+  assert.deepEqual(fs.map((f) => [f.active, f.slip, r.nonlinear.contacts[f.contact].kind]), [[true, true, 'rest'], [true, true, 'fixed']]);
+  near(fs[0].limit, MU * R0, 1e-4, 'appui : limite μ·R vertical');
+  near(fs[1].limit, MU * lateral, 1e-4, 'guide : limite μ·R latéral');
+  for (const f of fs) near(Math.abs(f.dir[0]), 1, 1e-9, 'frottement suivant l’axe du tube');
+  near(load(r, 'anchor10', 0), -MU * (R0 + lateral), 1e-4, 'réaction axiale de l’encastrement : somme des deux frottements');
   // les réactions du support ne sont pas modifiées par son frottement
   near(load(r, 'restguide20', 2), -R0, 1e-4, 'réaction verticale');
   checkStates(r, 'appui guidé');
+  // support souple (plus souple que la raideur d'adhérence) : la déformation élastique d'une direction
+  // bloquée n'est pas un glissement pour l'autre contact — toujours suivant l'axe seul, réactions inchangées
+  const k = 2e5;
+  const soft = build({ stiffness: k });
+  const fsoft = rubs(soft, 'restguide20');
+  for (const f of fsoft) near(Math.abs(f.dir[0]), 1, 1e-12, 'support souple : frottement suivant l’axe du tube');
+  const ks = 1 / (1 / KB + 1 / k); // console et guide en série
+  near(Math.abs(load(soft, 'restguide20', 1)), ks * dy, 1e-4, 'support souple : réaction du guide');
+  assert.ok(Math.abs(tip(soft, 1)) > 1e-3, 'le guide souple se déforme');
+  near(fsoft[1].limit, MU * ks * dy, 1e-4, 'support souple : limite du guide');
+  near(load(soft, 'anchor10', 0), -(fsoft[0].limit + fsoft[1].limit), 1e-6, 'support souple : réaction axiale');
+  checkStates(soft, 'appui guidé souple');
+});
+
+test('glissement sur un contact quand d’autres contacts du nœud agissent : directions libres et jeu parcouru', () => {
+  const rest = { kind: 'rest', dir: [0, 0, 1], d1: 0, d2: Infinity };
+  const gapY = { kind: 'gap', dir: [0, 1, 0], d1: -3, d2: 2 };
+  const gapX = { kind: 'gap', dir: [1, 0, 0], d1: -1, d2: 4 };
+  const close = (a, b, msg) => a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < 1e-12, `${msg} : ${a} vs ${b}`));
+  // seul : tout le plan perpendiculaire au contact, rien de déjà parcouru
+  const alone = slipFrame([rest], [1], 0, [0]);
+  assert.deepEqual(alone.free, freeBasis([rest.dir]));
+  assert.deepEqual(alone.offset, [0, 0, 0]);
+  // appui + guide fermé du côté + : l'appui ne glisse plus que suivant X, après 2 mm suivant Y
+  const a = slipFrame([rest, gapY], [1, 4], 0, [0, 1]);
+  assert.equal(a.free.length, 1);
+  close(a.free[0].map(Math.abs), [1, 0, 0], 'direction libre');
+  close(a.offset, [0, 2, 0], 'jeu parcouru côté +');
+  close(slipFrame([rest, gapY], [1, 1], 0, [0, 1]).offset, [0, -3, 0], 'jeu parcouru côté −');
+  // le guide, lui, n'a rien parcouru suivant Z : l'appui est au contact depuis le montage
+  close(slipFrame([rest, gapY], [1, 4], 1, [0, 1]).offset, [0, 0, 0], 'guide à côté d’un appui');
+  // trois directions bloquées : plus de direction libre, le glissement est celui des deux jeux
+  const b = slipFrame([rest, gapY, gapX], [1, 4, 1], 0, [0, 1, 2]);
+  assert.equal(b.free.length, 0);
+  close(b.offset, [-1, 2, 0], 'deux jeux parcourus');
+  // direction de guidage inclinée de 30° sur l'horizontale : le tube reste sur l'appui (Z nul) et
+  // avance de 2 mm suivant la direction du guide, soit 2/cos 30° suivant Y
+  const tilt = { kind: 'gap', dir: [0, Math.cos(Math.PI / 6), Math.sin(Math.PI / 6)], d1: -3, d2: 2 };
+  close(slipFrame([rest, tilt], [1, 4], 0, [0, 1]).offset, [0, 2 / Math.cos(Math.PI / 6), 0], 'guide incliné');
 });
 
 test('frottement : guide à jeu, sans effet tant que le jeu est ouvert', () => {
@@ -290,7 +334,10 @@ test('frottement nul ou absent : résultats inchangés ; solveur linéaire : fro
   assert.ok(!lin.warnings.some((x) => x.includes('Frottement')));
   // le frottement modifie bien le calcul non linéaire, et le séisme n'en dépend pas
   const rubbing = build('nonlinear', MU);
-  assert.ok(rubbing.nonlinear.states[0].friction.length === 4, 'un frottement par support');
+  // un frottement par contact frottant : deux pour chaque appui guidé et pour le guide du tube vertical, un pour la butée
+  const count = (label) => rubbing.nonlinear.states[0].friction.filter((f) => rubbing.mesh.supports[f.support].label === label).length;
+  assert.deepEqual(['AG1', 'G1', 'BA1', 'AG2'].map(count), [2, 2, 1, 2]);
+  assert.equal(rubbing.nonlinear.states[0].friction.length, 7);
   const t = (r) => r.cases.find((c) => c.id === 'T1');
   assert.ok(Array.from(t(rubbing).supportLoads).some((v, i) => Math.abs(v - t(ref).supportLoads[i]) > 10), 'efforts de dilatation modifiés');
   const s = (r) => r.cases.find((c) => c.type === 'seismic');

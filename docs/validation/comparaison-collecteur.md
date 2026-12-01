@@ -95,7 +95,7 @@ Zone 1 : contact du côté −, zone 4 : contact du côté +. Frottement : force
 | A2 zone |  | 1 | 1 | 1 |
 | A2 effort | N | -6992 | -6996 | -6994 |
 | A2 résultante | N | 2098 | 2099 | 2098 |
-| A2 FX | N | 2092 | 2093 | 2092 |
+| A2 FX | N | 2092 | 2093 | 2093 |
 | A2 FY | N | -154 | -154 | -154 |
 | A2 FZ | N | 0 | 0 | 0 |
 | G2 actif (1) ou non (0) |  | 1 | 1 | 1 |
@@ -215,7 +215,7 @@ Zone 1 : contact du côté −, zone 4 : contact du côté +. Frottement : force
 | SN1 FX | N | 0 | 0 | 0 |
 | SN1 FY | N | 0 | 0 | 0 |
 | SN1 FZ | N | 0 | 0 | 0 |
-| A2 FX | N | -2092 | -2093 | -2092 |
+| A2 FX | N | -2092 | -2093 | -2093 |
 | A2 FY | N | 154 | 154 | 154 |
 | A2 FZ | N | 6992 | 6996 | 6994 |
 | G2 FX | N | -2094 | -2096 | -2094 |

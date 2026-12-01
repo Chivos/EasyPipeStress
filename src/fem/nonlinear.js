@@ -9,17 +9,17 @@
 // les contacts ou échec explicite (nombre maximal d'itérations, cycle, tuyauterie
 // qui n'est plus retenue). Aucun résultat non convergé n'est rendu.
 //
-// Frottement : une seconde hypothèse par support frottant, la raideur k_f ajoutée
-// dans les directions qu'il laisse libres. La force de frottement calculée vaut
-// k_f·δ (δ : déplacement de la tuyauterie dans ces directions depuis la position
-// de montage) ; elle doit égaler la limite μ·Σ|R| si le support glisse, ou rester
-// en dessous avec k_f à son plafond s'il adhère. Quand les zones sont cohérentes
-// mais pas le frottement, les raideurs k_f sont recalculées par une résolution
-// condensée aux nœuds frottants (fem/friction.js), puis contrôlées par le calcul
-// complet suivant.
+// Frottement : une seconde hypothèse par contact frottant, la raideur k_f ajoutée
+// dans les directions libres au nœud. La force de frottement calculée vaut k_f·δ
+// (δ : glissement de la tuyauterie sur le contact depuis la position de montage,
+// jeux parcourus compris) ; elle doit égaler la limite μ·|R| si le contact glisse,
+// ou rester en dessous avec k_f à son plafond s'il adhère. Quand les zones sont
+// cohérentes mais pas le frottement, les raideurs k_f sont recalculées par une
+// résolution condensée aux nœuds frottants (fem/friction.js), puis contrôlées par
+// le calcul complet suivant.
 
 import { FeSystem } from './system.js';
-import { zoneOf, branch, contactForce, contactStatus, frictionUnits, freeBasis, FRICTION } from './contact.js';
+import { zoneOf, branch, contactForce, contactStatus, frictionUnits, slipFrame, FRICTION } from './contact.js';
 import { solveFriction } from './friction.js';
 
 export class NonlinearError extends Error {}
@@ -31,12 +31,12 @@ const dot3 = (v, o, d) => v[o] * d[0] + v[o + 1] * d[1] + v[o + 2] * d[2];
  * @param loads { F, elemEq, imposed } comme FeSystem.solveStatic
  * @param contacts, baseSprings : voir buildContacts
  * @param guess zones de départ (une par contact) ; à défaut la zone initiale de chaque contact
- * @param guessFriction raideurs de frottement de départ (une par support frottant) ; à défaut 0 (calcul sans frottement d'abord)
+ * @param guessFriction raideurs de frottement de départ (une par contact frottant) ; à défaut 0 (calcul sans frottement d'abord)
  * @param trace tableau facultatif, rempli d'un compte rendu par itération (mise au point)
  * @returns { u, elemForces, supportLoads, zones, kf, iterations, states, friction }
  *   states[i] = { zone, status, d, force } pour chaque contact ;
- *   friction[j] = { support, mu, active, slip, force, limit, delta, dir, k } pour chaque support frottant :
- *   force exercée par la tuyauterie sur le support (N), limite μ·Σ|R|, déplacement δ dans les directions libres (mm)
+ *   friction[j] = { support, contact, mu, active, slip, force, limit, delta, dir, k } pour chaque contact frottant :
+ *   force exercée par la tuyauterie sur le support (N), limite μ·|R|, glissement δ sur le contact (mm)
  */
 export function solveContactState({ mesh, shear = true, loads, contacts, baseSprings, guess = null, guessFriction = null, maxIter = null, name = '', trace = null }) {
   const n = mesh.nodes.length * 6;
@@ -51,10 +51,16 @@ export function solveContactState({ mesh, shear = true, loads, contacts, baseSpr
   let single = false; // après un cycle : une seule correction par itération (contact le plus en défaut)
   const where = name ? ` (état ${name})` : '';
   const label = (c) => mesh.supports[c.support]?.label ?? `nœud ${mesh.nodes[c.node]?.label}`;
-  /** Contacts actifs d'un support frottant dans les zones z, et directions qu'ils laissent libres. */
+  const atNode = new Map(); // contacts de chaque nœud qui porte un contact frottant
+  for (const un of units) if (!atNode.has(un.node)) atNode.set(un.node, contacts.map((c, i) => (c.node === un.node ? i : -1)).filter((i) => i >= 0));
+  /**
+   * Glissement d'un contact frottant dans les zones z : directions libres au nœud et glissement déjà
+   * fait dans les directions que les autres contacts du nœud bloquent (jeux parcourus).
+   */
   const freedom = (un, z) => {
-    const act = un.contacts.filter((i) => branch(contacts[i], z[i]).k > 0);
-    return { act, free: act.length ? freeBasis(act.map((i) => contacts[i].dir)) : [] };
+    if (!(branch(contacts[un.contact], z[un.contact]).k > 0)) return { active: false, free: [], offset: [0, 0, 0] };
+    const { free, offset } = slipFrame(contacts, z, un.contact, atNode.get(un.node).filter((i) => branch(contacts[i], z[i]).k > 0));
+    return { active: free.length > 0 || offset.some((v) => v !== 0), free, offset };
   };
 
   for (let iter = 1; iter <= maxIter; iter++) {
@@ -67,10 +73,13 @@ export function solveContactState({ mesh, shear = true, loads, contacts, baseSpr
       if (k > 0) springs.push({ node: c.node, rot: false, dir: c.dir, k, support: c.support });
       if (f0) for (let a = 0; a < 3; a++) F[c.node * 6 + a] -= f0 * c.dir[a];
     });
-    // frottement : raideur supposée dans les directions libres de chaque support frottant en contact
+    // frottement : raideur supposée dans les directions libres de chaque contact frottant actif ; le
+    // glissement déjà fait dans les directions bloquées (jeux parcourus) donne une force constante
     const fdm = units.map((un) => freedom(un, zones));
     units.forEach((un, j) => {
-      if (kf[j] > 0) for (const e of fdm[j].free) springs.push({ node: un.node, rot: false, dir: e, k: kf[j], support: un.support });
+      if (!(kf[j] > 0)) return;
+      for (const e of fdm[j].free) springs.push({ node: un.node, rot: false, dir: e, k: kf[j], support: un.support });
+      for (let a = 0; a < 3; a++) if (fdm[j].offset[a]) F[un.node * 6 + a] -= kf[j] * fdm[j].offset[a];
     });
     let sys;
     try {
@@ -95,21 +104,20 @@ export function solveContactState({ mesh, shear = true, loads, contacts, baseSpr
     const errs = contacts.map((c, i) => Math.abs(assumed[i] - actual[i]));
     const wrong = errs.map((e, i) => (e > tol ? i : -1)).filter((i) => i >= 0);
 
-    // frottement : force calculée k_f·δ comparée à la limite μ·Σ|R|
+    // frottement : force calculée k_f·δ comparée à la limite μ·|R| du contact
     const fr = units.map((un, j) => {
-      const { act, free } = fdm[j];
+      const { active, free, offset } = fdm[j];
       const imp = loads.imposed?.get(un.support) ?? [0, 0, 0];
       const rel = [0, 1, 2].map((a) => r.u[un.node * 6 + a] - imp[a]);
-      const t = [0, 0, 0];
+      const t = [...offset];
       for (const e of free) {
         const p = rel[0] * e[0] + rel[1] * e[1] + rel[2] * e[2];
         for (let a = 0; a < 3; a++) t[a] += p * e[a];
       }
       const delta = Math.hypot(t[0], t[1], t[2]);
-      const active = act.length > 0 && free.length > 0;
-      const limit = active ? un.mu * act.reduce((s, i) => s + Math.abs(assumed[i]), 0) : 0;
+      const limit = active ? un.mu * Math.abs(assumed[un.contact]) : 0;
       const force = active ? kf[j] * delta : 0;
-      // cohérent : support inactif, force à la limite (glissement), ou adhérence (raideur au plafond, force sous la limite)
+      // cohérent : contact inactif, force à la limite (glissement), ou adhérence (raideur au plafond, force sous la limite)
       const ok = !active || Math.abs(force - limit) <= tol || (limit > 0 && Math.abs(force / limit - 1) <= E1) || (kf[j] >= KM && force <= limit);
       return { t, delta, active, limit, force, ok, imp };
     });
@@ -121,6 +129,10 @@ export function solveContactState({ mesh, shear = true, loads, contacts, baseSpr
       contacts.forEach((c, i) => {
         if (br[i].f0) for (let a = 0; a < 3; a++) r.supportLoads[c.support * 6 + a] += br[i].f0 * c.dir[a];
       });
+      // de même pour la part constante du frottement (glissement dans les directions bloquées)
+      units.forEach((un, j) => {
+        if (kf[j] > 0) for (let a = 0; a < 3; a++) if (fdm[j].offset[a]) r.supportLoads[un.support * 6 + a] += kf[j] * fdm[j].offset[a];
+      });
       return {
         u: r.u,
         elemForces: r.elemForces,
@@ -131,7 +143,7 @@ export function solveContactState({ mesh, shear = true, loads, contacts, baseSpr
         states: contacts.map((c, i) => ({ zone: zones[i], status: contactStatus(c, zones[i]), d: disp[i], force: assumed[i] })),
         friction: units.map((un, j) => {
           const f = fr[j];
-          return { support: un.support, mu: un.mu, active: f.active, slip: f.active && kf[j] < KM, force: f.force, limit: f.limit, delta: f.delta, dir: f.delta > 0 ? f.t.map((v) => v / f.delta) : [0, 0, 0], k: f.active ? kf[j] : 0 };
+          return { support: un.support, contact: un.contact, mu: un.mu, active: f.active, slip: f.active && kf[j] < KM, force: f.force, limit: f.limit, delta: f.delta, dir: f.delta > 0 ? f.t.map((v) => v / f.delta) : [0, 0, 0], k: f.active ? kf[j] : 0 };
         }),
       };
     }
@@ -140,7 +152,7 @@ export function solveContactState({ mesh, shear = true, loads, contacts, baseSpr
       // zones cohérentes, frottement à corriger : résolution condensée aux nœuds frottants
       const named = () => [...new Set(sliding.map((j) => mesh.supports[units[j].support]?.label ?? `nœud ${mesh.nodes[units[j].node]?.label}`))].join(', ');
       const active = units
-        .map((un, j) => ({ index: j, node: un.node, mu: un.mu, x0: kf[j], free: fdm[j].free, imp: fr[j].imp, normals: fdm[j].act.map((i) => ({ n: contacts[i].dir, k: br[i].k, f0: br[i].f0 })) }))
+        .map((un, j) => ({ index: j, node: un.node, mu: un.mu, x0: kf[j], free: fdm[j].free, offset: fdm[j].offset, imp: fr[j].imp, normals: [{ n: contacts[un.contact].dir, k: br[un.contact].k, f0: br[un.contact].f0 }] }))
         .filter((un, j) => fr[j].active);
       const solved = ++rounds <= 6 ? solveFriction({ sys, u: r.u, units: active }) : null;
       if (!solved) throw new NonlinearError(`Calcul non linéaire${where} : le frottement ne converge pas. Supports concernés : ${named()}.`);
@@ -160,7 +172,7 @@ export function solveContactState({ mesh, shear = true, loads, contacts, baseSpr
     for (const i of fix) next[i] = zoneOf(contacts[i], disp[i]);
     // frottement : la raideur supposée est gardée tant que le support agit (elle sera corrigée une fois
     // les zones cohérentes) ; nulle pour un support qui n'agit plus ou qui vient d'agir
-    kf = kf.map((k, j) => (fr[j].active && freedom(units[j], next).act.length ? k : 0));
+    kf = kf.map((k, j) => (fr[j].active && freedom(units[j], next).active ? k : 0));
     rounds = 0;
     zones = next;
   }

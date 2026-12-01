@@ -160,6 +160,9 @@ textarea { width: 100%; font-family: ui-monospace, Menlo, Consolas, monospace; f
 .toolbar-end { margin-left: auto; display: flex; gap: 6px; align-items: center; }
 .check { display: inline-flex; align-items: center; gap: 4px; }
 .sep { width: 8px; }
+/* tableau des supports : bilan d'un nœud à plusieurs supports, puis ses supports */
+table.grid tr.group td { font-weight: 600; }
+table.grid tr.sub td { color: var(--muted, #6b7280); }
 /* séisme animé : commandes de lecture sur leur ligne, curseur de temps */
 .overlay .break { flex-basis: 100%; height: 0; pointer-events: none; }
 .overlay input.timeline { width: 320px; max-width: 45vw; }

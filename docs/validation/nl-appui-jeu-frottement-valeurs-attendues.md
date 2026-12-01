@@ -29,16 +29,16 @@ Conventions : déplacements en mm dans le repère global ; efforts exercés **pa
 |---|---|---|
 | A1, appui simple | en contact, 3.455 kN | **décollé de 7.05 mm**, effort nul |
 | A1, frottement | adhère, 0.133 kN pour 1.036 kN admis | sans objet, le support n’agit pas |
-| A2, appui simple | en contact, 4.185 kN | en contact, 4.174 kN |
-| A2, frottement | adhère, 0.039 kN pour 1.256 kN admis | **glisse**, 1.252 kN (= μ·R), déplacement 12.23 mm |
-| G1, butée X à jeu de 5 mm | jeu ouvert (DX = 0.000 mm), effort nul | **jeu rattrapé côté +X** (DX = 5.011 mm), 11.234 kN |
+| A2, appui simple | en contact, 4.185 kN | en contact, 4.176 kN |
+| A2, frottement | adhère, 0.039 kN pour 1.256 kN admis | **glisse**, 1.253 kN (= μ·R), déplacement 12.22 mm |
+| G1, butée X à jeu de 5 mm | jeu ouvert (DX = 0.000 mm), effort nul | **jeu rattrapé côté +X** (DX = 5.011 mm), 11.235 kN |
 | G1, frottement | sans objet, le support n’agit pas | **glisse**, 3.370 kN (= μ·R), déplacement 11.15 mm |
 
 Itérations (calculs complets) : 2 pour le cas 100, 3 pour le cas 101.
 
-Direction des forces de frottement dans le cas 101 (force de la tuyauterie sur le support, colinéaire au déplacement du point 50) : A2 dans le plan horizontal, suivant (0.410 ; -0.912 ; 0.000) ; G1 dans le plan transversal à X, suivant (0.000 ; -1.000 ; 0.000).
+Direction des forces de frottement dans le cas 101 (force de la tuyauterie sur le support, colinéaire au déplacement du point 50) : A2 dans le plan horizontal, suivant (0.409 ; -0.912 ; 0.000) ; G1 dans le plan transversal à X, suivant (0.000 ; -1.000 ; 0.000).
 
-Effet principal du frottement : au point 50 le tube est orienté suivant Y et se déplace surtout suivant −Y ; les deux forces de frottement sont donc presque axiales et se retrouvent dans la réaction FY de l’ancrage PF2, qui passe de 2.119 kN sans frottement à 6.631 kN. L’ancrage PF1 et l’éq. (7) au point 10 changent très peu.
+Effet principal du frottement : au point 50 le tube est orienté suivant Y et se déplace surtout suivant −Y ; les deux forces de frottement sont donc presque axiales et se retrouvent dans la réaction FY de l’ancrage PF2, qui passe de 2.119 kN sans frottement à 6.632 kN. L’ancrage PF1 et l’éq. (7) au point 10 changent très peu.
 
 Points de modèle à connaître pour la comparaison :
 
@@ -80,9 +80,9 @@ Cas 101 — poids + dilatation :
 |---|---:|---:|---:|---:|---:|---:|
 | PF1 (point 10) | -9.737 | -2.118 | -6.003 | 5.662 | -20.525 | -3.481 |
 | A1 (point 30) | 0.000 | 0.000 | 0.000 | – | – | – |
-| A2 (point 50) | 0.513 | -1.142 | -4.174 | – | – | – |
-| G1 (point 50) | 11.234 | -3.370 | -0.001 | – | – | – |
-| PF2 (point 60) | -2.010 | 6.631 | 0.097 | -0.619 | 1.491 | 4.214 |
+| A2 (point 50) | 0.512 | -1.143 | -4.176 | – | – | – |
+| G1 (point 50) | 11.235 | -3.370 | 0.000 | – | – | – |
+| PF2 (point 60) | -2.010 | 6.632 | 0.097 | -0.619 | 1.491 | 4.214 |
 
 Somme des efforts verticaux dans les deux cas : -10.082 kN (poids total).
 

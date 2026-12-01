@@ -409,15 +409,26 @@ export function renderBottom(app) {
         ),
         simpleTable(
           ['Nœud', 'Repère', 'Type', ...ax.map((a) => `F${a} (N)`), ...ax.map((a) => `M${a} (N·m)`)],
-          r.mesh.supports.map((s, k) =>
-            Object.assign([r.mesh.nodes[s.node].label, s.label, SUPPORT_KINDS[s.kind]?.label ?? s.kind, ...[0, 1, 2].map((d) => fmt(cs[k * 6 + d], 0)), ...[3, 4, 5].map((d) => fmt(cs[k * 6 + d] / 1000, 0))], { k }),
-          ),
+          // un nœud à plusieurs supports : ligne de bilan (somme), puis une ligne par support
+          supportGroups(r.mesh).flatMap(({ node, ks }) => {
+            const label = r.mesh.nodes[node].label;
+            const cells = (v) => [...[0, 1, 2].map((d) => fmt(v[d], 0)), ...[3, 4, 5].map((d) => fmt(v[d] / 1000, 0))];
+            const one = (k, sub) => {
+              const s = r.mesh.supports[k];
+              return Object.assign([sub ? '' : label, sub ? `↳ ${s.label}` : s.label, SUPPORT_KINDS[s.kind]?.label ?? s.kind, ...cells(cs.slice(k * 6, k * 6 + 6))], { k, node: label, cls: sub ? 'sub' : '' });
+            };
+            if (ks.length === 1) return [one(ks[0], false)];
+            const sum = [0, 1, 2, 3, 4, 5].map((d) => ks.reduce((t, k) => t + cs[k * 6 + d], 0));
+            const total = Object.assign([label, ks.map((k) => r.mesh.supports[k].label).join(' + '), `Bilan de ${ks.length} supports`, ...cells(sum)], { ks, node: label, cls: 'group' });
+            return [total, ...ks.map((k) => one(k, true))];
+          }),
           (row) => {
-            app.select(row[0]);
-            openSupportResults(r, row.k, local);
+            app.select(row.node);
+            if (row.ks) openNodeSupports(r, row.ks, local);
+            else openSupportResults(r, row.k, local);
           },
           undefined,
-          (row) => app.highlight(row ? { node: row[0], frame: local } : null),
+          (row) => app.highlight(row ? { node: row.node, frame: local } : null),
         ),
       );
     case 'forces':
@@ -511,7 +522,7 @@ export function contactStateText(c, st) {
 /** Libellé du frottement d'un support dans un état calculé : glissement (force à la limite) ou adhérence. */
 export function frictionStateText(f) {
   const N = (v) => `${fmt(Math.abs(v), 0)} N`;
-  if (!f.active) return 'sans objet (support inactif)';
+  if (!f.active) return 'sans objet (contact inactif)';
   if (!(f.limit > 1e-6)) return 'nul (support déchargé)';
   return f.slip ? `glisse (${N(f.force)}, ${fmt(f.delta, 2)} mm)` : `adhère (${N(f.force)} pour ${N(f.limit)} admis)`;
 }
@@ -544,8 +555,10 @@ export function contactRows(r) {
     row.changed = new Set(st).size > 1 || st.some((x) => ['lifted', 'closedPlus', 'closedMinus', 'stopHigh', 'stopLow'].includes(x));
     return row;
   });
+  // un frottement par contact frottant : la nature du contact est précisée quand le support en a plusieurs
+  const several = (f) => states[0].friction.filter((x) => x.support === f.support).length > 1;
   (states[0]?.friction ?? []).forEach((f0, j) => {
-    const row = [name(f0.support), `frottement μ = ${fmt(f0.mu, 2)}`, ...states.map((st) => frictionStateText(st.friction[j]))];
+    const row = [name(f0.support), `frottement μ = ${fmt(f0.mu, 2)}${several(f0) ? ` — ${contactKindText(contacts[f0.contact])}` : ''}`, ...states.map((st) => frictionStateText(st.friction[j]))];
     row.changed = states.some((st) => st.friction[j].active && st.friction[j].slip && st.friction[j].limit > 1e-6);
     rows.push(row);
   });
@@ -968,9 +981,25 @@ function contactText(r, k) {
     const snub = r.mesh.springs.some((s) => s.support === k && s.dynamicOnly && !s.gapped);
     if (!mine.length) return snub ? ' Libre en poids et en dilatation, bloqué en séisme.' : '';
     const kinds = { ...CONTACT_KINDS, stop: 'butées' };
-    const j = (r.nonlinear.states[0]?.friction ?? []).findIndex((f) => f.support === k);
-    const rub = j >= 0 ? ` ; frottement μ = ${fmt(r.nonlinear.states[0].friction[j].mu, 2)} : ${r.nonlinear.states.map((st) => `${frictionStateText(st.friction[j])} sous ${st.name}`).join(', ')}` : '';
-    return ` Solveur non linéaire — ${mine.map(({ c, i }) => `${contactKindText(c, kinds)} : ${r.nonlinear.states.map((st) => `${contactStateText(c, st.contacts[i])} sous ${st.name}`).join(', ')}`).join(' ; ')}${rub}. Sous séisme, le support est compté actif${j >= 0 ? ', sans frottement' : ''}.`;
+    const rubs = (r.nonlinear.states[0]?.friction ?? []).map((f, n) => ({ f, n })).filter(({ f }) => f.support === k);
+    const rub = rubs
+      .map(({ f, n }) => ` ; frottement${rubs.length > 1 ? ` (${contactKindText(r.nonlinear.contacts[f.contact], kinds)})` : ''} μ = ${fmt(f.mu, 2)} : ${r.nonlinear.states.map((st) => `${frictionStateText(st.friction[n])} sous ${st.name}`).join(', ')}`)
+      .join('');
+    const statics = `${mine.map(({ c, i }) => `${contactKindText(c, kinds)} : ${r.nonlinear.states.map((st) => `${contactStateText(c, st.contacts[i])} sous ${st.name}`).join(', ')}`).join(' ; ')}${rub}`;
+    // solveur temporel : sous séisme, chaque contact garde sa loi (butée atteinte, jeu fermé, appui décollé)
+    const runs = [...new Set(r.cases.filter((c) => c.info?.method === 'timeHistory').map((c) => c.info))];
+    if (runs.length) {
+      // un calcul par coefficient de niveau : les niveaux de même coefficient sont cités ensemble
+      const seismic = runs.map((info) => {
+        const ids = r.cases.filter((c) => c.info === info).map((c) => c.id).join(', ');
+        const what = info.contacts
+          .filter((x) => mine.some(({ i }) => i === x.index))
+          .map((x) => `${kinds[x.kind]} ${x.changes ? `${x.changes} changement(s) d’état` : 'sans changement d’état'}, effort maximal du contact ${fmt(x.maxForce, 0)} N${x.rigid ? ` (raideur de contact ${fmt(x.stiffness, 0)} N/mm)` : ''}`);
+        return `${ids} : ${what.join(' ; ')}`;
+      });
+      return ` États statiques — ${statics}. Sous séisme calculé dans le temps, chaque contact garde sa loi, sans frottement — ${seismic.join(' ; ')}.`;
+    }
+    return ` Solveur non linéaire — ${statics}. Sous séisme, le support est compté actif${rubs.length ? ', sans frottement' : ''}.`;
   }
   const sup = r.mesh.supports[k];
   const springs = r.mesh.springs.filter((s) => s.support === k && s.dynamicOnly);
@@ -1043,6 +1072,35 @@ const openPoint = (r, d) => openPointResults(d.title, d.subtitle, r, d.columns, 
 /** Efforts sur un support, tous cas et combinaisons (repère global ou local). */
 export const openSupportResults = (r, k, local = false) => openPoint(r, supportPoint(r, k, local));
 
+/** Supports regroupés par nœud, dans l'ordre du modèle : [{ node, ks: indices des supports }]. */
+export function supportGroups(mesh) {
+  const groups = new Map();
+  mesh.supports.forEach((s, k) => (groups.get(s.node) ?? groups.set(s.node, []).get(s.node)).push(k));
+  return [...groups].map(([node, ks]) => ({ node, ks }));
+}
+
+/**
+ * Bilan des supports d'un même nœud (appui simple et guide saisis séparément, par exemple) : somme
+ * des efforts de la tuyauterie sur ces supports, déplacements du nœud. Même forme que supportPoint.
+ */
+export function nodeSupportsPoint(r, ks, local = false) {
+  const each = ks.map((k) => supportPoint(r, k, local));
+  const sups = ks.map((k) => r.mesh.supports[k]);
+  const node = sups[0].node;
+  const detail = sups.map((s, j) => `${s.label} : ${SUPPORT_KINDS[s.kind]?.label ?? s.kind}.${hangerText(r, ks[j])}${contactText(r, ks[j])}`).join(' ');
+  const seismic = r.cases.some((c) => !c.signed && c.fe !== false) ? ' Sous séisme, la somme porte sur les valeurs extrêmes de chaque support : elle majore l’effort total quand deux supports du nœud agissent dans la même direction.' : '';
+  return {
+    ...each[0],
+    title: `Supports ${sups.map((s) => s.label).join(' + ')} — nœud ${r.mesh.nodes[node].label} (bilan)`,
+    subtitle: `Bilan des ${ks.length} supports du nœud : somme des efforts exercés par la tuyauterie sur ces supports et déplacements du nœud, ${local ? frameText(r, node).replace(/^R/, 'r') : 'repère global.'} ${detail}${seismic}`,
+    values: (c) => {
+      const list = each.map((p) => p.values(c));
+      return list[0].map((v, d) => (d < 6 ? list.reduce((t, x) => t + x[d], 0) : v));
+    },
+  };
+}
+export const openNodeSupports = (r, ks, local = false) => openPoint(r, nodeSupportsPoint(r, ks, local));
+
 /** Efforts internes à une extrémité d'élément, tous cas et combinaisons (repère local). */
 export const openForceResults = (r, ie, end) => openPoint(r, forcePoint(r, ie, end));
 
@@ -1082,7 +1140,7 @@ export function simpleTable(headers, rows, onRowClick, renderCell = (c) => c, on
           h(
             'tr',
             {
-              class: row.total ? 'total' : onRowClick ? 'clickable' : '',
+              class: `${row.total ? 'total' : onRowClick ? 'clickable' : ''}${row.cls ? ` ${row.cls}` : ''}`,
               onclick: onRowClick ? () => onRowClick(row) : undefined,
               onmouseenter: onHover ? () => onHover(row) : undefined,
               onmouseleave: onHover ? () => onHover(null) : undefined,
