@@ -183,9 +183,9 @@ Critères et méthode comparés à l'USNRC SRP 3.7.1 révision 4, à Levy et Wil
   cible ; il faudrait relever les amplitudes des bandes déficitaires, puis
   recontrôler le spectre.
 - Le générateur n'a été comparé à aucun autre (SIMQKE, GENE_ACCE_SEISME de
-  Code_Aster). Une comparaison signal à signal n'aurait pas de sens (phases
-  tirées au hasard) ; on peut comparer les critères et les statistiques d'une
-  série de tirages.
+  Code_Aster, voir § 3.9). Une comparaison signal à signal n'aurait pas de sens
+  (phases tirées au hasard) ; on peut comparer les critères et les
+  statistiques d'une série de tirages.
 - Ajustement plus fin : après les itérations sur les amplitudes de Fourier,
   corriger les creux restants par des ondelettes placées à l'instant du maximum
   de l'oscillateur (méthode de Lilhanand et Tseng, reprise par Abrahamson).
@@ -198,6 +198,111 @@ Critères et méthode comparés à l'USNRC SRP 3.7.1 révision 4, à Levy et Wil
   maximum ; pente de plus de f² aux basses fréquences).
 - Lire le maximum de l'oscillateur entre les pas de temps (0,5 % aujourd'hui).
 - L'import d'un accélérogramme (§ 2) permettrait de rejouer un signal publié.
+
+### 3.9 À intégrer : générateur GENE_ACCE_SEISME de Code_Aster
+
+Sources lues : documentation de référence R4.05.05 « Génération de signaux
+sismiques » et notice d'utilisation U4.36.04 « Opérateur GENE_ACCE_SEISME »
+(code-aster.org). Ce qui suit les compare au générateur de l'application et dit
+quoi en reprendre.
+
+**Ce que fait Code_Aster.** Le séisme est une réalisation d'un processus
+gaussien, décrit par sa densité spectrale de puissance (DSP), multiplié par une
+fonction de modulation de l'amplitude. Trois manières d'obtenir des signaux
+compatibles avec un spectre de réponse cible :
+
+- `SPEC_UNIQUE` : chaque signal est ajusté pour son compte, par itérations sur
+  son contenu spectral, A ← A·S_cible/S_signal (R4.05.05 éq. 24) ;
+- `SPEC_MEDIANE` / `SPEC_MOYENNE` : c'est le spectre médian (ou moyen) du jeu de
+  signaux qui est ajusté, avec le même facteur de correction pour tous. Les
+  signaux restent indépendants, et chacun garde la dispersion d'un séisme réel ;
+- `SPEC_FRACTILE` : on donne le spectre médian et le spectre à un écart-type
+  (fractile 84 %) ; les signaux reproduisent la dispersion d'un enregistrement à
+  l'autre (loi lognormale des accélérations spectrales, corrélation entre
+  fréquences de Baker). Pour les études « best-estimate », sans itération.
+
+Points de méthode :
+
+- **DSP de départ compatible avec le spectre** (formule de Vanmarcke, éq. 21,
+  par le facteur de pic du premier passage), améliorée par les formules de Rice
+  (éq. 23), avant toute itération sur les signaux. Puis DSP rationnelle (une
+  généralisation de Kanai-Tajimi, éq. 25) recalée par la méthode du simplexe,
+  avec un filtre de Clough-Penzien qui supprime les très basses fréquences.
+- **Modulation** : fonction Gamma ou de Jennings-Housner, dont les paramètres
+  sont calés pour que la phase forte moyenne (5 à 95 % de l'intensité d'Arias)
+  ait la durée demandée (`DUREE_PHASE_FORTE`) ; ou modulation constante.
+- **Contenu fréquentiel évolutif** (`FREQ_PENTE`) : la fréquence centrale décroît
+  pendant la phase forte, comme dans les enregistrements réels. R4.05.05 le
+  recommande pour les structures non linéaires, dont les fréquences baissent
+  aussi pendant le séisme.
+- **Filtres** : passe-haut sur l'accélération (`FREQ_FILTRE`, 0,05 Hz conseillé)
+  contre la dérive du déplacement ; passe-bas au-delà de la fréquence de l'accélération
+  à période nulle (`FREQ_FILTRE_ZPA`), pour qu'un spectre recalculé à un
+  amortissement plus faible que celui de l'ajustement garde la bonne asymptote.
+- **Choix du signal parmi les itérations** : erreur pondérée sur trois critères,
+  écart maximal sur la bande, écart sur l'accélération à période nulle, écart
+  quadratique moyen (`ERRE_MAX`, `ERRE_ZPA`, `ERRE_RMS`), avec alarme si l'un
+  dépasse le seuil donné.
+- **Plusieurs composantes** : deux horizontales de corrélation imposée
+  (`COEF_CORR`, nulle possible) et une verticale indépendante, au rapport
+  vertical/horizontal donné (`RATIO_HV`).
+- **Champ variable dans l'espace** : fonctions de cohérence de Mita-Luco ou
+  d'Abrahamson entre les nœuds d'appui (`MATR_COHE`) et déphasage par passage
+  d'onde (`PHASE`) : signaux différents d'un ancrage à l'autre.
+- Spectre de réponse par calcul harmonique (FFT, `HARMO`, par défaut) ou par la
+  méthode de Nigam-Jennings (`NIGAM`, celle de l'application).
+
+**Comparaison avec l'application.**
+
+| Point | Application | GENE_ACCE_SEISME |
+|---|---|---|
+| Ajustement | chaque signal (≈ `SPEC_UNIQUE`) | chaque signal, ou le jeu en médiane / moyenne, ou médiane + fractile 84 % |
+| Départ des itérations | amplitudes proportionnelles au spectre cible | DSP de Vanmarcke, puis Rice |
+| Modulation | fixe : montée en t² sur 2 s, palier 10 s, décroissance | Gamma ou Jennings-Housner calées sur la phase forte demandée, ou constante |
+| Contenu fréquentiel | stationnaire | stationnaire ou évolutif |
+| Dérive | correction linéaire de ligne de base (vitesse et déplacement finaux nuls) | filtre passe-haut, plus filtre de Clough-Penzien sur la DSP |
+| Choix de l'itération | plus près du spectre en moyenne, sous un dépassement de 30 % | erreur pondérée maximum / ZPA / RMS |
+| Composantes | 3 indépendantes (corrélation ≤ 0,16) | horizontales de corrélation donnée, verticale indépendante |
+| Variabilité spatiale | non (même mouvement à tous les appuis) | cohérence et passage d'onde |
+| Spectre de réponse | Nigam-Jennings exact | FFT harmonique ou Nigam-Jennings |
+
+**À reprendre, par ordre d'intérêt.**
+
+1. *Filtre passe-haut* de l'accélération (0,05 Hz) en plus de la correction de
+   ligne de base : supprime la dérive du déplacement en cours de signal (limite
+   notée en THEORIE § 8.7). Petit travail. Vérifier ensuite que les critères
+   d'enveloppe restent tenus aux basses fréquences.
+2. *DSP de départ de Vanmarcke* : partir d'une DSP compatible plutôt que du
+   spectre lui-même. Moins d'itérations, et la même DSP sert de cible au
+   contrôle de densité spectrale du SRP 3.7.1 (§ 3.8). C'est la brique commune
+   aux deux pistes.
+3. *Ajustement du jeu en médiane ou en moyenne* (`SPEC_MOYENNE`) : c'est
+   l'option 2 du SRP 3.7.1 (critères tenus par la moyenne du jeu). Les
+   signaux, moins retouchés un à un, gardent une variabilité réaliste ; avec
+   7 jeux et plus, la règle de la moyenne des réponses devient cohérente avec
+   l'ajustement. À proposer en option, l'ajustement par signal restant la
+   valeur par défaut, plus sévère.
+4. *Modulation calée sur la phase forte* (Gamma ou Jennings-Housner), avec la
+   durée de phase forte en donnée facultative du cas sismique.
+5. *Choix de l'itération sur trois critères* (maximum, ZPA, RMS) : compléter le
+   critère actuel par l'écart à l'accélération à période nulle et l'écart
+   quadratique moyen, affichés avec les résultats.
+6. *Contenu fréquentiel évolutif* (`FREQ_PENTE`) pour le solveur temporel à
+   contacts : à évaluer sur un cas où l'ouverture des contacts fait baisser les
+   fréquences de la tuyauterie.
+7. *Signaux différents d'un ancrage à l'autre* (cohérence, passage d'onde) :
+   lié aux mouvements différentiels d'ancrages, non traités aujourd'hui. Gros
+   travail ; à garder pour plus tard.
+8. *Médiane + fractile 84 %* (`SPEC_FRACTILE`) : utile en étude probabiliste,
+   hors du cadre des codes de dimensionnement. Non prioritaire.
+
+**Comparaison chiffrée possible.** Comme pour le SRP (§ 3.8), une comparaison
+signal à signal n'a pas de sens. On peut comparer, sur une série de tirages et
+un même spectre : rapports spectre obtenu / demandé (minimum, moyenne,
+maximum), accélération maximale, durée de phase forte, dérive du déplacement.
+Les cas-tests de Code_Aster qui exercent GENE_ACCE_SEISME restent à identifier
+dans le manuel de validation, et Code_Aster n'est pas installé dans
+l'environnement de calcul.
 
 ## 4. Accès aux sources
 
@@ -223,3 +328,5 @@ Critères et méthode comparés à l'USNRC SRP 3.7.1 révision 4, à Levy et Wil
 - Srinivasan : https://www.osti.gov/biblio/5372260
 - ROHR2, Verification Manual, rév. 1.7, SIGMA Ingenieurgesellschaft, mai 2023
 - Bosten, Denoël, Cosimo, Linn et Brüls, ZAMM 103, 2023, e202200151, https://doi.org/10.1002/zamm.202200151
+- GENE_ACCE_SEISME, référence : R4.05.05 « Génération de signaux sismiques », https://code-aster.org/doc/default/fr/man_r/r4/r4.05.05.pdf
+- GENE_ACCE_SEISME, utilisation : U4.36.04 « Opérateur GENE_ACCE_SEISME », https://code-aster.org/doc/default/fr/man_u/u4/u4.36.04.pdf
