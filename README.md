@@ -33,7 +33,7 @@ exportables/importables en JSON.
    tube en parties égales ou de longueurs saisies (nouveaux nœuds pour y placer
    un robinet, un support…).
 2. **Supports & masses** : quatre familles de supports — points fixes et
-   blocages (ancrage, guide, butée, étrier, blocage personnalisé, déplacement
+   blocages (ancrage, guide, butée, appui bilatéral, blocage personnalisé, déplacement
    imposé de piquage), appuis simples (tuyauterie posée), supports à ressort
    (variables, constants) et dispositifs auto-bloquants — avec réglages avancés
    à la demande (raideur, jeux différents de chaque côté, butées à un seul

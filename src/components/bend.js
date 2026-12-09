@@ -8,6 +8,34 @@
 import { vec } from '../core/linalg.js';
 import { BEND_RADIUS_TYPES, elbowRadius } from '../core/pipeCatalog.js';
 
+/**
+ * Rayon de cintrage retenu pour un coude sur un tube de diamètre extérieur od.
+ * Un rayon saisi (type Manuel, ou ancien projet sans type) est prioritaire ; sinon, rayon du type.
+ * @returns { R, manual, warning } — warning : rayon de repli (1,5 De) et sa raison
+ */
+export function bendRadius(comp, od) {
+  const typed = +comp.radius;
+  if (typed > 0) return { R: typed, manual: true };
+  if (comp.radiusType === 'manual') {
+    const R = Math.round(1.5 * od);
+    return { R, manual: true, warning: `type de rayon Manuel sans rayon saisi ; rayon pris égal à 1,5 De = ${R} mm` };
+  }
+  const std = elbowRadius(comp.radiusType ?? '', od);
+  if (std.R) return { R: std.R, manual: false };
+  const R = Math.round(1.5 * od);
+  return { R, manual: false, warning: `${std.reason} ; rayon pris égal à 1,5 De = ${R} mm` };
+}
+
+/**
+ * Diamètre extérieur du tube qui porte le coude dans le modèle (premier tube du sommet, comme le
+ * maillage), ou null si le sommet ne relie aucun tube de section connue.
+ */
+export function bendPipeOD(model, comp) {
+  const node = String(comp.node ?? '');
+  const pipe = model.components.find((c) => c.type === 'pipe' && (String(c.n1) === node || String(c.n2) === node));
+  return model.sections.find((s) => s.id === pipe?.section)?.od ?? null;
+}
+
 export const bend = {
   id: 'bend',
   label: 'Coude',
@@ -21,15 +49,16 @@ export const bend = {
       width: 130,
       options: () => Object.keys(BEND_RADIUS_TYPES),
       optionLabel: (o) => BEND_RADIUS_TYPES[o],
-      title: 'Rayon de cintrage : 1,5 De, ou coude normalisé ASME B16.9 d’après le NPS du tube (SR petit rayon 1D, LR grand rayon 1,5D, 3D), ou coude cintré 5D. Un rayon saisi est prioritaire.',
+      title: 'Rayon de cintrage : 1,5 De, ou coude normalisé ASME B16.9 d’après le NPS du tube (SR petit rayon 1D, LR grand rayon 1,5D, 3D), ou coude cintré 5D, ou Manuel : rayon saisi. Saisir un rayon fait passer le type à Manuel.',
     },
-    { key: 'radius', label: 'Rayon', unit: 'mm', type: 'number', width: 70, placeholder: 'selon type', title: 'Rayon de cintrage imposé (vide = selon le type de rayon)' },
+    { key: 'radius', label: 'Rayon', unit: 'mm', type: 'number', width: 70, placeholder: 'selon type', title: 'Rayon de cintrage retenu. Avec un type normalisé, il est calculé d’après le diamètre du tube et affiché ici ; le modifier fait passer le type à Manuel.' },
     { key: 't', label: 'Épaisseur', unit: 'mm', type: 'number', width: 70, placeholder: 'tube', title: 'Épaisseur nominale du coude (vide = celle du tube)' },
     { key: 'divisions', label: 'Divisions', type: 'number', width: 60, placeholder: 'auto' },
   ],
 
   create(model, { node, radius } = {}) {
-    return { type: 'bend', node: node ?? '', radiusType: '', radius: radius ?? '', t: '', divisions: '' };
+    const manual = +radius > 0;
+    return { type: 'bend', node: node ?? '', radiusType: manual ? 'manual' : '', radius: manual ? +radius : '', t: '', divisions: '' };
   },
 
   mesh(comp, ctx) {
@@ -65,13 +94,8 @@ export const bend = {
     }
     const props = { ...ends[0].seg.props };
     const sec = ctx.section(props.section);
-    let R = +comp.radius;
-    if (!(R > 0)) {
-      const od = sec?.od ?? 100;
-      const std = elbowRadius(comp.radiusType ?? '', od);
-      R = std.R ?? Math.round(1.5 * od);
-      if (!std.R) ctx.warn(`Coude au nœud ${B} : ${std.reason} ; rayon pris égal à 1,5 De = ${R} mm.`);
-    }
+    const { R, warning } = bendRadius(comp, sec?.od ?? 100);
+    if (warning) ctx.warn(`Coude au nœud ${B} : ${warning}.`);
     const Lt = R * Math.tan(theta / 2);
     for (const { seg, other } of ends) {
       const avail = vec.norm(vec.sub(other, pB)); // extrémité opposée déjà rognée si coude

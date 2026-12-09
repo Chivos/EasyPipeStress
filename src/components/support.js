@@ -79,7 +79,7 @@ export const SUPPORT_KINDS = {
     springs: ({ axis, up }) => [{ rot: false, dir: up, bearing: true }, ...lateralDirs(axis, up).map((d) => ({ rot: false, dir: d }))],
   },
   clamp: {
-    label: 'Appui vertical bilatéral (étrier)',
+    label: 'Appui vertical bilatéral',
     springs: ({ up }) => [{ rot: false, dir: up }],
   },
   clampguide: {

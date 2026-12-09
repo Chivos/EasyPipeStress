@@ -1036,7 +1036,7 @@ test('Jeux et courses : contrôle après calcul linéaire (jeu rattrapé, butée
   const s = posed.contacts.find((c) => c.type === 'seismicLiftoff');
   assert.ok(s && s.value > s.limit && s.limit > 0, JSON.stringify(s));
   assert.match(posed.warnings.join('\n'), /décollerai\(en\)t sous séisme — R \(nœud 3\)/);
-  // étrier (bilatéral) : aucun contrôle de soulèvement
+  // appui bilatéral : aucun contrôle de soulèvement
   assert.deepEqual(run([sup('3', 'clamp')], [{ id: 'W', type: 'weight', enabled: true }, seismic]).contacts, []);
 });
 

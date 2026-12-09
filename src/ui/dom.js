@@ -89,7 +89,7 @@ export function editableTable({ columns, rows, model, onEdit, onDelete, onAdd, a
             h(
               'tr',
               rowAttrs ? rowAttrs(row, i) : {},
-              columns.map((c) => h('td', {}, c.render ? c.render(row, i) : fieldInput(c, row[c.key], (v) => onEdit(i, c.key, v), { model, focusKey: `${focusPrefix}:${row.id ?? i}:${c.key}` }))),
+              columns.map((c) => h('td', {}, c.render ? c.render(row, i, onEdit) : fieldInput(c, row[c.key], (v) => onEdit(i, c.key, v), { model, focusKey: `${focusPrefix}:${row.id ?? i}:${c.key}` }))),
               onDelete ? h('td', {}, h('button', { class: 'icon danger', title: 'Supprimer', onclick: () => onDelete(i) }, '✕')) : null,
             ),
           )

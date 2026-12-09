@@ -75,6 +75,7 @@ export const BEND_RADIUS_TYPES = {
   SR: 'SR 1D (B16.9)',
   '3D': '3D (B16.9)',
   '5D': '5D cintré',
+  manual: 'Manuel',
 };
 
 /**

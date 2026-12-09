@@ -34,7 +34,10 @@ vertical global (ou un axe horizontal si l'élément est vertical) ; z = x ∧ y
 
 Le rayon R est soit saisi, soit déduit du type de coude : 1,5·Dₑ (par défaut),
 ou coude normalisé ASME B16.9 d'après le NPS du tube (petit rayon 1D, grand
-rayon 1,5D, 3D), ou coude cintré 5D. Les sections normalisées (diamètres et
+rayon 1,5D, 3D), ou coude cintré 5D. Le tableau des coudes affiche le rayon
+retenu ; le modifier fait passer le type à « Manuel » (rayon saisi). Un ancien
+projet dont le coude porte un rayon saisi est repris en type Manuel, avec le
+même rayon. Les sections normalisées (diamètres et
 épaisseurs ASME B36.10M et B36.19M) sont proposées par le catalogue de l'onglet
 Projet.
 
@@ -138,7 +141,7 @@ une pénalité fixe).
 Les supports sont saisis par familles, chacune avec ses réglages avancés :
 
 - **points fixes et blocages** : ancrage (6 DDL), guide latéral, butée axiale,
-  appui vertical bilatéral (étrier), avec ou sans guide latéral, blocage
+  appui vertical bilatéral, avec ou sans guide latéral, blocage
   personnalisé par DDL globaux ;
 - **appuis simples** (tuyauterie posée), avec ou sans guide latéral ;
 - **supports à ressort** : variable (raideur + précharge) ou constant, avec une
@@ -151,8 +154,8 @@ côté −, 5 mm côté +), « - » à la place d'une valeur pour un côté sans
 côté + d'une direction est celui des coordonnées globales croissantes (le haut
 pour une direction verticale), quel que soit le sens de saisie du tube. Cette
 saisie couvre la butée à un seul sens (« 0/- » : au contact d'un côté, libre de
-l'autre), l'appui placé sous le tube (« 3/- » sur un étrier) et l'étrier à jeu
-haut (« 0/2 »).
+l'autre), l'appui placé sous le tube (« 3/- » sur un appui bilatéral) et l'appui
+bilatéral à jeu haut (« 0/2 »).
 
 **Supports à contact et calcul linéaire.** Le solveur est linéaire : il ne
 cherche pas l'état des contacts. Chaque support à contact reçoit une hypothèse,
@@ -833,7 +836,7 @@ contact :
 
 | Support | Glissement | Limite L |
 |---|---|---|
-| Appui simple, étrier | plan horizontal | μ·\|R vertical\| |
+| Appui simple, appui vertical bilatéral | plan horizontal | μ·\|R vertical\| |
 | Guide ou butée à une direction | plan transversal à la direction bloquée | μ·\|R\| |
 | Appui guidé (vertical et latéral) | l'appui et le guide glissent tous deux suivant l'axe du tube | μ·\|R vertical\| pour l'appui, μ·\|R latéral\| pour le guide ; les deux forces s'ajoutent suivant l'axe |
 | Guide d'un tube vertical (deux directions) | chaque direction suivant l'axe du tube | μ·\|R₁\| et μ·\|R₂\| |
@@ -1011,7 +1014,7 @@ insuffisant. Aucune des trois n'est rigoureuse.
   dilatation freinée), adhérence puis glissement latéral, force colinéaire au
   déplacement, appui décollé sans frottement, appui guidé (l'appui et le guide
   glissent suivant l'axe, chacun de μ fois sa réaction, support rigide ou
-  souple), guide à jeu, étrier, glissement d'un contact quand d'autres contacts
+  souple), guide à jeu, appui bilatéral, glissement d'un contact quand d'autres contacts
   du nœud agissent. Support combiné ou deux supports au même nœud
   (`tests/support-groups.test.mjs`) : même calcul, avec ou sans jeu. Sur les modèles complets : loi
   de frottement et équilibre contrôlés pour tous les exemples avec μ de 0,05 à
@@ -1021,7 +1024,7 @@ insuffisant. Aucune des trois n'est rigoureuse.
   sans échec et en deux calculs complets par état en médiane.
 - Jeux différents de chaque côté (`tests/gaps.test.mjs`), sur la même console :
   butée basse proche et butée haute éloignée, butée à un seul sens (identique à
-  l'appui simple), appui placé sous le tube, étrier à jeu haut, côtés − et +
+  l'appui simple), appui placé sous le tube, appui bilatéral à jeu haut, côtés − et +
   indépendants du sens de saisie du tube, courses haute et basse d'un support à
   ressort ; contrôles du solveur linéaire par côté.
 - Poids dans la configuration de service (`tests/sustained.test.mjs`) : console

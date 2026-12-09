@@ -138,6 +138,8 @@ input, select, textarea {
 }
 input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 input.num { text-align: right; }
+/* valeur calculée (non saisie), modifiable : rayon d'un coude normalisé */
+input.derived { color: var(--muted); font-style: italic; }
 input.tiny { width: 64px; }
 textarea { width: 100%; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
 

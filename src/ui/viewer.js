@@ -824,6 +824,12 @@ export class Viewer {
    * de sa section projetée (tronçon incliné sur l'axe de vue, cercle complet
    * pour un tronçon vu en bout). Une primitive par tronçon, pour un tri en
    * profondeur correct vis-à-vis des robinets, des supports et des autres lignes.
+   * Tronçon presque dans l'axe de vue (fin d'un coude qui tourne vers
+   * l'observateur, tube vu en bout) : sa direction à l'écran, très courte, n'a plus
+   * de sens pour l'ombrage. Ses bandes prolongent celles du tronçon voisin le plus
+   * proche qui n'est pas vu en bout, dans son contour exact : sans cela, chaque
+   * tronçon ombré dans sa propre direction laisse des croissants et des doubles
+   * contours (issue 81).
    */
   chainPrims(scr, segColors, od) {
     // od : diamètre constant, ou un diamètre par sommet (réduction)
@@ -835,6 +841,7 @@ export class Viewer {
     // direction écran et inclinaison sur l'axe de vue (|cos|) de chaque tronçon
     const dirs = [];
     const tilt = [];
+    const len3 = []; // longueur vraie du tronçon, en pixels
     for (let k = 1; k < n; k++) {
       const dx = scr[k][0] - scr[k - 1][0];
       const dy = scr[k][1] - scr[k - 1][1];
@@ -843,6 +850,7 @@ export class Viewer {
       const l3 = Math.hypot(l, dz);
       dirs.push(l > 1e-3 ? [dx / l, dy / l] : null);
       tilt.push(l3 > 1e-9 ? Math.abs(dz) / l3 : 0);
+      len3.push(l3);
     }
     // tronçon vu en bout : direction empruntée au voisin le plus proche
     for (let k = 0; k < dirs.length; k++) {
@@ -856,6 +864,19 @@ export class Viewer {
       }
       dirs[k] ??= [1, 0];
     }
+    // tronçons courts (arc d'un coude) vus en bout : ombrage emprunté au voisin le plus proche qui
+    // n'est pas vu en bout (direction des bandes, et point de référence de leur axe : le sommet commun
+    // à ce voisin). Un tube droit vu en bout garde le sien : sa direction à l'écran reste stable.
+    const shading = dirs.map((d, s) => {
+      if (!(tilt[s] > END_ON) || !(len3[s] < 0.5 * wv[s])) return null;
+      for (let j = 1; j < dirs.length; j++) {
+        for (const t of [s - j, s + j]) {
+          if (t < 0 || t >= dirs.length || tilt[t] > END_ON) continue;
+          return { d: dirs[t], ref: t < s ? scr[t + 1] : scr[t] };
+        }
+      }
+      return null;
+    });
     // normales aux sommets : moyennes (raccord en onglet) si l'angle est modéré
     const segNormal = (d) => [-d[1], d[0]];
     const joint = scr.map((_, i) => {
@@ -867,7 +888,9 @@ export class Viewer {
       const ty = a[1] + b[1];
       const l = Math.hypot(tx, ty);
       const miter = 1 / Math.max(0.6, Math.abs((tx / l) * b[0] + (ty / l) * b[1]));
-      return [(-ty / l) * miter, (tx / l) * miter];
+      const nrm = [(-ty / l) * miter, (tx / l) * miter];
+      nrm.miter = miter;
+      return nrm;
     });
     const K = w < 3 ? 1 : Math.max(4, Math.min(40, Math.round(w / 1.5)));
     const ys = Array.from({ length: K + 1 }, (_, j) => -w / 2 + (j * w) / K);
@@ -875,12 +898,19 @@ export class Viewer {
     for (let k = 1; k < n; k++) {
       const d = dirs[k - 1];
       const own = segNormal(d);
-      const n0 = joint[k - 1] ?? own;
-      const n1 = joint[k] ?? own;
+      // tronçon court à l'écran (arc d'un coude) : raccord en onglet seulement s'il est presque droit.
+      // Un onglet marqué élargirait le tronçon (jusqu'à 1,67 fois) : bosses sur le contour d'un coude
+      // vu presque en bout ; les demi-ellipses d'extrémité suffisent à le raccorder.
+      const segLen0 = Math.hypot(scr[k][0] - scr[k - 1][0], scr[k][1] - scr[k - 1][1]);
+      const keep = (j) => j && (segLen0 >= w || j.miter < 1.05);
+      const n0 = keep(joint[k - 1]) ? joint[k - 1] : own;
+      const n1 = keep(joint[k]) ? joint[k] : own;
       // côté éclairé : composante de la normale écran vers la lumière ; le
       // profil est mélangé avec son symétrique quand le tube est orienté vers
       // la lumière, pour une transition continue
-      const lat = own[0] * LIGHT2D[0] + own[1] * LIGHT2D[1];
+      const sh = shading[k - 1];
+      const shn = sh ? segNormal(sh.d) : own;
+      const lat = shn[0] * LIGHT2D[0] + shn[1] * LIGHT2D[1];
       const wgt = Math.min(1, Math.max(0, 0.5 + lat / 0.5));
       const base = toRGB(segColors[k - 1]);
       const fills = [];
@@ -900,12 +930,18 @@ export class Viewer {
       // à un raccord régulier avec un tronçon voisin assez long pour les couvrir
       const wA = wv[k - 1];
       const wB = wv[k];
-      const capRA = (wA / 2) * tilt[k - 1];
-      const capRB = (wB / 2) * tilt[k - 1];
+      // demi-ellipse d'un sommet raccordé en onglet : projection de la section à ce sommet, d'axe la
+      // tangente moyenne (perpendiculaire à la normale du sommet) et d'inclinaison moyenne des deux
+      // tronçons ; les deux tronçons y tracent la même ellipse (pas de bourrelet ni de double contour)
+      const tA = n0 === own ? d : unit2([n0[1], -n0[0]]);
+      const tB = n1 === own ? d : unit2([n1[1], -n1[0]]);
+      const vtilt = (i) => (i > 0 && i < n - 1 ? (tilt[i - 1] + tilt[i]) / 2 : tilt[Math.min(i, n - 2)]);
+      const capRA = (wA / 2) * (n0 === own ? tilt[k - 1] : vtilt(k - 1));
+      const capRB = (wB / 2) * (n1 === own ? tilt[k - 1] : vtilt(k));
       const segLen = Math.hypot(scr[k][0] - scr[k - 1][0], scr[k][1] - scr[k - 1][1]);
       const short = segLen < w;
-      const capA = k === 1 || !joint[k - 1] || short ? capRA : 0;
-      const capB = k === n - 1 || !joint[k] || short ? capRB : 0;
+      const capA = k === 1 || !joint[k - 1] || short || n0 === own ? capRA : 0;
+      const capB = k === n - 1 || !joint[k] || short || n1 === own ? capRB : 0;
       // y : coordonnée transversale rapportée au plus grand diamètre (−w/2…w/2) ;
       // mise à l'échelle de chaque extrémité par son propre diamètre
       const ell = (y) => Math.sqrt(Math.max(0, 1 - ((2 * y) / w) ** 2));
@@ -916,6 +952,48 @@ export class Viewer {
       const e1 = k < n - 1 ? 0.6 : 0;
       const A = scr[k - 1];
       const B = scr[k];
+      if (sh && K > 1) {
+        // contour exact du tronçon (bord côté A avec sa demi-ellipse, retour côté B), puis
+        // bandes du voisin, prolongées au-delà du diamètre pour couvrir tout le contour
+        const M = Math.max(12, Math.min(96, Math.round(w / 3)));
+        const outline = [];
+        for (let i = 0; i <= M; i++) {
+          const y = -w / 2 + (i * w) / M;
+          const ex = e0 + capA * ell(y);
+          outline.push([A[0] + n0[0] * y * sA - tA[0] * ex, A[1] + n0[1] * y * sA - tA[1] * ex]);
+        }
+        for (let i = M; i >= 0; i--) {
+          const y = -w / 2 + (i * w) / M;
+          const ex = e1 + capB * ell(y);
+          outline.push([B[0] + n1[0] * y * sB + tB[0] * ex, B[1] + n1[1] * y * sB + tB[1] * ex]);
+        }
+        const R0 = sh.ref;
+        const far = segLen + 2 * w;
+        prims.push({
+          depth: (A[2] + B[2]) / 2,
+          draw: (ctx) => {
+            ctx.save();
+            ctx.beginPath();
+            outline.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])));
+            ctx.closePath();
+            ctx.clip();
+            for (let j = 0; j < K; j++) {
+              const y0 = j === 0 ? -far : ys[j] - 0.5;
+              const y1 = j === K - 1 ? far : ys[j + 1] + 0.5;
+              ctx.fillStyle = fills[j];
+              ctx.beginPath();
+              ctx.moveTo(R0[0] + shn[0] * y0 - sh.d[0] * far, R0[1] + shn[1] * y0 - sh.d[1] * far);
+              ctx.lineTo(R0[0] + shn[0] * y1 - sh.d[0] * far, R0[1] + shn[1] * y1 - sh.d[1] * far);
+              ctx.lineTo(R0[0] + shn[0] * y1 + sh.d[0] * far, R0[1] + shn[1] * y1 + sh.d[1] * far);
+              ctx.lineTo(R0[0] + shn[0] * y0 + sh.d[0] * far, R0[1] + shn[1] * y0 + sh.d[1] * far);
+              ctx.closePath();
+              ctx.fill();
+            }
+            ctx.restore();
+          },
+        });
+        continue;
+      }
       prims.push({
         depth: (A[2] + B[2]) / 2,
         draw: (ctx) => {
@@ -928,15 +1006,15 @@ export class Viewer {
             // bord y0 → y1 côté A (avec la demi-ellipse), puis retour côté B
             yc.forEach((y, i) => {
               const ex = e0 + capA * ell(y);
-              const x = A[0] + n0[0] * y * sA - d[0] * ex;
-              const yy = A[1] + n0[1] * y * sA - d[1] * ex;
+              const x = A[0] + n0[0] * y * sA - tA[0] * ex;
+              const yy = A[1] + n0[1] * y * sA - tA[1] * ex;
               if (i === 0) ctx.moveTo(x, yy);
               else ctx.lineTo(x, yy);
             });
             for (let i = 2; i >= 0; i--) {
               const y = yc[i];
               const ex = e1 + capB * ell(y);
-              ctx.lineTo(B[0] + n1[0] * y * sB + d[0] * ex, B[1] + n1[1] * y * sB + d[1] * ex);
+              ctx.lineTo(B[0] + n1[0] * y * sB + tB[0] * ex, B[1] + n1[1] * y * sB + tB[1] * ex);
             }
             ctx.closePath();
             ctx.fill();
@@ -1494,6 +1572,12 @@ export class Viewer {
 
 // Lumière (haut gauche, vers l'observateur) commune aux tubes et aux robinets
 const LIGHT2D = [-0.586, -0.81];
+const unit2 = (v) => {
+  const l = Math.hypot(v[0], v[1]);
+  return l > 0 ? [v[0] / l, v[1] / l] : [1, 0];
+};
+/** Tronçon « vu en bout » pour l'ombrage : inclinaison sur l'axe de vue (|cos|) au-delà de cette valeur. */
+const END_ON = 0.85;
 const LIGHT3D = [-0.42, -0.58, 0.7];
 
 /**
