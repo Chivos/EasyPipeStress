@@ -97,7 +97,7 @@ test('butée à un seul sens : « 0/- » équivaut à un appui simple, « -/g »
   near(tip(down, 2), -6 * f, 1e-4, 'descente libre');
 });
 
-test('appui placé sous le tube et étrier à jeu haut', () => {
+test('appui placé sous le tube et appui bilatéral à jeu haut', () => {
   // appui à g sous le tube (« g/- ») : il ne porte que si la flèche l'atteint
   const g = 0.4 * f;
   const under = run(sup('20', 'clamp', { gap: `${fmt(g)}/-` }));
@@ -106,17 +106,17 @@ test('appui placé sous le tube et étrier à jeu haut', () => {
   near(load(under, 'clamp20', 2, ['W']), -KB * (f - g), 1e-4, 'charge portée');
   const far = run(sup('20', 'clamp', { gap: `${fmt(2 * f)}/-` }));
   assert.deepEqual(status(far)[0], ['open']);
-  // étrier « 0/g » : au contact vers le bas, jeu g vers le haut
+  // appui bilatéral « 0/g » : au contact vers le bas, jeu g vers le haut
   const hold = run(sup('20', 'clamp', { gap: `0/${fmt(g)}` }), { move: `0 0 ${3 * f}` });
   assert.deepEqual(status(hold), [['closedMinus'], ['closedPlus']]);
   near(load(hold, 'clamp20', 2, ['W']), (-3 * w * L) / 8, 1e-4, 'à froid : console appuyée');
   near(tip(hold, 2), g, 1e-4, 'en service : retenu à +g');
   near(load(hold, 'clamp20', 2), KB * (2 * f - g), 1e-4, 'effort vers le haut');
-  // montée intermédiaire : décollé de l'appui, sans atteindre l'étrier
+  // montée intermédiaire : décollé de l'appui, sans atteindre la butée haute
   const mid = run(sup('20', 'clamp', { gap: `0/${fmt(g)}` }), { move: `0 0 ${1.2 * f}` });
   assert.deepEqual(status(mid), [['closedMinus'], ['open']]);
   // différence de deux déplacements voisins (montée 1,2 f, flèche f) : tolérance élargie
-  near(tip(mid, 2), 0.2 * f, 1e-3, 'entre l’appui et l’étrier');
+  near(tip(mid, 2), 0.2 * f, 1e-3, 'entre l’appui et la butée haute');
 });
 
 test('côtés − et + : sens global croissant, quel que soit le sens de saisie du tube', () => {

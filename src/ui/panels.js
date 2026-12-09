@@ -5,6 +5,7 @@
 
 import { h, editableTable, fieldForm, fieldInput, parseNumber } from './dom.js';
 import { components } from '../components/index.js';
+import { bendRadius, bendPipeOD } from '../components/bend.js';
 import { SUPPORT_FAMILIES, hasAdvanced } from '../components/support.js';
 import { loadTypes } from '../loads/index.js';
 import { codes } from '../codes/index.js';
@@ -337,7 +338,7 @@ export function componentTable(app, type, { emptyText } = {}) {
   const rows = m.components.filter((c) => c.type === type);
   const sel = app.state.selected;
   return editableTable({
-    columns: def.fields,
+    columns: type === 'bend' ? bendColumns(def.fields, m) : def.fields,
     rows,
     model: m,
     focusPrefix: type,
@@ -353,6 +354,14 @@ export function componentTable(app, type, { emptyText } = {}) {
         const c = mm.components.find((x) => x.id === rows[i].id);
         const old = c[k];
         c[k] = v;
+        // coudes : un rayon saisi fait passer le type à Manuel ; un type normalisé efface le rayon saisi,
+        // le type Manuel part du rayon retenu jusque-là
+        if (type === 'bend' && k === 'radius') c.radiusType = +v > 0 ? 'manual' : old > 0 && c.radiusType === 'manual' ? '' : c.radiusType;
+        if (type === 'bend' && k === 'radiusType') {
+          const od = bendPipeOD(mm, c);
+          if (v !== 'manual') c.radius = '';
+          else if (!(+c.radius > 0) && od) c.radius = bendRadius({ ...c, radiusType: old, radius: '' }, od).R;
+        }
         // tubes : la nouvelle valeur (section, matériau, T, P) est reportée sur les
         // lignes suivantes du tableau qui avaient la même valeur, jusqu'à la première différente
         if (type === 'pipe' && CASCADE_KEYS.includes(k) && app.state.quick.cascade !== false) {
@@ -385,6 +394,41 @@ export function componentTable(app, type, { emptyText } = {}) {
     addLabel: def.label.toLowerCase(),
     extraButtons: type === 'pipe' ? [h('button', { class: 'small', title: 'Découper un tube en plusieurs tubes (nouveaux nœuds), par exemple pour insérer un robinet ou un support', onclick: () => openSplitDialog(app) }, '✂ diviser un tube')] : [],
   });
+}
+
+/**
+ * Colonnes du tableau des coudes : la case Rayon affiche le rayon retenu. Avec un type normalisé, il
+ * est calculé d'après le diamètre du tube (en gris) ; le modifier fait passer le type à Manuel.
+ */
+function bendColumns(fields, m) {
+  return fields.map((f) =>
+    f.key !== 'radius'
+      ? f
+      : {
+          ...f,
+          render: (row, i, onEdit) => {
+            const od = bendPipeOD(m, row);
+            const manual = row.radiusType === 'manual' || +row.radius > 0;
+            const r = od ? bendRadius(row, od) : null;
+            const shown = manual ? row.radius : r ? r.R : '';
+            const title = manual
+              ? 'Rayon saisi (type Manuel). Le vider ramène au type 1,5 De.'
+              : r
+                ? `Rayon retenu d’après le type et le tube (De ${fmt(od, 1)} mm)${r.warning ? ` : ${r.warning}` : ''}. Le modifier fait passer le type à Manuel.`
+                : 'Rayon calculé d’après le type, une fois le coude raccordé à un tube de section connue.';
+            return h('input', {
+              type: 'text',
+              inputmode: 'decimal',
+              class: manual ? 'num' : 'num derived',
+              value: shown ?? '',
+              placeholder: manual ? 'à saisir' : 'selon type',
+              title,
+              dataset: { focus: `bend:${row.id ?? i}:radius` },
+              onchange: (e) => onEdit(i, 'radius', parseNumber(e.target.value)),
+            });
+          },
+        },
+  );
 }
 
 /** Fenêtre « Diviser un tube » : parties égales ou longueurs saisies, repères des nouveaux nœuds. */

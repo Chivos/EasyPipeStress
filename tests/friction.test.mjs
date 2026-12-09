@@ -289,18 +289,18 @@ test('frottement : guide à jeu, sans effet tant que le jeu est ouvert', () => {
   checkStates(closed, 'guide à jeu');
 });
 
-test('frottement : blocage dans les deux sens (étrier), réaction prise en valeur absolue', () => {
+test('frottement : blocage dans les deux sens (appui bilatéral), réaction prise en valeur absolue', () => {
   const m = cantilever({ hot: true });
   m.components.push(sup('10', 'anchor'), sup('20', 'clamp', { friction: MU }));
   const r = run(m);
   assert.deepEqual(r.nonlinear.contacts.map((c) => c.kind), ['fixed']);
   assert.equal(r.nonlinear.states[1].contacts[0].status, 'held');
   near(load(r, 'anchor10', 0), -MU * R0, 1e-4, 'réaction axiale');
-  // sans frottement, l'étrier reste un ressort ordinaire : aucun contact
+  // sans frottement, l'appui bilatéral reste un ressort ordinaire : aucun contact
   const plain = cantilever({ hot: true });
   plain.components.push(sup('10', 'anchor'), sup('20', 'clamp'));
   assert.equal(run(plain).nonlinear.contacts.length, 0);
-  checkStates(r, 'étrier');
+  checkStates(r, 'appui bilatéral');
 });
 
 test('frottement nul ou absent : résultats inchangés ; solveur linéaire : frottement ignoré et signalé', () => {

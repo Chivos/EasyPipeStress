@@ -128,7 +128,12 @@ export function normalizeModel(raw) {
   m.code = { ...base.code, ...(raw.code ?? {}), params: { ...defaults, ...(raw.code?.params ?? {}) } };
   // paramètres retirés du code (anciens projets) : supprimés
   if (known(m.code.id)) for (const k of Object.keys(m.code.params)) if (!(k in known(m.code.id))) delete m.code.params[k];
-  m.components = (raw.components ?? []).map((c) => (c.type === 'support' && c.kind === 'spring' ? { ...c, kind: 'variable', preload: c.preload ?? '' } : c)); // ancien « ressort »
+  m.components = (raw.components ?? []).map((c) => {
+    if (c.type === 'support' && c.kind === 'spring') return { ...c, kind: 'variable', preload: c.preload ?? '' }; // ancien « ressort »
+    // coude à rayon saisi (anciens projets : rayon prioritaire sur le type) : type Manuel
+    if (c.type === 'bend' && +c.radius > 0 && c.radiusType !== 'manual') return { ...c, radiusType: 'manual' };
+    return c;
+  });
   m.nodeCoords = raw.nodeCoords ?? base.nodeCoords;
   m.loadCases = raw.loadCases ?? base.loadCases;
   m.version = MODEL_VERSION;
