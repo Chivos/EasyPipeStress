@@ -31,7 +31,9 @@ exportables/importables en JSON.
    colore le modèle par matériau, section, température ou pression (menu
    « Données »), sans calcul préalable. Le bouton « diviser un tube » découpe un
    tube en parties égales ou de longueurs saisies (nouveaux nœuds pour y placer
-   un robinet, un support…).
+   un robinet, un support…) ; « transformer un tube » le remplace, aux mêmes
+   nœuds, par une réduction ou un robinet. Les deux proposent le dernier tube
+   saisi dans le tableau.
 2. **Supports & masses** : quatre familles de supports — points fixes et
    blocages (ancrage, guide, butée, appui bilatéral, blocage personnalisé, déplacement
    imposé de piquage), appuis simples (tuyauterie posée), supports à ressort

@@ -16,7 +16,7 @@ import { seismicAxes, seismicLevels, defaultLevels, LEVELS } from '../loads/seis
 import { COMPONENTS } from '../loads/forces.js';
 import { PIPE_SIZES, schedulesOf } from '../core/pipeCatalog.js';
 import { fmt } from '../core/units.js';
-import { splitPipe, proposeLabels, SPLIT_TOL } from '../core/edit.js';
+import { splitPipe, proposeLabels, SPLIT_TOL, convertPipe, conversionBlockers, defaultReducerEnd } from '../core/edit.js';
 import { showModal } from './results.js';
 import { mathNode, mathTextNode } from './math.js';
 import { TRANSIENT } from '../transient.js';
@@ -345,8 +345,12 @@ export function componentTable(app, type, { emptyText } = {}) {
     empty: emptyText,
     rowAttrs: (row) => ({
       class: sel && (row.node === sel || row.n1 === sel || row.n2 === sel) ? 'sel' : '',
-      // saisie dans la ligne : mise en évidence du composant dans la vue
-      onfocusin: () => app.highlight(row.id),
+      // saisie dans la ligne : mise en évidence du composant dans la vue ; le dernier tube saisi est
+      // retenu pour « Diviser un tube » (la mise en évidence s'efface quand on clique le bouton)
+      onfocusin: () => {
+        if (type === 'pipe') app.state.lastPipe = row.id;
+        app.highlight(row.id);
+      },
       onfocusout: (e) => !e.currentTarget.contains(e.relatedTarget) && app.highlight(null),
     }),
     onEdit: (i, k, v) =>
@@ -392,7 +396,13 @@ export function componentTable(app, type, { emptyText } = {}) {
         mm.components.push(c);
       }),
     addLabel: def.label.toLowerCase(),
-    extraButtons: type === 'pipe' ? [h('button', { class: 'small', title: 'Découper un tube en plusieurs tubes (nouveaux nœuds), par exemple pour insérer un robinet ou un support', onclick: () => openSplitDialog(app) }, '✂ diviser un tube')] : [],
+    extraButtons:
+      type === 'pipe'
+        ? [
+            h('button', { class: 'small', title: 'Découper un tube en plusieurs tubes (nouveaux nœuds), par exemple pour insérer un robinet ou un support', onclick: () => openSplitDialog(app) }, '✂ diviser un tube'),
+            h('button', { class: 'small', title: 'Remplacer un tube par une réduction ou un robinet, aux mêmes nœuds', onclick: () => openConvertDialog(app) }, '⇄ transformer un tube'),
+          ]
+        : [],
   });
 }
 
@@ -431,14 +441,76 @@ function bendColumns(fields, m) {
   );
 }
 
+/** Tube proposé dans une fenêtre : le dernier tube saisi dans le tableau, sinon un tube du nœud sélectionné, sinon le premier. */
+function proposedPipe(app, pipes) {
+  const sel = app.state.selected;
+  return pipes.find((p) => p.id === app.state.lastPipe) ?? pipes.find((p) => String(p.n1) === sel || String(p.n2) === sel) ?? pipes[0];
+}
+
+/** Fenêtre « Transformer un tube » : réduction ou robinet aux mêmes nœuds. */
+function openConvertDialog(app) {
+  const m = app.state.model;
+  const pipes = m.components.filter((c) => c.type === 'pipe');
+  if (!pipes.length) return app.toast('Aucun tube à transformer.');
+  const len = (p) => Math.hypot(+p.dx || 0, +p.dy || 0, +p.dz || 0);
+  const first = proposedPipe(app, pipes);
+  const st = { id: first.id, kind: 'reducer', rkind: 'concentric', section2: defaultReducerEnd(m, first), mass: 100, label: '' };
+  const body = h('div', { class: 'split-dialog' });
+  const render = () => {
+    const p = pipes.find((x) => x.id === st.id);
+    const blocked = conversionBlockers(m, p);
+    const row = (label, input, title) => h('div', { class: 'row' }, h('label', { title }, label), input);
+    body.replaceChildren(
+      h('p', { class: 'help' }, 'Le tube est remplacé, aux mêmes nœuds et avec la même longueur, par une réduction (section « De » et matériau, T, P du tube) ou par un robinet (raccordé à la section du tube).'),
+      row('Tube', h('select', { onchange: (e) => ((st.id = e.target.value), (st.section2 = defaultReducerEnd(m, pipes.find((x) => x.id === st.id))), render()) }, pipes.map((x) => h('option', { value: x.id, selected: x.id === st.id }, `${x.n1} → ${x.n2} (${fmt(len(x), 0)} mm, ${x.section})`)))),
+      row('Transformer en', h('select', { onchange: (e) => ((st.kind = e.target.value), render()) }, h('option', { value: 'reducer', selected: st.kind === 'reducer' }, 'réduction'), h('option', { value: 'valve', selected: st.kind === 'valve' }, 'robinet'))),
+      ...(st.kind === 'reducer'
+        ? [
+            row('Type', h('select', { onchange: (e) => (st.rkind = e.target.value) }, h('option', { value: 'concentric', selected: st.rkind === 'concentric' }, 'concentrique'), h('option', { value: 'eccentric', selected: st.rkind === 'eccentric' }, 'excentrique'))),
+            row('Section « De »', h('span', {}, p.section)),
+            row('Section « À »', h('select', { onchange: (e) => (st.section2 = e.target.value) }, m.sections.map((x) => h('option', { value: x.id, selected: x.id === st.section2 }, x.name || x.id))), 'Section au nœud d’arrivée du tube'),
+          ]
+        : [
+            row('Masse', h('input', { type: 'text', inputmode: 'decimal', class: 'num', value: st.mass, oninput: (e) => (st.mass = parseNumber(e.target.value)) }), 'Masse du robinet vide (kg) ; le fluide contenu est ajouté automatiquement'),
+            row('Repère', h('input', { type: 'text', value: st.label, oninput: (e) => (st.label = e.target.value) })),
+          ]),
+      blocked ? h('p', { class: 'err' }, blocked) : null,
+      h(
+        'div',
+        { class: 'toolbar' },
+        h(
+          'button',
+          {
+            class: 'primary',
+            disabled: !!blocked,
+            onclick: () => {
+              const opts = st.kind === 'reducer' ? { kind: st.rkind, section2: st.section2 } : { mass: st.mass, label: st.label.trim() };
+              try {
+                convertPipe(structuredClone(m), st.id, st.kind, opts);
+              } catch (err) {
+                return app.toast(err.message);
+              }
+              app.update((mm) => convertPipe(mm, st.id, st.kind, opts));
+              document.querySelector('.modal-backdrop')?.remove();
+              app.toast(`Tube ${p.n1} → ${p.n2} transformé en ${st.kind === 'reducer' ? 'réduction' : 'robinet'}.`);
+            },
+          },
+          'Transformer',
+        ),
+      ),
+    );
+  };
+  render();
+  showModal('Transformer un tube', body, { label: 'Transformer un tube' });
+}
+
 /** Fenêtre « Diviser un tube » : parties égales ou longueurs saisies, repères des nouveaux nœuds. */
 function openSplitDialog(app) {
   const m = app.state.model;
   const pipes = m.components.filter((c) => c.type === 'pipe');
   if (!pipes.length) return app.toast('Aucun tube à diviser.');
   const len = (p) => Math.hypot(+p.dx || 0, +p.dy || 0, +p.dz || 0);
-  const sel = app.state.selected;
-  const st = { id: (pipes.find((p) => String(p.n1) === sel || String(p.n2) === sel) ?? pipes[0]).id, mode: 'equal', parts: 2, lengths: '', labels: '' };
+  const st = { id: proposedPipe(app, pipes).id, mode: 'equal', parts: 2, lengths: '', labels: '' };
   const body = h('div', { class: 'split-dialog' });
   const render = () => {
     const p = pipes.find((x) => x.id === st.id);
