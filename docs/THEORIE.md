@@ -1136,6 +1136,9 @@ Le minimum de 90 % et la moyenne figurent aussi dans l'EN 1998-1 § 3.2.3.1.2
 | Non linéaire : valeur la plus défavorable avec moins de 7 calculs, moyenne à partir de 7 ; linéaire : moyenne permise | règle des 7 calculs pour tous les modèles : identique en non linéaire, plus sévère en linéaire |
 | Avec plusieurs jeux, les critères d'enveloppe peuvent porter sur la moyenne des jeux | tenus par chaque signal : plus sévère |
 
+Les écarts restants et les améliorations prévues sont listés dans
+`docs/validation/pistes-solveur-temporel.md`, § 3.8.
+
 La méthode elle-même (somme d'harmoniques rapprochées, enveloppe, amplitudes
 corrigées par le rapport spectre demandé / spectre obtenu, pics écrêtés,
 correction de dérive) est celle de Levy et Wilkinson [21], qui donnent aussi
