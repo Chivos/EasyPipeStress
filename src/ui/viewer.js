@@ -249,7 +249,7 @@ export class Viewer {
         pts.reverse();
         segColors.reverse();
       }
-      return { pts, segColors };
+      return { pts, segColors, arc: !!arc };
     };
     if (ghost) {
       ctx.strokeStyle = C.muted;
@@ -280,10 +280,12 @@ export class Viewer {
     for (const chain of this.tubeChains(mesh)) {
       const pts = [];
       const segColors = [];
+      const arcSeg = []; // tronçon d'un arc de coude (et non d'un tube droit découpé)
       chain.forEach(({ e, rev }, k) => {
         const t = elemTrace(e, e.index, rev);
         pts.push(...(k ? t.pts.slice(1) : t.pts));
         segColors.push(...t.segColors);
+        arcSeg.push(...t.segColors.map(() => t.arc));
       });
       let od = chain[0].e.sec.od;
       // réduction : diamètre variant linéairement le long du cône, d'une extrémité à l'autre
@@ -291,7 +293,7 @@ export class Viewer {
       const endOd = (x, node) => x.endSec[node === x.n1 ? 0 : 1].od;
       const p0 = pts[0];
       const ltot = cone ? vec.norm(vec.sub(pts[pts.length - 1], p0)) : 0;
-      trimPolyline(pts, segColors, chain.trim[0], chain.trim[1]);
+      trimPolyline(pts, segColors, chain.trim[0], chain.trim[1], arcSeg);
       if (cone) {
         const f = chain[0];
         const l = chain[chain.length - 1];
@@ -300,7 +302,7 @@ export class Viewer {
         od = pts.map((p) => od0 + (od1 - od0) * (ltot > 0 ? Math.min(1, vec.norm(vec.sub(p, p0)) / ltot) : 0));
       }
       const scr = pts.map((p) => this.toScreen(p));
-      if (solid) prims.push(...this.chainPrims(scr, segColors, od));
+      if (solid) prims.push(...this.chainPrims(scr, segColors, od, arcSeg));
       else {
         ctx.lineWidth = 2.5;
         for (let k = 1; k < scr.length; k++) {
@@ -831,7 +833,7 @@ export class Viewer {
    * tronçon ombré dans sa propre direction laisse des croissants et des doubles
    * contours (issue 81).
    */
-  chainPrims(scr, segColors, od) {
+  chainPrims(scr, segColors, od, arcSeg = null) {
     // od : diamètre constant, ou un diamètre par sommet (réduction)
     const wv = scr.map((_, i) => Math.max(1.2, (Array.isArray(od) ? od[i] : od) * this.frame.s));
     const w = Math.max(...wv);
@@ -864,11 +866,12 @@ export class Viewer {
       }
       dirs[k] ??= [1, 0];
     }
-    // tronçons courts (arc d'un coude) vus en bout : ombrage emprunté au voisin le plus proche qui
-    // n'est pas vu en bout (direction des bandes, et point de référence de leur axe : le sommet commun
-    // à ce voisin). Un tube droit vu en bout garde le sien : sa direction à l'écran reste stable.
+    // tronçons d'arc d'un coude vus en bout : ombrage emprunté au voisin le plus proche qui n'est
+    // pas vu en bout (direction des bandes, et point de référence de leur axe : le sommet commun à
+    // ce voisin). Un tube droit vu en bout garde le sien, même découpé en petits tronçons (déformée) :
+    // sa direction à l'écran reste stable (issue 86).
     const shading = dirs.map((d, s) => {
-      if (!(tilt[s] > END_ON) || !(len3[s] < 0.5 * wv[s])) return null;
+      if (!arcSeg?.[s] || !(tilt[s] > END_ON) || !(len3[s] < 0.5 * wv[s])) return null;
       for (let j = 1; j < dirs.length; j++) {
         for (const t of [s - j, s + j]) {
           if (t < 0 || t >= dirs.length || tilt[t] > END_ON) continue;
@@ -967,8 +970,13 @@ export class Viewer {
           const ex = e1 + capB * ell(y);
           outline.push([B[0] + n1[0] * y * sB + tB[0] * ex, B[1] + n1[1] * y * sB + tB[1] * ex]);
         }
-        const R0 = sh.ref;
-        const far = segLen + 2 * w;
+        // bandes tracées autour du tronçon lui-même (projection de son milieu sur l'axe de référence),
+        // assez longues et larges pour couvrir tout son contour, quelle que soit sa distance au voisin
+        const mid = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
+        const along = (mid[0] - sh.ref[0]) * sh.d[0] + (mid[1] - sh.ref[1]) * sh.d[1];
+        const across = (mid[0] - sh.ref[0]) * shn[0] + (mid[1] - sh.ref[1]) * shn[1];
+        const R0 = [sh.ref[0] + sh.d[0] * along, sh.ref[1] + sh.d[1] * along];
+        const far = Math.abs(across) + segLen + 2 * w;
         prims.push({
           depth: (A[2] + B[2]) / 2,
           draw: (ctx) => {
@@ -1619,7 +1627,7 @@ const shade = (color, f) => {
 };
 
 /** Raccourcit une polyligne 3D de d0 au début et d1 à la fin (couleurs par tronçon). */
-function trimPolyline(pts, colors, d0, d1) {
+function trimPolyline(pts, colors, d0, d1, extra = null) {
   const cut = (fromStart, d) => {
     while (d > 1e-9 && pts.length > 2) {
       const [a, b] = fromStart ? [pts[0], pts[1]] : [pts[pts.length - 1], pts[pts.length - 2]];
@@ -1629,9 +1637,11 @@ function trimPolyline(pts, colors, d0, d1) {
         if (fromStart) {
           pts.shift();
           colors.shift();
+          extra?.shift();
         } else {
           pts.pop();
           colors.pop();
+          extra?.pop();
         }
         continue;
       }

@@ -82,3 +82,49 @@ export function splitPipe(model, pipeId, { parts, lengths, labels } = {}) {
   for (const q of pieces.slice(1)) q.id = newId(model);
   return names;
 }
+
+/**
+ * Transforme un tube droit en réduction ou en robinet, au même emplacement (mêmes nœuds, même
+ * vecteur DX, DY, DZ, même rang dans la liste des composants).
+ *  - réduction : section « De », matériau, T et P du tube ; section « À » donnée (par défaut celle
+ *    d'un autre tube raccordé au nœud d'arrivée, ou la première autre section du projet) ;
+ *  - robinet : section de raccordement du tube, masse donnée (kg), raideur 10 × tube.
+ * Refusée si un coude est placé à l'un des nœuds du tube (un coude ne peut pas toucher un robinet
+ * ni une réduction) : diviser d'abord le tube.
+ * @returns le composant créé
+ */
+export function convertPipe(model, pipeId, kind, opts = {}) {
+  const i = model.components.findIndex((c) => c.id === pipeId);
+  const p = model.components[i];
+  if (!p || p.type !== 'pipe') throw new Error('Tube introuvable.');
+  const blocked = conversionBlockers(model, p);
+  if (blocked) throw new Error(blocked);
+  const base = { id: p.id, n1: p.n1, n2: p.n2, dx: p.dx, dy: p.dy, dz: p.dz };
+  let c;
+  if (kind === 'reducer') {
+    const section2 = opts.section2 ?? defaultReducerEnd(model, p);
+    if (!model.sections.some((s) => s.id === section2)) throw new Error('Section « À » de la réduction introuvable.');
+    c = { type: 'reducer', ...base, kind: opts.kind === 'eccentric' ? 'eccentric' : 'concentric', section: p.section, section2, weld: 'aswelded', alpha: '', material: p.material, T1: p.T1, P1: p.P1 };
+  } else if (kind === 'valve') {
+    const mass = opts.mass === '' || opts.mass == null ? 100 : +opts.mass;
+    if (!(mass >= 0)) throw new Error('Masse du robinet : valeur positive attendue.');
+    c = { type: 'valve', ...base, mass, stiffFactor: 10, section: p.section, label: opts.label ?? '' };
+  } else throw new Error(`Transformation inconnue : ${kind}.`);
+  model.components.splice(i, 1, c);
+  return c;
+}
+
+/** Raison pour laquelle un tube ne peut pas être transformé (coude à l'un de ses nœuds), ou null. */
+export function conversionBlockers(model, p) {
+  const ends = [String(p.n1), String(p.n2)];
+  const bends = model.components.filter((c) => c.type === 'bend' && ends.includes(String(c.node))).map((c) => String(c.node));
+  if (!bends.length) return null;
+  return `Un coude est placé au${bends.length > 1 ? 'x' : ''} nœud${bends.length > 1 ? 's' : ''} ${bends.join(' et ')} : il ne peut pas toucher un robinet ni une réduction. Diviser d’abord le tube, puis transformer la partie qui ne touche pas le coude.`;
+}
+
+/** Section « À » proposée pour une réduction remplaçant le tube p. */
+export function defaultReducerEnd(model, p) {
+  const n2 = String(p.n2);
+  const next = model.components.find((c) => c !== p && (c.type === 'pipe' || c.type === 'valve') && (String(c.n1) === n2 || String(c.n2) === n2) && c.section !== p.section);
+  return next?.section ?? model.sections.find((s) => s.id !== p.section)?.id ?? p.section;
+}

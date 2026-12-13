@@ -79,6 +79,7 @@ const app = {
   },
   select(label) {
     state.selected = label;
+    state.lastPipe = null; // nœud choisi dans la vue : il prime sur le dernier tube saisi
     if (label && state.tab === 'geometry') state.quick.from = label;
     queueRender();
   },
