@@ -748,3 +748,22 @@ test('support à ressort avec fins de course : butée atteinte sous séisme temp
   assert.match(supportPoint(nl, k).subtitle, /Sous séisme, le support est compté actif/);
   assert.ok(!r.warnings.some((w) => /Course de support à ressort dépassée sous séisme/.test(w)));
 });
+
+test('spectre qui ne descend pas jusqu’à la moitié de la première fréquence propre : signalé (EN 1998-1, 2·T₁)', () => {
+  // spectre de la ligne DN150 commençant à 5 Hz : première fréquence propre ≈ 8 Hz, moitié ≈ 4 Hz sous le spectre
+  const r = runAnalysis(
+    example('dn150', (m) => {
+      m.settings.solver = 'transient';
+      const lc = m.loadCases.find((c) => c.type === 'seismic');
+      for (const d of ['X', 'Y', 'Z']) lc.spectra[d].points = [[5, 1], [8, 1], [15, 0.55], [33, 0.3], [50, 0.3]];
+    }),
+  );
+  const i = r.cases.find((c) => c.id === 'S1-C').info;
+  assert.ok(i.f1 > 5 && 0.5 * i.f1 < 5, `f1 = ${i.f1}`);
+  const w = r.warnings.filter((x) => /plus basse fréquence des spectres/.test(x));
+  assert.equal(w.length, 1, r.warnings.join('\n'));
+  assert.match(w[0], /moitié de la première fréquence propre/);
+  assert.match(w[0], /EN 1998-1/);
+  // spectre complet (dès 0,5 Hz) : rien à signaler
+  assert.ok(!runAnalysis(example('dn150', (m) => (m.settings.solver = 'transient'))).warnings.some((x) => /plus basse fréquence des spectres/.test(x)));
+});

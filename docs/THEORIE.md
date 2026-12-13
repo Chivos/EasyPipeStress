@@ -1090,7 +1090,11 @@ de l'ordre de S(g)·(f/g)²/3 au moins : un spectre qui décroît plus vite que 
 vers les basses fréquences ne peut pas y être suivi. Une fréquence f est hors
 de la bande utile si S(f) < (1/3)·f²·max S(g)/g² pour g ≥ 2f et si le spectre y
 est plus raide que f² (pente log-log supérieure à 2) ; la bande utile commence
-au-dessus de la plus haute de ces fréquences. En dessous, les deux premiers
+au-dessus de la plus haute de ces fréquences. Cette règle (facteur 1/3, pente 2)
+est propre à l'application, calée sur les spectres des exemples : les textes
+(SRP 3.7.1, R4.05.05 de Code_Aster, Nie et al. [22]) reconnaissent qu'un spectre
+peut ne pas être suivable aux très basses ou très hautes fréquences, sans
+donner de critère. En dessous, les deux premiers
 critères restent contrôlés, mais le dépassement n'est pas compté. Sans cette
 distinction, l'excès inévitable aux basses fréquences suffisait à satisfaire
 la moyenne pendant que la bande des modes restait quelques pour-cent sous le
@@ -1101,9 +1105,10 @@ et un spectre à pic étroit (à partir de 2 Hz).
 Au calcul, où la tuyauterie est connue, le dépassement est jugé à partir de la
 moitié de sa première fréquence propre (EN 1998-1 § 3.2.3.1.2 [17] : jusqu'à
 deux fois la première période) : en dessous, il est sans effet sur la
-tuyauterie et n'est pas signalé. Une première fréquence propre plus basse que
-la plus basse fréquence des spectres est signalée : les signaux n'y ont pas de
-contenu.
+tuyauterie et n'est pas signalé. Les signaux n'ont pas de contenu sous la plus
+basse fréquence des spectres : quand la moitié de la première fréquence propre
+y est inférieure (plage de l'EN 1998-1 non couverte), un avertissement demande
+de prolonger les spectres vers les basses fréquences.
 
 Le dépassement de 30 % n'est pas toujours tenable : palier très au-dessus de
 l'accélération à période nulle (le signal qui atteint le palier a une

@@ -25,11 +25,14 @@ export function seismicDiagnostics(lc, r, mesh) {
       const shortest = Math.min(...contacts.map((c) => c.period));
       out.push(`${name} : raideur de contact trop grande pour le pas de temps le plus fin (période de contact ${round(1e6 * shortest, 0)} µs, pas ${round((1e6 * dt) / substeps, 0)} µs) ; les efforts de choc sont approchés. Donner aux supports concernés leur raideur réelle.`);
     }
-    // mode propre sous la plus basse fréquence des spectres : les accélérogrammes n'y ont pas de contenu
-    if (r.info.f1 > 0 && r.info.band && r.info.f1 < 0.95 * r.info.band[0]) {
+    // plage de vérification de l'EN 1998-1 § 3.2.3.1.2 (périodes de 0,2·T₁ à 2·T₁) : elle descend à la
+    // moitié de la première fréquence propre. Les accélérogrammes ne dépendent que du séisme et n'ont
+    // pas de contenu sous la plus basse fréquence des spectres : ce bas de plage doit être couvert.
+    if (r.info.f1 > 0 && r.info.band && 0.5 * r.info.f1 < 0.95 * r.info.band[0]) {
+      const below = r.info.f1 < 0.95 * r.info.band[0];
       out.push(
-        `${name} : la première fréquence propre (${round(r.info.f1, 2)} Hz) est sous la plus basse fréquence des spectres (${round(r.info.band[0], 2)} Hz). ` +
-          'Les accélérogrammes n’ont pas de contenu à cette fréquence : la réponse de ce mode est sous-estimée. Prolonger les spectres vers les basses fréquences.',
+        `${name} : ${below ? `la première fréquence propre (${round(r.info.f1, 2)} Hz) est sous` : `la moitié de la première fréquence propre (${round(0.5 * r.info.f1, 2)} Hz, soit deux fois la première période) est sous`} la plus basse fréquence des spectres (${round(r.info.band[0], 2)} Hz). ` +
+          `Les accélérogrammes n’ont pas de contenu en dessous : ${below ? 'la réponse de ce mode est sous-estimée' : 'la plage de vérification de l’EN 1998-1 (de 0,2·T₁ à 2·T₁) n’est pas couverte'}. Prolonger les spectres vers les basses fréquences.`,
       );
     }
     // spectre des signaux nettement au-dessus du spectre demandé dans la bande utile : résultats majorés
