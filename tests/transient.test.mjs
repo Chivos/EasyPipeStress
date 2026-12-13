@@ -11,9 +11,9 @@ import { runAnalysis } from '../src/analysis.js';
 import { FeSystem } from '../src/fem/system.js';
 import { spectrumAt } from '../src/fem/spectral.js';
 import { seismic } from '../src/loads/seismic.js';
-import { exactStep, responseSpectrum, generateAccelerogram, accelerogramSets, correlation, logFrequencies, MATCH } from '../src/fem/accelerogram.js';
+import { exactStep, responseSpectrum, generateAccelerogram, accelerogramSets, correlation, logFrequencies, usefulBandStart, MATCH } from '../src/fem/accelerogram.js';
 import { reducedBasis, integrate } from '../src/fem/transient.js';
-import { runTimeHistory, prepareTimeHistory, runSet, compressResponses, responseExtremes, accelerogramCount, TRANSIENT } from '../src/transient.js';
+import { runTimeHistory, prepareTimeHistory, runSet, compressResponses, responseExtremes, accelerogramCount, signalPlan, planSet, TRANSIENT } from '../src/transient.js';
 
 const near = (a, b, rel, msg, abs = 0) => assert.ok(Math.abs(a - b) <= rel * Math.abs(b) + abs, `${msg}: ${a} vs ${b}`);
 const example = (id, edit = () => {}) => {
@@ -149,6 +149,49 @@ test('bande utile : un spectre qui chute trop vite aux basses fréquences ne fau
   assert.ok(kept.check.min >= MATCH.minRatio - 1e-9 && kept.check.run < MATCH.window);
 });
 
+test('bande utile déduite du spectre seul : zone qu’aucun signal ne peut suivre, pic étroit suivable', () => {
+  // spectre plus raide que f² vers les basses fréquences (pente 3 entre 0,2 et 2 Hz) : non suivable en dessous de ~0,6 Hz
+  const steep = (f) => (f < 2 ? 1.56 * (f / 2) ** 3 : f < 5 ? 1.56 + ((f - 2) / 3) * 1.2 : f < 33 ? 2.76 * (5 / f) ** 0.8 : 0.55);
+  const k = usefulBandStart(steep, 0.2, 33);
+  assert.ok(k > 0.4 && k < 0.8, `spectre raide : ${k}`);
+  // spectre régulier (pente < 2) : suivable dès sa première fréquence
+  assert.equal(usefulBandStart(target, 0.5, 33), 0.5);
+  // pic étroit et raide (NUREG/CR-1677, problème 5) : pente forte seulement près du pic, en dessous suivable
+  const peak = (f) => (f < 5 ? 0.05 + 0.02 * f : f < 5.3 ? 1.1 : f < 6.5 ? 1.1 : 0.3);
+  assert.ok(usefulBandStart(peak, 1, 42) < 2, `pic étroit : ${usefulBandStart(peak, 1, 42)}`);
+});
+
+test('accélérogrammes indépendants de la tuyauterie : mêmes signaux quand on modifie supports et tubes', () => {
+  const m = example('dn150', (mm) => (mm.settings.solver = 'transient'));
+  const lc = m.loadCases.find((c) => c.type === 'seismic');
+  const plan = signalPlan(lc, { vertical: 'Z', settings: m.settings });
+  assert.deepEqual([plan.fMin, plan.fMax, plan.count], [0.5, 33, 3]);
+  assert.deepEqual(plan.fKeep, { X: 0.5, Y: 0.5, Z: 0.5 });
+  // tuyauterie modifiée : support retiré, tube rallongé — même plan, mêmes signaux
+  const m2 = example('dn150', (mm) => {
+    mm.settings.solver = 'transient';
+    mm.components = mm.components.filter((c) => !(c.type === 'support' && c.kind !== 'anchor'));
+    const p = mm.components.find((c) => c.type === 'pipe');
+    p.dx = (+p.dx || 0) * 1.3;
+  });
+  const plan2 = signalPlan(m2.loadCases.find((c) => c.type === 'seismic'), { vertical: 'Z', settings: m2.settings });
+  assert.equal(plan2.key, plan.key);
+  // le calcul utilise exactement ce plan (même bande, même pas, mêmes signaux)
+  for (const mm of [m, m2]) {
+    const i = runAnalysis(mm).cases.find((c) => c.id === 'S1-C').info;
+    assert.deepEqual(i.band, [plan.fMin, plan.fMax]);
+    assert.deepEqual(i.usefulByDir, plan.fKeep);
+  }
+  const a = planSet(plan, 1), b = planSet(plan2, 1);
+  assert.deepEqual(Array.from(b.X.a.slice(500, 520)), Array.from(a.X.a.slice(500, 520)));
+  // séisme modifié : autre plan
+  const lc3 = structuredClone(lc);
+  lc3.spectra.X.points[3][1] = 1.2;
+  assert.notEqual(signalPlan(lc3, { vertical: 'Z', settings: m.settings }).key, plan.key);
+  // nombre de jeux : autre plan
+  assert.notEqual(signalPlan(lc, { vertical: 'Z', settings: { ...m.settings, accelerograms: 7 } }).key, plan.key);
+});
+
 test('jeux d’accélérogrammes : composantes indépendantes, tirages reproductibles', () => {
   const args = { spectra: { X: target, Y: target, Z: (f) => (2 / 3) * target(f) }, fMin: 0.5, fMax: 33, xi: 0.05, duration: 20, dt: 0.003, key: ['essai'] };
   const sets = accelerogramSets({ ...args, count: 3 });
@@ -266,10 +309,11 @@ test('modèle linéaire : le calcul temporel recoupe le calcul spectral', () => 
   assert.equal(i.contacts.length, 0);
   assert.equal(sb.signed, false);
   for (const d of ['X', 'Y', 'Z']) assert.ok(i.directions[d].ratioMin >= 0.9 - 1e-9 && i.directions[d].pga >= 0.95 * i.directions[d].zpa);
-  // compatibilité : pas de plage sous le spectre ; dépassement jugé sur la bande utile, qui commence à
-  // la moitié de la première fréquence propre, et limité à 30 % (sans avertissement)
-  near(i.useful[0], 0.5 * b.modal.modes[0].freq, 1e-9, 'début de la bande utile');
+  // compatibilité : pas de plage sous le spectre ; dépassement limité à 30 % (sans avertissement), jugé sur
+  // la bande utile, déduite du spectre seul : ce spectre est suivable dès sa première fréquence
   assert.deepEqual(i.band, [0.5, 33]);
+  assert.deepEqual(i.useful, [0.5, 33]);
+  assert.deepEqual(i.usefulByDir, { X: 0.5, Y: 0.5, Z: 0.5 });
   for (const d of ['X', 'Y', 'Z']) {
     const v = i.directions[d];
     assert.ok(v.ratioRun < MATCH.window && v.ratioMax <= MATCH.maxRatio + 1e-9 && v.ratioMean >= 1 - 1e-9, `${d} : ${JSON.stringify(v)}`);
@@ -703,4 +747,23 @@ test('support à ressort avec fins de course : butée atteinte sous séisme temp
   assert.ok(nl.warnings.some((w) => /Course de support à ressort dépassée sous séisme/.test(w)));
   assert.match(supportPoint(nl, k).subtitle, /Sous séisme, le support est compté actif/);
   assert.ok(!r.warnings.some((w) => /Course de support à ressort dépassée sous séisme/.test(w)));
+});
+
+test('spectre qui ne descend pas jusqu’à la moitié de la première fréquence propre : signalé (EN 1998-1, 2·T₁)', () => {
+  // spectre de la ligne DN150 commençant à 5 Hz : première fréquence propre ≈ 8 Hz, moitié ≈ 4 Hz sous le spectre
+  const r = runAnalysis(
+    example('dn150', (m) => {
+      m.settings.solver = 'transient';
+      const lc = m.loadCases.find((c) => c.type === 'seismic');
+      for (const d of ['X', 'Y', 'Z']) lc.spectra[d].points = [[5, 1], [8, 1], [15, 0.55], [33, 0.3], [50, 0.3]];
+    }),
+  );
+  const i = r.cases.find((c) => c.id === 'S1-C').info;
+  assert.ok(i.f1 > 5 && 0.5 * i.f1 < 5, `f1 = ${i.f1}`);
+  const w = r.warnings.filter((x) => /plus basse fréquence des spectres/.test(x));
+  assert.equal(w.length, 1, r.warnings.join('\n'));
+  assert.match(w[0], /moitié de la première fréquence propre/);
+  assert.match(w[0], /EN 1998-1/);
+  // spectre complet (dès 0,5 Hz) : rien à signaler
+  assert.ok(!runAnalysis(example('dn150', (m) => (m.settings.solver = 'transient'))).warnings.some((x) => /plus basse fréquence des spectres/.test(x)));
 });

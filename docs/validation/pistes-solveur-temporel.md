@@ -198,6 +198,23 @@ Critères et méthode comparés à l'USNRC SRP 3.7.1 révision 4, à Levy et Wil
   maximum ; pente de plus de f² aux basses fréquences).
 - Lire le maximum de l'oscillateur entre les pas de temps (0,5 % aujourd'hui).
 - L'import d'un accélérogramme (§ 2) permettrait de rejouer un signal publié.
+- Export des signaux générés, avec leur fiche de contrôle (rapports au spectre,
+  phase forte, corrélation), pour les relire ou les réutiliser ailleurs.
+
+**Écarts restants avec le SRP 3.7.1 rév. 4 et les références** (relevés en
+décembre 2026 ; tableau de comparaison dans THEORIE § 8.1) :
+
+| Écart | Aujourd'hui | Amélioration à faire |
+|---|---|---|
+| Densité spectrale de puissance (SRP, annexe B) | non contrôlée | voir le premier point ci-dessus ; la DSP compatible de Vanmarcke (§ 3.9) en donnerait la cible |
+| Nombre de jeux (SRP, option 2) | 3 au minimum, 3 par défaut | minimum 4, défaut 5 pour un calcul à contacts (QUESTIONS 3 bis, point 7) |
+| Amortissement de l'ajustement (SRP, approche 2 : 5 %) | spectre saisi supposé à l'amortissement du cas | séparer « amortissement du spectre saisi » et « amortissement de la tuyauterie » (QUESTIONS 3 bis, point 7) |
+| Dépassement de 30 % au plus (SRP, approche 2, d) | valeur visée, avertissement si le spectre ne peut pas être suivi | correction locale par ondelettes (point « Ajustement plus fin » ci-dessus) pour le garantir quand le spectre est suivable |
+| Borne haute de la comparaison (SRP : 50 Hz ou Nyquist) | coupure du cas, 33 Hz par défaut | contrôler jusqu'à 50 Hz (signaux et spectre de contrôle), au moins quand le spectre y est défini |
+| Pas de dérive du déplacement (SRP) | vitesse et déplacement nuls à la fin, dérive possible en cours de signal | filtre passe-haut (§ 3.9, point 1) |
+| Richesse en fréquences (Levy et Wilkinson : espacement relatif < 2ξ) | harmoniques espacées de 0,04 Hz : critère tenu au-dessus de 0,4 Hz à 5 %, 1 Hz à 2 %, 2 Hz à 1 % | allonger la transformée (zéros ajoutés) pour serrer l'espacement à faible amortissement, sans allonger le signal |
+| Bande utile (début déduit du spectre) | règle propre à l'application (facteur 1/3, pente 2), calée sur les spectres des exemples | la valider sur d'autres formes de spectres (EN 1998-1, NUREG/CR-6728, spectres de plancher à pics étroits) |
+| Spectre inadmissible (Levy et Wilkinson : ZPA < 1/4 du maximum) | détecté après coup (dépassement signalé) | avertissement dès la saisie du spectre (point ci-dessus) |
 
 ### 3.9 À intégrer : générateur GENE_ACCE_SEISME de Code_Aster
 

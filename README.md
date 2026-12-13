@@ -78,7 +78,9 @@ combined spectrally:
   of USNRC SRP 3.7.1 rev. 4 (never more than 10 % below the target, no more
   than 9 consecutive frequencies below it, target of 30 % maximum exceedance
   in the frequency band of interest, with a warning when the input spectrum
-  cannot be followed that closely); number of sets chosen by the user, worst value
+  cannot be followed that closely); they depend on the seismic input only,
+  not on the piping, and are prepared in the background as soon as the
+  earthquake is entered; number of sets chosen by the user, worst value
   below seven sets, mean from seven sets (EN 1998-1);
 - each contact support keeps its real behaviour during the earthquake
   (lift-off, impacts on gaps, travel stops), starting from each static state;
@@ -115,7 +117,7 @@ Hovgaard problem (Code_Aster SSLL101 and SDLX02), NUREG/CR-1677 problems 1, 2
 and 5, NUREG/CR-6645 BM3 line, ASME B31.3 Appendix S example 2, thin elbow
 modes (SDLL14).
 
-`npm test` runs 179 automated tests:
+`npm test` runs 182 automated tests:
 
 - **Linear solver** against analytical solutions (cantilever, restrained
   thermal force, free expansion, natural frequencies, flat-spectrum
@@ -257,7 +259,9 @@ d'être cumulée spectralement :
   l'USNRC SRP 3.7.1 rév. 4 (jamais plus de 10 % sous le spectre, au plus 9
   fréquences de suite en dessous, dépassement visé de 30 % au plus sur la
   bande utile, avec un avertissement quand le spectre saisi ne peut pas être
-  suivi d'aussi près) ; nombre de jeux au choix, valeur la plus défavorable sous sept jeux,
+  suivi d'aussi près) ; ils ne dépendent que du séisme, pas de la tuyauterie,
+  et sont préparés en tâche de fond dès la saisie du séisme ; nombre de jeux
+  au choix, valeur la plus défavorable sous sept jeux,
   moyenne à partir de sept (EN 1998-1) ;
 - chaque support à contact garde son comportement réel pendant le séisme
   (décollement, chocs sur les jeux, fins de course), depuis chaque état
@@ -297,7 +301,7 @@ auto-bloquants) et cas de validation publiés : problème de Hovgaard
 du NUREG/CR-6645, exemple 2 de l'annexe S de l'ASME B31.3, modes d'un coude
 mince (SDLL14).
 
-`npm test` exécute 179 tests automatiques :
+`npm test` exécute 182 tests automatiques :
 
 - **Solveur linéaire** : solutions analytiques (console, effort thermique
   bridé, dilatation libre, fréquences propres, oscillateur sous spectre plat,

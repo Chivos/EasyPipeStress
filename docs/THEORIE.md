@@ -1063,9 +1063,15 @@ accélérogrammes artificiels compatibles [15] :
 - amplitudes de Fourier corrigées par itérations jusqu'à ce que ce spectre
   enveloppe le spectre demandé, puis écrêtage des pics isolés d'accélération.
 
+Les accélérogrammes ne dépendent que du cas sismique (spectres, interpolation,
+amortissement, coupure) et du nombre de jeux, jamais de la tuyauterie, comme
+dans la pratique industrielle où ils sont une donnée d'entrée produite en amont.
+Les mêmes signaux servent tant que le séisme n'est pas modifié : ils sont
+préparés en tâche de fond dès la saisie du séisme (solveur temporel choisi), et
+une modification de la tuyauterie ne les change pas.
+
 Critères, contrôlés sur 100 fréquences par décade entre la plus basse
-fréquence du spectre (ou la moitié de la première fréquence propre, si elle est
-plus basse) et la coupure (33 Hz au moins) :
+fréquence des spectres (0,1 Hz au moins) et la coupure (33 Hz au moins) :
 
 - le spectre obtenu n'est jamais inférieur à 90 % du spectre demandé ;
 - il ne reste jamais sous le spectre demandé sur plus de 9 fréquences de suite
@@ -1077,14 +1083,32 @@ plus basse) et la coupure (33 Hz au moins) :
   près du spectre demandé ; si le dépassement passe 30 % et paraît évitable, un
   second tirage est fait et le meilleur des deux est gardé.
 
-La **bande utile** commence à la moitié de la première fréquence propre
-(EN 1998-1 § 3.2.3.1.2 [17] : jusqu'à deux fois la première période). En dessous,
-les deux premiers critères restent contrôlés, mais le dépassement n'est pas
-compté. Un spectre de réponse ne peut pas décroître plus vite que f² vers les
-basses fréquences : un spectre saisi qui chute plus vite y est forcément
-dépassé, loin des fréquences propres de la tuyauterie. Sans cette distinction,
-cet excès suffisait à satisfaire la moyenne pendant que la bande des modes
-restait quelques pour-cent sous le spectre.
+La **bande utile** est déduite de la forme du spectre seul, direction par
+direction. Un signal qui atteint le spectre à une fréquence g donne, à une
+fréquence f bien plus basse, une réponse quasi statique (déplacement du sol)
+de l'ordre de S(g)·(f/g)²/3 au moins : un spectre qui décroît plus vite que f²
+vers les basses fréquences ne peut pas y être suivi. Une fréquence f est hors
+de la bande utile si S(f) < (1/3)·f²·max S(g)/g² pour g ≥ 2f et si le spectre y
+est plus raide que f² (pente log-log supérieure à 2) ; la bande utile commence
+au-dessus de la plus haute de ces fréquences. Cette règle (facteur 1/3, pente 2)
+est propre à l'application, calée sur les spectres des exemples : les textes
+(SRP 3.7.1, R4.05.05 de Code_Aster, Nie et al. [22]) reconnaissent qu'un spectre
+peut ne pas être suivable aux très basses ou très hautes fréquences, sans
+donner de critère. En dessous, les deux premiers
+critères restent contrôlés, mais le dépassement n'est pas compté. Sans cette
+distinction, l'excès inévitable aux basses fréquences suffisait à satisfaire
+la moyenne pendant que la bande des modes restait quelques pour-cent sous le
+spectre. Sur les exemples, la bande utile commence à la première fréquence du
+spectre, sauf pour un spectre qui chute en f³ sous 2 Hz (à partir de 0,6 Hz)
+et un spectre à pic étroit (à partir de 2 Hz).
+
+Au calcul, où la tuyauterie est connue, le dépassement est jugé à partir de la
+moitié de sa première fréquence propre (EN 1998-1 § 3.2.3.1.2 [17] : jusqu'à
+deux fois la première période) : en dessous, il est sans effet sur la
+tuyauterie et n'est pas signalé. Les signaux n'ont pas de contenu sous la plus
+basse fréquence des spectres : quand la moitié de la première fréquence propre
+y est inférieure (plage de l'EN 1998-1 non couverte), un avertissement demande
+de prolonger les spectres vers les basses fréquences.
 
 Le dépassement de 30 % n'est pas toujours tenable : palier très au-dessus de
 l'accélération à période nulle (le signal qui atteint le palier a une
@@ -1100,7 +1124,7 @@ Le minimum de 90 % et la moyenne figurent aussi dans l'EN 1998-1 § 3.2.3.1.2
 | SRP 3.7.1 rév. 4 | Application |
 |---|---|
 | Durée d'au moins 20 s, pas de 0,01 s au plus | 20 s, pas d'un dixième de la période de coupure (3 ms au plus) |
-| Spectre calculé sur 100 fréquences par décade, de 0,1 à 50 Hz ou sur la bande d'intérêt | 100 par décade, de la plus basse fréquence du spectre (ou la moitié de la première fréquence propre) à la coupure |
+| Spectre calculé sur 100 fréquences par décade, de 0,1 à 50 Hz ou sur la bande d'intérêt | 100 par décade, de la plus basse fréquence des spectres (0,1 Hz au moins) à la coupure ; bande indépendante de la tuyauterie |
 | Spectre à 5 % d'amortissement | à l'amortissement du cas, qui est aussi celui des modes |
 | Jamais plus de 10 % sous le spectre ; au plus 9 fréquences de suite en dessous | identique, garanti |
 | Jamais plus de 30 % au-dessus, sur la bande d'intérêt | visé sur la bande utile ; signalé quand le spectre ne peut pas être suivi |
@@ -1111,6 +1135,9 @@ Le minimum de 90 % et la moyenne figurent aussi dans l'EN 1998-1 § 3.2.3.1.2
 | Plusieurs jeux : 4 au moins en linéaire, davantage en non linéaire | 3 au moins (EN 1998-1), au choix de l'utilisateur |
 | Non linéaire : valeur la plus défavorable avec moins de 7 calculs, moyenne à partir de 7 ; linéaire : moyenne permise | règle des 7 calculs pour tous les modèles : identique en non linéaire, plus sévère en linéaire |
 | Avec plusieurs jeux, les critères d'enveloppe peuvent porter sur la moyenne des jeux | tenus par chaque signal : plus sévère |
+
+Les écarts restants et les améliorations prévues sont listés dans
+`docs/validation/pistes-solveur-temporel.md`, § 3.8.
 
 La méthode elle-même (somme d'harmoniques rapprochées, enveloppe, amplitudes
 corrigées par le rapport spectre demandé / spectre obtenu, pics écrêtés,
@@ -1132,7 +1159,7 @@ Newmark à pas fin), dans le sens de la sécurité.
 Un **jeu** comprend trois accélérogrammes, un par direction, tirés
 indépendamment (coefficient de corrélation limité à 0,16) et appliqués
 ensemble : les directions ne sont plus cumulées après coup. Le tirage est
-reproductible : un même modèle redonne les mêmes signaux.
+reproductible : un même cas sismique redonne les mêmes signaux.
 
 Le nombre de jeux est choisi par l'utilisateur (3 par défaut, 3 au minimum).
 Dépouillement, règle de l'EN 1998-1 § 4.3.3.4.3 : avec moins de sept jeux, la
