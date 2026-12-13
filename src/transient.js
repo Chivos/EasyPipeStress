@@ -30,7 +30,7 @@
 import { FeSystem } from './fem/system.js';
 import { buildContacts, branch, contactForce, contactStatus, zoneOf } from './fem/contact.js';
 import { reducedBasis, integrate } from './fem/transient.js';
-import { accelerogramSets, usefulBandStart } from './fem/accelerogram.js';
+import { accelerogramSets, usefulBandStart, targetPsd, logFrequencies, PSD } from './fem/accelerogram.js';
 import { spectrumAt, zpa } from './fem/spectral.js';
 import { spectrumFor, dampingOf } from './loads/seismic.js';
 import { pack, unpack } from './loads/common.js';
@@ -40,8 +40,9 @@ import { RIGID_T } from './components/support.js';
 const DIRS = ['X', 'Y', 'Z'];
 /** Réglages du solveur temporel (valeurs par défaut, modifiables dans les réglages du projet). */
 export const TRANSIENT = {
-  count: 3, // jeux d'accélérogrammes
-  minCount: 3,
+  count: 5, // jeux d'accélérogrammes (USNRC SRP 3.7.1 : 4 au moins en linéaire, plus de 4 en non linéaire)
+  minCount: 3, // EN 1998-1 : 3 au moins
+  advised: { linear: 4, contacts: 5 }, // en dessous : avertissement
   meanFrom: 7, // à partir de ce nombre de jeux : moyenne des maxima
   duration: 20, // durée d'un accélérogramme (s), dont la moitié de phase forte
   stepsPerPeriod: 10, // pas de temps = période de coupure / 10
@@ -56,9 +57,26 @@ export const TRANSIENT = {
 
 /** Nombre de jeux d'accélérogrammes demandé par le projet. */
 export const accelerogramCount = (settings) => {
-  const n = Math.round(+settings?.accelerograms);
-  return Number.isFinite(n) && n >= TRANSIENT.minCount ? Math.min(n, 30) : TRANSIENT.count;
+  const v = settings?.accelerograms;
+  const n = Math.round(+v);
+  if (v === '' || v == null || !Number.isFinite(n) || n <= 0) return TRANSIENT.count;
+  return Math.min(30, Math.max(TRANSIENT.minCount, n));
 };
+
+/**
+ * Nombre de jeux en dessous du minimum recommandé (USNRC SRP 3.7.1 rév. 4, option 2 : 4 au moins
+ * pour un calcul linéaire, plus de 4 pour un calcul non linéaire, ici avec supports à contact) :
+ * texte de l'avertissement, qui rappelle la règle de dépouillement ; null sinon.
+ */
+export function lowCountWarning(count, contacts) {
+  const advised = contacts > 0 ? TRANSIENT.advised.contacts : TRANSIENT.advised.linear;
+  if (count >= advised) return null;
+  return (
+    `${count} jeu(x) d’accélérogrammes seulement : l’USNRC SRP 3.7.1 en demande ${TRANSIENT.advised.linear} au moins pour un calcul linéaire et plus de ${TRANSIENT.advised.linear} pour un calcul non linéaire` +
+    `${contacts === true ? ` (le modèle a des supports à contact : ${advised} au moins conseillés)` : contacts > 0 ? ` (ici ${contacts} contact(s) de support : ${advised} au moins conseillés)` : ''}. ` +
+    `Règle de dépouillement (EN 1998-1 § 4.3.3.4.3, SRP 3.7.1) : avec moins de ${TRANSIENT.meanFrom} jeux, la valeur la plus défavorable des jeux est retenue ; à partir de ${TRANSIENT.meanFrom}, la moyenne des maxima.`
+  );
+}
 
 /** Accélérogramme (g) ramené au pas d'intégration par interpolation linéaire, en mm/s². */
 function resample(acc, steps, dt, scale) {
@@ -183,16 +201,39 @@ export function signalPlan(lc, { vertical = 'Z', settings = {}, count = null } =
   const dtGen = TRANSIENT.duration / Math.ceil(TRANSIENT.duration * TRANSIENT.stepsPerPeriod * fMax);
   const damping = { dampingLaw: lc.dampingLaw, damping: lc.damping, dampLow: lc.dampLow, dampHigh: lc.dampHigh, fLow: lc.fLow, fHigh: lc.fHigh };
   const n = count ?? accelerogramCount(settings);
-  return { spectra, dirs, interp: lc.interp, damping, fMin, fMax, fKeep, duration: TRANSIENT.duration, dtGen, count: n, key: JSON.stringify([spectra, lc.interp ?? null, damping, fMin, fMax, fKeep, dtGen, n]) };
+  // contrôle de densité spectrale (SRP 3.7.1, annexe B) : de 0,3 Hz (ou du début de la bande utile) à 40 Hz au plus
+  // (la moyenne sur ±20 % ne doit pas sortir de la bande des signaux : bornes resserrées d'autant ; au-delà
+  // de la zone amplifiée, où le spectre retombe à 1,3 fois l'accélération à période nulle, la réponse ne
+  // dépend plus que de l'accélération maximale et la densité ne compte plus)
+  const rigidFrom = (d) => {
+    const T = targetOf(spectra[d], lc.interp);
+    const f = logFrequencies(fMin, fMax, 50);
+    let jPeak = 0;
+    f.forEach((x, j) => T(x) > T(f[jPeak]) && (jPeak = j));
+    const zpa = T(fMax);
+    for (let j = jPeak; j < f.length; j++) if (T(f[j]) <= 1.3 * zpa) return f[j];
+    return fMax;
+  };
+  const psdBand = Object.fromEntries(
+    dirs.map((d) => [d, [Math.max(PSD.lowest, fKeep[d]) * (1 + PSD.halfBand), Math.min(fMax / (1 + PSD.halfBand), PSD.highest, rigidFrom(d))]]).filter(([, b]) => b[1] > 1.5 * b[0]),
+  );
+  return { spectra, dirs, interp: lc.interp, damping, fMin, fMax, fKeep, psdBand, duration: TRANSIENT.duration, dtGen, count: n, key: JSON.stringify([spectra, lc.interp ?? null, damping, fMin, fMax, fKeep, psdBand, dtGen, n]) };
 }
 
 /** Accélérogrammes du jeu s d'un plan (signalPlan ou données partagées d'un calcul) : mis en mémoire. */
 export function planSet(plan, s) {
-  const { spectra, interp, damping, fMin, fMax, fKeep, duration, dtGen } = plan;
+  const { spectra, interp, damping, fMin, fMax, fKeep, psdBand = {}, duration, dtGen } = plan;
   const targets = Object.fromEntries(Object.entries(spectra).map(([d, sp]) => [d, targetOf(sp, interp)]));
   // les spectres sont définis à l'amortissement du cas : les accélérogrammes y sont comparés au même
   const xiSpec = damping.dampingLaw === 'variable' ? (f) => dampingOf(damping, f) : dampingOf(damping, 1);
-  return accelerogramSets({ spectra: targets, count: s + 1, first: s, fMin, fMax, fKeep, xi: xiSpec, duration, dt: dtGen, key: [spectra, interp ?? null, damping] })[0];
+  // densité cible compatible avec chaque spectre (gardée en mémoire : calculée une fois par spectre)
+  // (densité cible non établie, spectre non physique : contrôle non fait pour cette direction)
+  const psd = Object.fromEntries(
+    Object.entries(psdBand)
+      .map(([d, [fLo, fHi]]) => [d, { target: targetPsd(targets[d], { fMin, fMax, xi: xiSpec, key: JSON.stringify([spectra[d], interp ?? null, damping, fMin, fMax]) }), fLo, fHi }])
+      .filter(([, p]) => p.target.reliable(p.fLo, p.fHi)),
+  );
+  return accelerogramSets({ spectra: targets, count: s + 1, first: s, fMin, fMax, fKeep, xi: xiSpec, duration, dt: dtGen, key: [spectra, interp ?? null, damping], psd })[0];
 }
 
 /**
@@ -352,6 +393,7 @@ export function prepareTimeHistory(ctx, lc, { nonlinear = null, factor = 1, opti
     fMin,
     fMax,
     fKeep,
+    psdBand: plan.psdBand,
     duration: TRANSIENT.duration,
     dtGen,
     dt,
@@ -424,6 +466,10 @@ export function prepareTimeHistory(ctx, lc, { nonlinear = null, factor = 1, opti
             ratioMaxAll: topAll?.maxAll ?? null,
             ratioAtAll: topAll?.fAtMaxAll ?? null,
             ratioRun: Math.max(0, ...checks.map((c) => c.run)),
+            // densité spectrale : plus petit rapport à la densité cible, tous jeux confondus (SRP 3.7.1, annexe B)
+            psdMin: checks.some((c) => c.psd) ? Math.min(...checks.filter((c) => c.psd).map((c) => c.psd.min)) : null,
+            psdAt: checks.filter((c) => c.psd).reduce((a, c) => (!a || c.psd.min < a.min ? c.psd : a), null)?.fAtMin ?? null,
+            psdBand: plan.psdBand[d] ?? null,
             ratioMaxPiping: pipeAt != null ? pipeMax : null,
             ratioAtPiping: pipeAt,
             pipingFrom: from,
@@ -634,7 +680,7 @@ export function runSet(shared, s) {
   out.checks = Object.fromEntries(
     Object.keys(spectra).map((d) => {
       const c = set[d].check;
-      return [d, { min: c.min, max: c.max, mean: c.mean, fAtMax: c.fAtMax, maxAll: c.maxAll, fAtMaxAll: c.fAtMaxAll, run: c.run, attempts: c.attempts, pga: set[d].pga, freqs: c.freqs, ratios: c.ratios }];
+      return [d, { min: c.min, max: c.max, mean: c.mean, fAtMax: c.fAtMax, maxAll: c.maxAll, fAtMaxAll: c.fAtMaxAll, run: c.run, attempts: c.attempts, pga: set[d].pga, freqs: c.freqs, ratios: c.ratios, psd: c.psd ?? null }];
     }),
   );
   out.correlation = set.correlation;

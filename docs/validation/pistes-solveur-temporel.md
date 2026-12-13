@@ -175,13 +175,11 @@ manuels de vérification des logiciels d'éléments finis généralistes.
 Critères et méthode comparés à l'USNRC SRP 3.7.1 révision 4, à Levy et Wilkinson
 (1976) et à Nie, Xu et Braverman (2015) : THEORIE § 8.1 et 8.7. Restent à faire :
 
-- Contrôle de densité spectrale de puissance (SRP 3.7.1 annexe B) : densité
-  cible par itérations sur le spectre moyen de signaux synthétiques (Nie et
-  al.), puis densité de chaque signal, moyennée sur ±20 %, au moins égale à
-  70 % de la cible. Essai fait hors application : le seuil n'est pas tenu à
-  toutes les fréquences, ni par le générateur ni par des signaux tirés de la
-  cible ; il faudrait relever les amplitudes des bandes déficitaires, puis
-  recontrôler le spectre.
+- Contrôle de densité spectrale de puissance (SRP 3.7.1 annexe B) : fait
+  (THEORIE § 8.1). Reste à le tenir dans tous les cas : sur les exemples, il
+  échoue de peu pour un signal sur quinze (collecteur) et nettement pour les
+  spectres non suivables. Pistes : plus de tirages ciblés sur le signal en
+  défaut, ou correction des creux dans le domaine temporel (ondelettes).
 - Le générateur n'a été comparé à aucun autre (SIMQKE, GENE_ACCE_SEISME de
   Code_Aster, voir § 3.9). Une comparaison signal à signal n'aurait pas de sens
   (phases tirées au hasard) ; on peut comparer les critères et les
@@ -206,8 +204,8 @@ décembre 2026 ; tableau de comparaison dans THEORIE § 8.1) :
 
 | Écart | Aujourd'hui | Amélioration à faire |
 |---|---|---|
-| Densité spectrale de puissance (SRP, annexe B) | non contrôlée | voir le premier point ci-dessus ; la DSP compatible de Vanmarcke (§ 3.9) en donnerait la cible |
-| Nombre de jeux (SRP, option 2) | 3 au minimum, 3 par défaut | minimum 4, défaut 5 pour un calcul à contacts (QUESTIONS 3 bis, point 7) |
+| Densité spectrale de puissance (SRP, annexe B) | contrôlée (0,3 à 24 Hz), visée par le générateur, signalée si elle n'est pas tenue | la tenir dans tous les cas (premier point ci-dessus) |
+| Nombre de jeux (SRP, option 2) | fait : 5 par défaut, avertissement sous 4 (linéaire) ou 5 (contacts) | — |
 | Amortissement de l'ajustement (SRP, approche 2 : 5 %) | spectre saisi supposé à l'amortissement du cas | séparer « amortissement du spectre saisi » et « amortissement de la tuyauterie » (QUESTIONS 3 bis, point 7) |
 | Dépassement de 30 % au plus (SRP, approche 2, d) | valeur visée, avertissement si le spectre ne peut pas être suivi | correction locale par ondelettes (point « Ajustement plus fin » ci-dessus) pour le garantir quand le spectre est suivable |
 | Borne haute de la comparaison (SRP : 50 Hz ou Nyquist) | coupure du cas, 33 Hz par défaut | contrôler jusqu'à 50 Hz (signaux et spectre de contrôle), au moins quand le spectre y est défini |

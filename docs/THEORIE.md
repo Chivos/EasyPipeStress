@@ -1128,11 +1128,11 @@ Le minimum de 90 % et la moyenne figurent aussi dans l'EN 1998-1 § 3.2.3.1.2
 | Spectre à 5 % d'amortissement | à l'amortissement du cas, qui est aussi celui des modes |
 | Jamais plus de 10 % sous le spectre ; au plus 9 fréquences de suite en dessous | identique, garanti |
 | Jamais plus de 30 % au-dessus, sur la bande d'intérêt | visé sur la bande utile ; signalé quand le spectre ne peut pas être suivi |
-| En plus : densité spectrale de puissance sans creux (au moins 70 % d'une densité cible, moyennée sur ±20 %, annexe B) | **non contrôlé** (voir § 8.7) |
+| En plus : densité spectrale de puissance sans creux (au moins 70 % d'une densité cible, moyennée sur ±20 %, annexe B) | contrôlée, de 0,3 Hz (ou du début de la bande utile) à 24 Hz au plus ; visée par le générateur, signalée si elle n'est pas tenue (voir ci-dessous) |
 | Composantes indépendantes : corrélation de 0,16 au plus | identique |
 | Phase forte (5 à 75 % de l'intensité d'Arias) d'au moins 6 s | 8 à 10 s |
 | Pas de dérive du déplacement | vitesse et déplacement finaux nuls ; dérive possible en cours de signal (§ 8.7) |
-| Plusieurs jeux : 4 au moins en linéaire, davantage en non linéaire | 3 au moins (EN 1998-1), au choix de l'utilisateur |
+| Plusieurs jeux : 4 au moins en linéaire, davantage en non linéaire | 5 par défaut ; 3 au moins (EN 1998-1), avertissement sous 4 (linéaire) ou 5 (supports à contact) |
 | Non linéaire : valeur la plus défavorable avec moins de 7 calculs, moyenne à partir de 7 ; linéaire : moyenne permise | règle des 7 calculs pour tous les modèles : identique en non linéaire, plus sévère en linéaire |
 | Avec plusieurs jeux, les critères d'enveloppe peuvent porter sur la moyenne des jeux | tenus par chaque signal : plus sévère |
 
@@ -1161,9 +1161,51 @@ indépendamment (coefficient de corrélation limité à 0,16) et appliqués
 ensemble : les directions ne sont plus cumulées après coup. Le tirage est
 reproductible : un même cas sismique redonne les mêmes signaux.
 
-Le nombre de jeux est choisi par l'utilisateur (3 par défaut, 3 au minimum).
-Dépouillement, règle de l'EN 1998-1 § 4.3.3.4.3 : avec moins de sept jeux, la
-valeur la plus défavorable ; à partir de sept, la moyenne des maxima.
+Le nombre de jeux est choisi par l'utilisateur : 5 par défaut, 3 au minimum
+(EN 1998-1). L'USNRC SRP 3.7.1 en demande 4 au moins pour un calcul linéaire et
+plus de 4 pour un calcul non linéaire : en dessous (4 sans support à contact,
+5 avec), un avertissement le signale, dès la saisie dans l'onglet Projet et
+avec les résultats, et rappelle la règle de dépouillement (EN 1998-1
+§ 4.3.3.4.3, SRP 3.7.1) : avec moins de sept jeux, la valeur la plus
+défavorable ; à partir de sept, la moyenne des maxima.
+
+**Densité spectrale de puissance** (SRP 3.7.1 rév. 4, annexe B [20] ; Nie, Xu
+et Braverman [22]). Contrôle secondaire, qui détecte un manque d'énergie sur
+une bande de fréquences que les critères sur le spectre de réponse laisseraient
+passer.
+
+- *Densité cible*, compatible avec chaque spectre, par la procédure de l'annexe
+  B : des signaux stationnaires sont tirés de la densité courante (phases
+  aléatoires, 4096 points au pas de 5 ms), modulés par l'enveloppe de l'annexe
+  (montée 1,4 s, phase forte 10,24 s, décroissance 7 s), et la densité est
+  corrigée par (spectre cible / spectre moyen)², sur dix itérations de 10 à 100
+  signaux, à l'amortissement du cas. Elle ne dépend que du spectre : calculée
+  une fois par spectre, en tâche de fond.
+- *Densité d'un signal* : unilatérale, S₀ = 2|F|²/(2π·T_D) sur la phase forte
+  (5 à 75 % de l'intensité d'Arias, extrémités adoucies), moyennée sur ±20 %
+  autour de chaque fréquence.
+- *Critère* : au moins 70 % de la densité cible, de 0,3 Hz (ou du début de la
+  bande utile) à 24 Hz au plus (borne de l'annexe A), sans dépasser la fin de
+  la zone amplifiée du spectre (où il retombe à 1,3 fois l'accélération à
+  période nulle : la réponse n'y dépend plus que de l'accélération maximale),
+  la moyenne sur ±20 % restant dans la bande des signaux.
+- *Génération* : un creux de densité vient du tirage des phases (énergie qui
+  tombe hors de la phase forte), pas des amplitudes, réglées sur le spectre de
+  réponse. Pendant l'ajustement, les phases des raies d'une bande sous 80 % de
+  la densité cible sont tirées à nouveau (40 itérations au plus, 3 tirages).
+  Le spectre de réponse reste le critère principal : entre deux signaux, le
+  moins dépassé l'emporte, la densité départage ensuite.
+- *Densité cible non établie* : quand les signaux tirés de la densité cible ne
+  reproduisent pas le spectre à 20 % près dans la bande contrôlée (spectre non
+  physique, marche brutale), le contrôle n'est pas fait pour cette direction ;
+  le tableau de compatibilité l'indique par un tiret.
+
+Sur les exemples (5 jeux, soit 15 signaux par cas sismique), le contrôle est
+tenu pour six cas sur dix où il s'applique. Il échoue de peu sur le collecteur
+de validation (0,65 vers 18 Hz pour un signal), et nettement sur les spectres
+que les signaux ne peuvent pas suivre (Hovgaard, palier dix fois au-dessus de
+l'accélération à période nulle : 0,68 ; ligne BM3, spectre de plancher très
+pointu à 1 % d'amortissement : 0,50) ; un avertissement le signale.
 
 ### 8.2 Modèle dynamique réduit
 
@@ -1343,18 +1385,12 @@ Tests automatiques (`tests/transient.test.mjs`) :
 - Les accélérogrammes sont artificiels ; des accélérogrammes réels ou imposés
   ne peuvent pas être fournis. Le générateur n'a été comparé à aucun autre :
   seuls ses critères sont contrôlés.
-- Densité spectrale de puissance : le contrôle du SRP 3.7.1 rév. 4 (annexe B
-  [20], [22]) n'est pas fait. Essai hors application, sur 30 signaux et une
-  densité cible établie par la procédure de l'annexe B : entre 1 et 12 Hz, la
-  densité des signaux, moyennée sur ±20 %, descend en médiane à 0,61 fois la
-  cible à sa fréquence la plus faible (0,36 au pire), contre 0,51 (0,18 au
-  pire) pour des signaux tirés directement de la densité cible. L'ajustement au
-  spectre ne creuse donc pas la densité, mais le seuil de 70 % n'est pas tenu à
-  toutes les fréquences, surtout sous 3 Hz où une dizaine de secondes de phase
-  forte donne une estimation très dispersée. Ce contrôle protège surtout un
-  calcul fait avec un seul signal, ou à un amortissement différent de celui de
-  l'ajustement ; ici chaque mode est calculé à l'amortissement de l'ajustement
-  et sa réponse est tenue directement par les critères sur le spectre.
+- Densité spectrale de puissance (§ 8.1) : visée par le générateur, mais pas
+  garantie ; signalée quand elle n'est pas tenue. Contrôlée jusqu'à 24 Hz au
+  plus. Densité cible non établie pour un spectre non physique : contrôle non
+  fait pour cette direction. La génération prend environ deux fois plus de
+  temps (40 itérations au lieu de 20), en tâche de fond dès la saisie du
+  séisme.
 - Le déplacement du sol intégré peut dériver en cours de signal (il revient à
   zéro à la fin). Sans effet sur le calcul, qui n'utilise que l'accélération ;
   à corriger avant tout usage des signaux en déplacement imposé.

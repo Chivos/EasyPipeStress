@@ -306,3 +306,4 @@ footer#status .status-link.warn { color: var(--warn, #b7791f); }
 .math sup { vertical-align: 0.6em; }
 .math .ss { display: inline-flex; flex-direction: column; vertical-align: middle; line-height: 1.05; margin-top: -0.1em; }
 .math .ss > sup, .math .ss > sub { vertical-align: baseline; line-height: 1.05; font-size: 0.72em; }
+p.warn-text { color: var(--warn); }

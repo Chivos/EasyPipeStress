@@ -6,7 +6,7 @@ import { h } from './dom.js';
 import { fmt } from '../core/units.js';
 import { combineSigned } from '../analysis.js';
 import { SUPPORT_KINDS } from '../components/support.js';
-import { MATCH } from '../fem/accelerogram.js';
+import { MATCH, PSD } from '../fem/accelerogram.js';
 
 // Échelle « 4 plages » des taux de travail
 const BANDS = [
@@ -632,7 +632,14 @@ export function timeHistorySummary(r, c) {
     (i.contacts.some((s) => s.rigid) ? ` Support à contact rigide (sans raideur saisie) : raideur de contact de ${fmt(Math.max(...i.contacts.filter((s) => s.rigid).map((s) => s.stiffness)), 0)} N/mm sous séisme.` : '');
   // rapport maximal : sa fréquence est donnée quand il dépasse la valeur visée
   const hz = (f) => `${fmt(f, f < 10 ? 1 : 0)} Hz`;
-  const directions = Object.entries(i.directions).map(([d, v]) => [d, `${fmt(100 * v.captured, 0)} %`, fmt(v.zpa, 3), fmt(v.pga, 3), `${fmt(v.ratioMin, 2)} / ${fmt(v.ratioMean, 2)} / ${fmt(v.ratioMax, 2)}${v.ratioMax > MATCH.maxRatio + 0.005 && v.ratioAt ? ` (vers ${hz(v.ratioAt)})` : ''}`]);
+  const directions = Object.entries(i.directions).map(([d, v]) => [
+    d,
+    `${fmt(100 * v.captured, 0)} %`,
+    fmt(v.zpa, 3),
+    fmt(v.pga, 3),
+    `${fmt(v.ratioMin, 2)} / ${fmt(v.ratioMean, 2)} / ${fmt(v.ratioMax, 2)}${v.ratioMax > MATCH.maxRatio + 0.005 && v.ratioAt ? ` (vers ${hz(v.ratioAt)})` : ''}`,
+    v.psdMin != null ? `${fmt(v.psdMin, 2)}${v.psdMin < PSD.ratio ? ` (vers ${hz(v.psdAt)})` : ''}` : '—',
+  ]);
   // sous la bande utile (déduite de la forme du spectre), le spectre demandé peut être très dépassé :
   // il y décroît plus vite qu'un signal ne peut le suivre ; signalé à part
   const byDir = i.usefulByDir ?? Object.fromEntries(Object.keys(i.directions).map((d) => [d, (i.useful ?? i.band)[0]]));
@@ -650,14 +657,22 @@ export function timeHistorySummary(r, c) {
     title: `Séisme ${c.id} — calcul temporel`,
     text,
     base,
-    directionHead: ['Dir.', 'Masse modale', 'ZPA (g)', 'Max. (g)', 'Spectre obtenu / demandé'],
+    directionHead: ['Dir.', 'Masse modale', 'ZPA (g)', 'Max. (g)', 'Spectre obtenu / demandé', 'Densité / cible (min.)'],
     directionNote:
-      `ZPA : accélération à période nulle du spectre demandé. Max. : plus grande accélération des signaux. Dernière colonne : spectre de réponse des signaux rapporté au spectre demandé (minimum / moyenne / maximum), contrôlé sur 100 fréquences par décade ; ` +
-      `le spectre des signaux n’est jamais plus de 10 % sous le spectre demandé, ni sous lui sur plus de ${MATCH.window - 1} fréquences de suite.${bandNote}`,
+      `ZPA : accélération à période nulle du spectre demandé. Max. : plus grande accélération des signaux. Spectre obtenu / demandé : spectre de réponse des signaux rapporté au spectre demandé (minimum / moyenne / maximum), contrôlé sur 100 fréquences par décade ; ` +
+      `le spectre des signaux n’est jamais plus de 10 % sous le spectre demandé, ni sous lui sur plus de ${MATCH.window - 1} fréquences de suite.${bandNote}` +
+      ` Densité / cible : plus petit rapport de la densité spectrale de puissance des signaux (phase forte, moyenne sur ±20 % en fréquence) à une densité cible compatible avec le spectre, de ${psdBandText(i)} ; ${Math.round(100 * PSD.ratio)} % au moins demandés (USNRC SRP 3.7.1, annexe B).`,
     directions,
     contactHead: ['Support', 'Contact', 'Au départ', 'Changements d’état', 'Effort max. (statique + séisme)'],
     contacts,
   };
+}
+
+/** Bande du contrôle de densité, par direction si elle diffère. */
+function psdBandText(i) {
+  const bands = Object.entries(i.directions).filter(([, v]) => v.psdBand).map(([d, v]) => [d, `${fmt(v.psdBand[0], 1)} à ${fmt(v.psdBand[1], 0)} Hz`]);
+  const same = new Set(bands.map(([, t]) => t)).size <= 1;
+  return same ? bands[0]?.[1] ?? '—' : bands.map(([d, t]) => `${t} en ${d}`).join(', ');
 }
 
 const STATUS_TEXT = { contact: 'en contact', lifted: 'décollé', open: 'ouvert', closedPlus: 'fermé côté +', closedMinus: 'fermé côté −', free: 'hors butée', stopHigh: 'en butée haute', stopLow: 'en butée basse', held: 'actif' };

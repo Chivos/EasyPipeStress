@@ -11,9 +11,9 @@ import { runAnalysis } from '../src/analysis.js';
 import { FeSystem } from '../src/fem/system.js';
 import { spectrumAt } from '../src/fem/spectral.js';
 import { seismic } from '../src/loads/seismic.js';
-import { exactStep, responseSpectrum, generateAccelerogram, accelerogramSets, correlation, logFrequencies, usefulBandStart, MATCH } from '../src/fem/accelerogram.js';
+import { exactStep, responseSpectrum, generateAccelerogram, accelerogramSets, correlation, logFrequencies, usefulBandStart, targetPsd, psdCheck, MATCH, PSD } from '../src/fem/accelerogram.js';
 import { reducedBasis, integrate } from '../src/fem/transient.js';
-import { runTimeHistory, prepareTimeHistory, runSet, compressResponses, responseExtremes, accelerogramCount, signalPlan, planSet, TRANSIENT } from '../src/transient.js';
+import { runTimeHistory, prepareTimeHistory, runSet, compressResponses, responseExtremes, accelerogramCount, lowCountWarning, signalPlan, planSet, TRANSIENT } from '../src/transient.js';
 
 const near = (a, b, rel, msg, abs = 0) => assert.ok(Math.abs(a - b) <= rel * Math.abs(b) + abs, `${msg}: ${a} vs ${b}`);
 const example = (id, edit = () => {}) => {
@@ -165,7 +165,7 @@ test('accélérogrammes indépendants de la tuyauterie : mêmes signaux quand on
   const m = example('dn150', (mm) => (mm.settings.solver = 'transient'));
   const lc = m.loadCases.find((c) => c.type === 'seismic');
   const plan = signalPlan(lc, { vertical: 'Z', settings: m.settings });
-  assert.deepEqual([plan.fMin, plan.fMax, plan.count], [0.5, 33, 3]);
+  assert.deepEqual([plan.fMin, plan.fMax, plan.count], [0.5, 33, 5]);
   assert.deepEqual(plan.fKeep, { X: 0.5, Y: 0.5, Z: 0.5 });
   // tuyauterie modifiée : support retiré, tube rallongé — même plan, mêmes signaux
   const m2 = example('dn150', (mm) => {
@@ -190,6 +190,35 @@ test('accélérogrammes indépendants de la tuyauterie : mêmes signaux quand on
   assert.notEqual(signalPlan(lc3, { vertical: 'Z', settings: m.settings }).key, plan.key);
   // nombre de jeux : autre plan
   assert.notEqual(signalPlan(lc, { vertical: 'Z', settings: { ...m.settings, accelerograms: 7 } }).key, plan.key);
+});
+
+test('densité spectrale cible (SRP 3.7.1, annexe B) : compatible avec le spectre ; spectre non physique repéré', () => {
+  const psd = targetPsd(target, { fMin: 0.5, fMax: 33, xi: 0.05 });
+  // signaux tirés de la densité : spectre moyen à ±10 % du spectre cible dans la zone amplifiée
+  psd.freqs.forEach((f, j) => {
+    if (f > 0.7 && f < 20) assert.ok(Math.abs(psd.fitRatios[j] - 1) < 0.1, `${f.toFixed(2)} Hz : ${psd.fitRatios[j]}`);
+  });
+  assert.ok(psd.reliable(0.6, 24));
+  // spectre à marche brutale (interpolation en période autour d'un pic étroit) : densité cible non établie
+  const steps = (f) => (f < 5.2 ? 0.1 : f < 5.3 ? 0.1 + ((f - 5.2) / 0.1) * 1.0 : f < 6.4 ? 1.1 : f < 6.5 ? 0.8 : 0.3 * (6.5 / f) ** 0.3);
+  assert.equal(targetPsd(steps, { fMin: 1, fMax: 42, xi: 0.02 }).reliable(1.2, 24), false);
+});
+
+test('contrôle de densité : signaux ajustés au spectre et à au moins 70 % de la densité cible', () => {
+  const psd = { target: targetPsd(target, { fMin: 0.5, fMax: 33, xi: 0.05 }), fLo: 0.6, fHi: 24 };
+  let pass = 0;
+  for (let seed = 1; seed <= 8; seed++) {
+    const g = generateAccelerogram({ target, fMin: 0.5, fMax: 33, dt: 0.003, seed, psd });
+    const c = g.check;
+    // le spectre de réponse reste le critère principal
+    assert.ok(c.min >= MATCH.minRatio - 1e-9 && c.run < MATCH.window && c.max <= 1.35, `tirage ${seed} : ${JSON.stringify({ min: c.min, run: c.run, max: c.max })}`);
+    // contrôle recalculé hors du générateur
+    const again = psdCheck(g.a, g.dt, psd.target, 0.6, 24);
+    near(again.min, c.psd.min, 1e-9, `tirage ${seed} : densité annoncée`);
+    assert.ok(again.duration > 6, `phase forte ${again.duration} s`);
+    if (again.min >= PSD.ratio) pass++;
+  }
+  assert.ok(pass >= 7, `${pass} tirages sur 8 au-dessus de 70 %`);
 });
 
 test('jeux d’accélérogrammes : composantes indépendantes, tirages reproductibles', () => {
@@ -286,11 +315,23 @@ test('base réduite : orthonormée, raideur diagonale, souplesse statique exacte
 });
 
 // ------------------------------------------------------------------ calcul complet
-test('réglage du nombre de jeux : trois au minimum, moyenne à partir de sept', () => {
-  assert.equal(accelerogramCount({}), 3);
+test('réglage du nombre de jeux : cinq par défaut, trois au minimum, moyenne à partir de sept, avertissement sous le minimum conseillé', () => {
+  assert.equal(accelerogramCount({}), 5);
+  assert.equal(accelerogramCount({ accelerograms: '' }), 5);
   assert.equal(accelerogramCount({ accelerograms: 2 }), 3);
   assert.equal(accelerogramCount({ accelerograms: '7' }), 7);
   assert.equal(TRANSIENT.meanFrom, 7);
+  // USNRC SRP 3.7.1 : 4 au moins en linéaire, plus de 4 en non linéaire (supports à contact)
+  assert.equal(lowCountWarning(4, 0), null);
+  assert.equal(lowCountWarning(5, 3), null);
+  const lin = lowCountWarning(3, 0), nl = lowCountWarning(4, 2);
+  assert.match(lin, /3 jeu\(x\) d’accélérogrammes seulement/);
+  assert.match(nl, /ici 2 contact\(s\) de support : 5 au moins conseillés/);
+  // la règle de dépouillement est rappelée
+  for (const w of [lin, nl]) assert.match(w, /moins de 7 jeux, la valeur la plus défavorable des jeux est retenue ; à partir de 7, la moyenne des maxima/);
+  // dans le calcul : avertissement avec 3 jeux, aucun avec 5 (modèle linéaire)
+  const r3 = runAnalysis(example('dn150', (m) => Object.assign(m.settings, { solver: 'transient', accelerograms: 3 })));
+  assert.ok(r3.warnings.some((w) => /3 jeu\(x\) d’accélérogrammes seulement/.test(w)));
 });
 
 test('modèle linéaire : le calcul temporel recoupe le calcul spectral', () => {
@@ -304,7 +345,7 @@ test('modèle linéaire : le calcul temporel recoupe le calcul spectral', () => 
   const sa = a.cases.find((c) => c.id === 'S1-C'), sb = b.cases.find((c) => c.id === 'S1-C');
   const i = sb.info;
   assert.equal(i.method, 'timeHistory');
-  assert.equal(i.accelerograms, 3);
+  assert.equal(i.accelerograms, 5);
   assert.equal(i.rule, 'max');
   assert.equal(i.contacts.length, 0);
   assert.equal(sb.signed, false);
@@ -316,11 +357,15 @@ test('modèle linéaire : le calcul temporel recoupe le calcul spectral', () => 
   assert.deepEqual(i.usefulByDir, { X: 0.5, Y: 0.5, Z: 0.5 });
   for (const d of ['X', 'Y', 'Z']) {
     const v = i.directions[d];
-    assert.ok(v.ratioRun < MATCH.window && v.ratioMax <= MATCH.maxRatio + 1e-9 && v.ratioMean >= 1 - 1e-9, `${d} : ${JSON.stringify(v)}`);
+    // dépassement jugé là où la tuyauterie répond ; ailleurs, valeur visée à peine dépassée au plus
+    assert.ok(v.ratioRun < MATCH.window && v.ratioMaxPiping <= MATCH.maxRatio + 1e-9 && v.ratioMax <= MATCH.maxRatio + 0.05 && v.ratioMean >= 1 - 1e-9, `${d} : ${JSON.stringify(v)}`);
+    // densité spectrale de puissance : au moins 70 % de la densité cible (SRP 3.7.1, annexe B)
+    // bande contrôlée : de 0,5 × 1,2 Hz jusqu'à 24 Hz au plus (annexe A), ou la fin de la zone amplifiée du spectre
+    assert.ok(v.psdMin >= 0.7 && Math.abs(v.psdBand[0] - 0.6) < 1e-9 && v.psdBand[1] > 20 && v.psdBand[1] <= 24, `${d} : densité ${v.psdMin}, bande ${v.psdBand}`);
     assert.ok(v.ratioAt >= i.useful[0] - 1e-9 && v.ratioMaxAll >= v.ratioMax);
   }
   assert.ok(!b.warnings.some((w) => /dépasse le spectre demandé/.test(w)));
-  // enveloppe de trois jeux : au-dessus du spectral en médiane, sans s'en écarter
+  // enveloppe de cinq jeux : au-dessus du spectral en médiane, sans s'en écarter
   const ratios = [];
   const big = Math.max(...sa.elemForces.map(Math.abs));
   sa.elemForces.forEach((v, k) => Math.abs(v) > 0.1 * big && ratios.push(sb.elemForces[k] / Math.abs(v)));
