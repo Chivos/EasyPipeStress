@@ -1,202 +1,370 @@
 # EasyPipeStress
 
-Application web d'**analyse de flexibilité des tuyauteries** qui fonctionne
-entièrement dans le navigateur : modélisation 3D, calcul par éléments finis de
-poutres, chargements poids propre, pression, dilatation thermique et séisme
-(spectral ou statique), puis dépouillement selon le **RCC-M édition 2012,
-modificatif 2015, volume C (niveau 2), C 3650** : inéquations (6) poids propre
-+ pression, (7) dilatation, (8) = (6) + (7), (10) séisme aux niveaux de
-critères B, C, D, (10′) et (10″) du niveau D, (11) en situation d'essai
-([suivi de conformité au texte](docs/RCC-M.md)). D'autres
-codes peuvent être choisis dans l'onglet Code : **EN 13480-3:2017** (version 1, article
-12), **ASME B31.3-2012** et **CODETI 2006** Division 1 (section C3).
+**[English](#english) · [Français](#français)**
+
+Browser-based piping flexibility and stress analysis · Analyse de flexibilité
+et de contraintes des tuyauteries dans le navigateur.
+
+**Live app / Application en ligne : https://chivos.github.io/EasyPipeStress/**
+
+---
+
+## English
+
+EasyPipeStress is a **piping flexibility and stress analysis** application
+that runs entirely in the web browser. It builds a 3D beam finite-element model
+of the line, solves weight, pressure, thermal expansion and seismic load cases,
+and checks the results against a selectable **design code**. Beyond the usual
+linear analysis, it offers **nonlinear solvers** for supports with gaps, lift-off,
+travel stops and friction, including a **seismic time-history** analysis.
+
+No installation and no calculation server: it is a static page (native
+JavaScript modules, no dependency, no build step) published on GitHub Pages.
+Projects are stored in the browser and can be exported and imported as JSON.
+
+### Design codes
+
+The code is chosen per project in the *Code* tab. Each code brings its own
+flexibility and stress intensification factors, its equations, its allowable
+stresses and its load combinations.
+
+| Code | Scope | Checks |
+|---|---|---|
+| **RCC-M** 2012 edition, 2015 addendum — volume C (level 2), C 3650 | Class 2 nuclear piping | Eq. (6) sustained, (7) thermal expansion, (8) = (6) + (7), (10) seismic at criteria levels B, C, D, (10′) and (10″) at level D, (11) test condition |
+| **EN 13480-3:2017** (version 1), clause 12 | Industrial metallic piping (Europe) | Eq. (12.3.2-1) sustained, (12.3.3-1) occasional, (12.3.4-1) expansion range, (12.3.4-2) sustained + expansion; factors from Annex H |
+| **ASME B31.3-2012** | Process piping | Sustained (23a), displacement stress range (17) with the liberal allowable (1b), occasional loads §302.3.6; factors from Appendix D |
+| **CODETI 2006** Division 1, section C3 | Industrial piping (France) | Eq. (C3.3.2) sustained, (C3.3.3) occasional, (C3.3.4-1) expansion range, (C3.3.4-2) sustained + expansion |
+
+For every code, an optional check of the minimum wall thickness under pressure
+can be enabled in the *Project* tab. New projects start with RCC-M class 2;
+the choice can be changed at any time without re-entering the model. The
+compliance of the RCC-M implementation with the code text is tracked in
+[docs/RCC-M.md](docs/RCC-M.md). The interface and the calculation report are in
+French.
+
+### Analyses
+
+**Linear solver (default).** Static analysis of weight (pipe, fluid,
+insulation), pressure (end-cap effect) and thermal expansion (with imposed
+displacements of nozzles); modal analysis with Sturm check; seismic analysis by
+response spectrum (CQC or SRSS modal combination, missing mass, SRSS or
+100-40-40 directional combination, one horizontal spectrum shared by both
+horizontal directions or one spectrum per direction, B, C, D levels with their
+own factors) or by equivalent static method. Contact supports receive an
+assumption that is checked after the calculation: a lifted support, a closed
+gap or a reached travel stop is reported.
+
+**Nonlinear static solver (experimental).** Weight and thermal expansion are
+solved by states (installation, then each operating state), each support with
+its real contact law:
+
+- rest supports that lift off, guides and stops with gaps (different on each
+  side, one-way stops), travel limits of variable and constant spring hangers;
+- Coulomb **friction** on every contact (stick or slip, force opposed to the
+  sliding, μ times the contact reaction), including several supports at the
+  same node;
+- when the support configuration changes in operation (support lifted, gap
+  closed), the code equations involving weight are also checked with the weight
+  recomputed in that configuration (as required by ASME B31.3 Appendix S);
+- seismic analysis remains spectral, with all supports active and without
+  friction.
+
+**Time-history seismic solver (experimental).** Weight and expansion as in the
+nonlinear solver; the seismic response is integrated in time instead of being
+combined spectrally:
+
+- artificial accelerograms generated from the input spectra, three
+  independent components per set (correlation ≤ 0.16), compatibility criteria
+  of USNRC SRP 3.7.1 rev. 4 (never more than 10 % below the target, no more
+  than 9 consecutive frequencies below it, target of 30 % maximum exceedance
+  in the frequency band of interest, with a warning when the input spectrum
+  cannot be followed that closely); number of sets chosen by the user, worst value
+  below seven sets, mean from seven sets (EN 1998-1);
+- each contact support keeps its real behaviour during the earthquake
+  (lift-off, impacts on gaps, travel stops), starting from each static state;
+- reduced model: modes, static correction and Ritz vectors per contact;
+  HHT-α integration with adaptive sub-steps during contact changes; run in
+  background workers;
+- the earthquake can be replayed in slow motion on the 3D view, with contact
+  states and forces.
+
+### Modelling
+
+- **Geometry**: quick entry of pipes by DX/DY/DZ from a node, bends inserted
+  automatically at changes of direction (radius from ASME B16.9 or entered),
+  tees (forged, fabricated reinforced or not, or imposed SIF), concentric and
+  eccentric reducers, valves and rigid in-line equipment, point masses.
+  Standard pipe sizes from ASME B36.10M / B36.19M. Tools to split a pipe or to
+  turn it into a reducer or a valve.
+- **Supports**: anchors and restraints (guides, axial stops, vertical
+  double-acting supports, custom restraints, imposed nozzle displacements),
+  rest supports, variable and constant spring hangers, snubbers; advanced
+  settings on demand (stiffness, gaps, travel limits, friction).
+- **Results**: code check summary, stress ratios coloured on the 3D view,
+  deformed shapes, animated mode shapes, tables of displacements, support loads
+  (grouped by node) and internal forces, printable **calculation report**, and
+  **Excel export**.
+
+### Examples and validation
+
+The *Example* button opens ready-made models: stainless and carbon steel
+lines with valves, tees and spring hangers, a complete header test case,
+two nonlinear cases (support lifting off, gap closing, friction; header with
+three branches, spring hangers and snubbers) and published validation cases:
+Hovgaard problem (Code_Aster SSLL101 and SDLX02), NUREG/CR-1677 problems 1, 2
+and 5, NUREG/CR-6645 BM3 line, ASME B31.3 Appendix S example 2, thin elbow
+modes (SDLL14).
+
+`npm test` runs 179 automated tests:
+
+- **Linear solver** against analytical solutions (cantilever, restrained
+  thermal force, free expansion, natural frequencies, flat-spectrum
+  oscillator, missing mass, CQC coefficients, bend factors) and against the
+  published benchmarks above.
+- **Nonlinear static solver** against analytical contact and friction solutions;
+  three cases with gaps, lift-off and friction were also compared, value by
+  value, with an established commercial piping program (same contact states;
+  displacements and support loads within a few tenths of a percent once the
+  mass discretisation is the same; datasets and comparisons in
+  [docs/validation](docs/validation/README.md)).
+- **Time-history solver** against three Code_Aster validation cases solved by
+  modal recombination with impacts (SDND101 0.01 %, SDND102 0.8 %, SDNL111
+  0.4 %), the impacted beam of Salmon, Verma and Youtsos (1985), the
+  pseudo-force cantilever benchmark (BNL-66292) and a static beam-contact
+  solution (Bosten et al., 2023); on a linear model, it is cross-checked
+  against the spectral solution.
+
+The formulation and references are in [docs/THEORIE.md](docs/THEORIE.md) (in
+French); open questions are listed in [docs/QUESTIONS.md](docs/QUESTIONS.md).
+
+### Run locally
+
+```bash
+python3 -m http.server 8000     # then open http://localhost:8000
+npm test                        # automated tests (Node ≥ 20)
+```
+
+The workflow `.github/workflows/pages.yml` runs the tests and publishes the
+site on every push to `main` (one-time setting: *Settings → Pages → Build and
+deployment → Source: GitHub Actions*).
+
+### Architecture
+
+```
+index.html, css/          user interface
+src/
+  core/                   model (JSON), mesher, linear algebra, materials, sections, pipe catalogue
+  components/             modelling components: pipe, bend, reducer, valve, tee, mass, support
+  fem/                    3D Timoshenko beam, assembly, modal and spectral analysis,
+                          contact laws, nonlinear solver, friction, accelerograms, time integration
+  loads/                  load cases: weight, pressure, thermal, seismic, nodal forces
+  codes/                  design codes: rccm-c, en13480, b31-3, codeti
+  analysis.js             orchestration (runs outside the browser)
+  nonlinear.js            nonlinear static analysis by states
+  transient.js            time-history seismic analysis (+ background worker)
+  ui/                     3D canvas view, panels, results, report, Excel export
+tests/                    analytical validation and non-regression
+docs/                     theory, RCC-M compliance, open questions, validation datasets
+```
+
+The calculation core (`core`, `fem`, `loads`, `codes`, `analysis.js`) does not
+depend on the browser: it is tested under Node and could run in a server.
+Components, load types and design codes are **registries**: a new one is a new
+module registered in its `index.js`, and the input forms are generated from its
+`fields` descriptors. Internal units: mm, N, MPa, tonne, s.
+
+### Disclaimer
+
+This is an analysis aid. The material properties supplied are **indicative**,
+and the checks must be compared with the applicable edition of the code. The
+nonlinear and time-history solvers are experimental. Results must be verified
+by a qualified engineer before being used to qualify any equipment.
+
+### Licence
+
+MIT.
+
+---
+
+## Français
+
+EasyPipeStress est une application d'**analyse de flexibilité et de
+contraintes des tuyauteries** qui fonctionne entièrement dans le navigateur.
+Elle construit un modèle 3D en éléments finis de poutres, calcule les cas de
+poids, de pression, de dilatation thermique et de séisme, et vérifie les
+résultats selon un **code de construction** au choix. Au-delà du calcul
+linéaire habituel, elle propose des **solveurs non linéaires** pour les
+supports à jeu, qui décollent, en butée ou frottants, y compris une analyse
+**sismique temporelle**.
 
 Aucune installation ni serveur de calcul : c'est une page statique (modules
-JavaScript natifs, sans dépendance ni étape de compilation), publiée sur
-GitHub Pages. Les études sont enregistrées dans le navigateur et
-exportables/importables en JSON.
+JavaScript natifs, sans dépendance ni étape de compilation), publiée sur GitHub
+Pages. Les études sont enregistrées dans le navigateur et exportables ou
+importables en JSON.
 
-## Utilisation
+### Codes de construction
 
-1. **Géométrie** : ajout rapide de tubes par DX/DY/DZ depuis un nœud (cliquer un
-   nœud dans la vue pour en partir) ; un coude est inséré automatiquement au
-   changement de direction, et un té quand un troisième tube part d'un nœud
-   (forgé, de fabrication renforcé ou non, ou SIF imposé). Tableaux éditables
-   des tubes (section, matériau, températures et pressions de service et de
-   calcul), des coudes (rayon saisi ou normalisé ASME B16.9, épaisseur), des
-   réductions concentriques ou excentriques (facteur i du RCC-M C 3680) et des
-   tés. Sections normalisées ASME B36.10M / B36.19M proposées par catalogue.
-   Une modification de section, de matériau, de T ou de P d'un tube est reportée
-   sur les lignes suivantes qui avaient la même valeur (option). La vue 3D
-   colore le modèle par matériau, section, température ou pression (menu
-   « Données »), sans calcul préalable. Le bouton « diviser un tube » découpe un
-   tube en parties égales ou de longueurs saisies (nouveaux nœuds pour y placer
-   un robinet, un support…) ; « transformer un tube » le remplace, aux mêmes
-   nœuds, par une réduction ou un robinet. Les deux proposent le dernier tube
-   saisi dans le tableau.
-2. **Supports & masses** : quatre familles de supports — points fixes et
-   blocages (ancrage, guide, butée, appui bilatéral, blocage personnalisé, déplacement
-   imposé de piquage), appuis simples (tuyauterie posée), supports à ressort
-   (variables, constants) et dispositifs auto-bloquants — avec réglages avancés
-   à la demande (raideur, jeux différents de chaque côté, butées à un seul
-   sens, courses haute et basse, frottement) ; masses ponctuelles. Avec
-   le solveur linéaire (par défaut), appui soulevé, jeu rattrapé et butée
-   atteinte sont signalés. Un solveur non linéaire expérimental, au choix dans
-   l'onglet Projet, calcule l'état réel de ces contacts et le frottement des
-   supports (poids et dilatation par états ; séisme linéaire, sans frottement).
-   Quand un appui décolle ou qu'un jeu se ferme en service, il vérifie aussi les
-   équations du code avec le poids recalculé dans cette configuration. Un
-   troisième solveur, temporel et lui aussi expérimental, remplace en plus
-   l'analyse spectrale par une intégration dans le temps : accélérogrammes
-   artificiels tirés des spectres saisis (nombre de jeux au choix), supports à
-   contact avec leur comportement réel sous séisme (décollement, chocs sur les
-   jeux, fins de course). Sur la vue 3D, une butée à jeu est dessinée en
-   retrait du tube, un appui simple par une plaque sous le tube, les fins de
-   course d'un support à ressort par une réglette.
-3. **Chargements** : poids (fluide, calorifuge), pression, dilatation, séisme
-   (niveaux B, C, D vérifiés avec un coefficient chacun sur le même séisme,
-   spectre horizontal commun aux deux directions horizontales et
-   spectre vertical, ou un spectre par direction, CQC/SRSS, masse manquante,
-   100-40-40/SRSS, ou statique équivalente).
-4. **Code** : choix du code (RCC-M classe 2 par défaut, CODETI, EN 13480-3,
-   ASME B31.3), ses paramètres (nombre de cycles, coefficients des
-   admissibles par équation et par niveau, correction de pression des coudes,
-   pression d'essai),
-   les équations vérifiées (formules) et le cumul des chargements, dans deux
-   volets repliés par défaut. La colonne S
-   des matériaux est la contrainte admissible du code retenu. La vérification d'épaisseur minimale
-   par tenue à la pression seule est une option de l'onglet Projet (désactivée
-   par défaut).
-5. **Calculer** (Ctrl + Entrée) : synthèse du dépouillement, taux de travail en
-   couleur sur la vue, déformées, modes propres animés, séisme rejoué au ralenti
-   avec l'état des contacts (solveur temporel), tableaux de
-   déplacements, d'efforts sur supports et d'efforts internes, **note de calcul**
-   imprimable, **export Excel** (choix des contenus : une feuille par équation,
-   par support, par cas de déplacements et d'efforts, modes propres).
+Le code se choisit par projet dans l'onglet *Code*. Chaque code apporte ses
+facteurs de flexibilité et d'intensification de contraintes, ses équations,
+ses contraintes admissibles et ses cumuls de chargements.
 
-Dans les onglets de saisie, les explications sont masquées : le bouton (i)
-placé à côté d'un titre les affiche (ou les donne en infobulle au survol).
+| Code | Domaine | Vérifications |
+|---|---|---|
+| **RCC-M** édition 2012, modificatif 2015 — volume C (niveau 2), C 3650 | Tuyauteries nucléaires de classe 2 | Inéquations (6) poids + pression, (7) dilatation, (8) = (6) + (7), (10) séisme aux niveaux de critères B, C, D, (10′) et (10″) au niveau D, (11) situation d'essai |
+| **EN 13480-3:2017** (version 1), article 12 | Tuyauteries industrielles métalliques (Europe) | Équations (12.3.2-1) charges permanentes, (12.3.3-1) occasionnelles, (12.3.4-1) étendue de dilatation, (12.3.4-2) permanentes + dilatation ; facteurs de l'annexe H |
+| **ASME B31.3-2012** | Tuyauteries de procédé | Charges permanentes (23a), étendue de dilatation (17) avec l'admissible étendu (1b), charges occasionnelles §302.3.6 ; facteurs de l'Appendix D |
+| **CODETI 2006** Division 1, section C3 | Tuyauteries industrielles (France) | Équations (C3.3.2) charges permanentes, (C3.3.3) occasionnelles, (C3.3.4-1) étendue de variation, (C3.3.4-2) permanentes + dilatation |
 
-Le bouton **Exemple** propose plusieurs modèles : ligne DN150 inox entre trois
-piquages (té, robinet, masse, déplacement imposé), ligne DN100 × 3,6 inox,
-ligne DN200 acier carbone avec robinet, débitmètre, supports variables et
-support constant, cas test complet (collecteur DN200 avec té, réduction,
-robinet, supports variables, éq. (8) jouée), deux cas non linéaires (appui
-simple qui décolle à chaud, jeu rattrapé, frottement ; collecteur à trois
-dérivations — té forgé, piquage renforcé, piquage non renforcé — avec supports
-à ressort et dispositifs auto-bloquants) et cas de validation de la
-littérature : problème de Hovgaard (Code_Aster SSLL101 et SDLX02), Hovgaard à
-masses concentrées, structure à quatre pieds et ligne à deux robinets
-(NUREG/CR-1677, problèmes 1, 2 et 5), ligne BM3 (NUREG/CR-6645), exemple 2 de
-l'annexe S de l'ASME B31.3 (appui qui décolle) et modes d'un coude mince
-(SDLL14).
+Pour chaque code, une vérification de l'épaisseur minimale sous pression peut
+être activée dans l'onglet *Projet*. Les nouveaux projets partent du RCC-M
+classe 2 ; le choix se change à tout moment sans ressaisir le modèle. La
+conformité de l'implémentation du RCC-M au texte est suivie dans
+[docs/RCC-M.md](docs/RCC-M.md).
 
-Ergonomie : les séparateurs entre le volet de saisie, la vue et le bandeau de
-résultats se déplacent à la souris (double-clic : taille par défaut). Dans les
-tableaux de saisie, ↑ / ↓ / Entrée passent à la ligne précédente / suivante et
-← / → à la cellule voisine (en début / fin de texte), la valeur étant validée
-au passage.
+### Analyses
 
-## Lancer en local
+**Solveur linéaire (par défaut).** Statique du poids (tube, fluide,
+calorifuge), de la pression (effet de fond) et de la dilatation thermique
+(déplacements imposés de piquages compris) ; analyse modale avec contrôle de
+Sturm ; séisme par spectre de réponse (combinaison modale CQC ou SRSS, masse
+manquante, combinaison directionnelle SRSS ou 100-40-40, spectre horizontal
+commun aux deux directions horizontales ou un spectre par direction, niveaux
+B, C, D avec leur coefficient) ou par méthode statique équivalente. Les
+supports à contact reçoivent une hypothèse contrôlée après calcul : appui
+soulevé, jeu rattrapé ou butée atteinte sont signalés.
+
+**Solveur non linéaire statique (expérimental).** Poids et dilatation sont
+calculés par états (montage, puis chaque état de service), chaque support avec
+sa loi de contact réelle :
+
+- appuis simples qui décollent, guides et butées à jeu (différent de chaque
+  côté, butées à un seul sens), fins de course des supports variables et
+  constants ;
+- **frottement** de Coulomb sur chaque contact (adhérence ou glissement, force
+  opposée au glissement, μ fois la réaction du contact), y compris avec
+  plusieurs supports au même nœud ;
+- quand le supportage change en service (appui décollé, jeu fermé), les
+  équations du code où le poids intervient sont aussi vérifiées avec le poids
+  recalculé dans cette configuration (exigence de l'annexe S de l'ASME B31.3) ;
+- le séisme reste spectral, tous supports actifs et sans frottement.
+
+**Solveur sismique temporel (expérimental).** Poids et dilatation comme le
+solveur non linéaire ; la réponse sismique est intégrée dans le temps au lieu
+d'être cumulée spectralement :
+
+- accélérogrammes artificiels tirés des spectres saisis, trois composantes
+  indépendantes par jeu (corrélation ≤ 0,16), critères de compatibilité de
+  l'USNRC SRP 3.7.1 rév. 4 (jamais plus de 10 % sous le spectre, au plus 9
+  fréquences de suite en dessous, dépassement visé de 30 % au plus sur la
+  bande utile, avec un avertissement quand le spectre saisi ne peut pas être
+  suivi d'aussi près) ; nombre de jeux au choix, valeur la plus défavorable sous sept jeux,
+  moyenne à partir de sept (EN 1998-1) ;
+- chaque support à contact garde son comportement réel pendant le séisme
+  (décollement, chocs sur les jeux, fins de course), depuis chaque état
+  statique ;
+- modèle réduit : modes, correction statique et vecteurs de Ritz par contact ;
+  intégration HHT-α avec sous-pas adaptatifs aux changements d'état des
+  contacts ; calcul en tâches de fond ;
+- le séisme peut être rejoué au ralenti sur la vue 3D, avec l'état et l'effort
+  des contacts.
+
+### Modélisation
+
+- **Géométrie** : saisie rapide des tubes par DX/DY/DZ depuis un nœud, coudes
+  insérés automatiquement aux changements de direction (rayon ASME B16.9 ou
+  saisi), tés (forgé, de fabrication renforcé ou non, ou SIF imposé),
+  réductions concentriques et excentriques, robinets et équipements rigides en
+  ligne, masses ponctuelles. Sections normalisées ASME B36.10M / B36.19M.
+  Outils pour diviser un tube ou le transformer en réduction ou en robinet.
+- **Supports** : points fixes et blocages (guides, butées axiales, appuis
+  verticaux bilatéraux, blocages personnalisés, déplacements imposés de
+  piquage), appuis simples, supports variables et constants, dispositifs
+  auto-bloquants ; réglages avancés à la demande (raideur, jeux, courses,
+  frottement).
+- **Résultats** : synthèse de la vérification, taux de travail en couleur sur
+  la vue 3D, déformées, modes propres animés, tableaux de déplacements,
+  d'efforts sur supports (regroupés par nœud) et d'efforts internes, **note de
+  calcul** imprimable et **export Excel**.
+
+### Exemples et validation
+
+Le bouton *Exemple* ouvre des modèles prêts à l'emploi : lignes inox et acier
+carbone avec robinets, tés et supports à ressort, cas test complet de
+collecteur, deux cas non linéaires (appui qui décolle, jeu rattrapé,
+frottement ; collecteur à trois dérivations avec supports à ressort et
+auto-bloquants) et cas de validation publiés : problème de Hovgaard
+(Code_Aster SSLL101 et SDLX02), NUREG/CR-1677 problèmes 1, 2 et 5, ligne BM3
+du NUREG/CR-6645, exemple 2 de l'annexe S de l'ASME B31.3, modes d'un coude
+mince (SDLL14).
+
+`npm test` exécute 179 tests automatiques :
+
+- **Solveur linéaire** : solutions analytiques (console, effort thermique
+  bridé, dilatation libre, fréquences propres, oscillateur sous spectre plat,
+  masse manquante, coefficients CQC, facteurs de coude) et cas publiés
+  ci-dessus.
+- **Solveur non linéaire statique** : solutions analytiques de contact et de
+  frottement ; trois cas à jeux, décollement et frottement ont aussi été
+  comparés, valeur par valeur, à un logiciel de calcul de tuyauteries établi
+  (mêmes états de contact ; déplacements et efforts sur supports à quelques
+  dixièmes de pour-cent à discrétisation des masses égale ; jeux de données et
+  comparaisons dans [docs/validation](docs/validation/README.md)).
+- **Solveur temporel** : trois cas de validation de Code_Aster résolus par
+  recombinaison modale avec chocs (SDND101 0,01 %, SDND102 0,8 %, SDNL111
+  0,4 %), poutre heurtant un appui de Salmon, Verma et Youtsos (1985), console
+  à butées de la méthode des pseudo-forces (BNL-66292) et solution statique de
+  contact de poutre (Bosten et al., 2023) ; sur un modèle linéaire, recoupement
+  avec le calcul spectral.
+
+La formulation et les références sont dans [docs/THEORIE.md](docs/THEORIE.md) ;
+les questions ouvertes dans [docs/QUESTIONS.md](docs/QUESTIONS.md).
+
+### Lancer en local
 
 ```bash
 python3 -m http.server 8000     # puis ouvrir http://localhost:8000
-npm test                        # tests de validation (Node ≥ 20)
+npm test                        # tests automatiques (Node ≥ 20)
 ```
-
-## Publication sur GitHub Pages
 
 Le workflow `.github/workflows/pages.yml` exécute les tests puis publie le site
-à chaque push sur `main`. Réglage à faire une seule fois : *Settings → Pages →
-Build and deployment → Source : « GitHub Actions »*.
+à chaque push sur `main` (réglage à faire une seule fois : *Settings → Pages →
+Build and deployment → Source : « GitHub Actions »*).
 
-## Architecture
+### Architecture
 
 ```
-index.html, css/            interface
+index.html, css/          interface
 src/
-  core/      registry.js    registre générique d'extensions
-             model.js       modèle utilisateur (JSON), exemple, coordonnées
-             mesher.js      modèle → maillage de calcul (phases line/corner/point)
-             linalg.js      Cholesky profil, valeurs propres symétriques
-             materials.js   tables matériaux fonction de T
-             sections.js    caractéristiques des tubes
-  components/               composants modélisables (registre)
-             pipe.js  bend.js  valve.js  tee.js  mass.js  support.js
-  fem/       beam3d.js      élément de poutre 3D Timoshenko
-             system.js      assemblage, statique, réponses, analyse modale
-             spectral.js    spectres, CQC/SRSS, combinaisons directionnelles
-             contact.js     supports à contact : raideur par zones, frottement
-             nonlinear.js   résolution statique non linéaire (itération sur les zones)
-             friction.js    frottement : résolution condensée aux nœuds frottants
-             accelerogram.js accélérogrammes artificiels compatibles avec un spectre
-             transient.js   base réduite (modes + vecteurs de Ritz), intégration HHT-α à contacts
-  loads/                    types de chargement (registre)
-             weight.js  pressure.js  thermal.js  seismic.js
-  codes/                    codes de vérification (registre)
-             rccm-c.js  en13480.js  codeti.js  b31-3.js
-             moment-family.js  shared.js  common.js
-  analysis.js               orchestration (utilisable hors navigateur)
-  nonlinear.js              calcul statique non linéaire par états (expérimental)
-  transient.js              séisme temporel (expérimental) ; transient-worker.js : tâche de fond
-  ui/                       vue 3D canvas, panneaux, résultats, note de calcul,
-                            lecteur du séisme animé (player.js), tâches de fond (pool.js),
-                            formules (math.js)
-tests/                      validation analytique et non-régression
-docs/THEORIE.md             formulation et références bibliographiques
-docs/RCC-M.md               suivi de conformité au texte du RCC-M (édition 2012, modificatif 2015)
-docs/QUESTIONS.md           questions ouvertes (décisions, textes manquants, évolutions)
-docs/validation/            cas de comparaison à supports non linéaires (jeux de données, valeurs attendues)
+  core/                   modèle (JSON), mailleur, algèbre linéaire, matériaux, sections, catalogue
+  components/             composants : tube, coude, réduction, robinet, té, masse, support
+  fem/                    poutre 3D de Timoshenko, assemblage, analyses modale et spectrale,
+                          lois de contact, solveur non linéaire, frottement, accélérogrammes,
+                          intégration temporelle
+  loads/                  chargements : poids, pression, dilatation, séisme, forces nodales
+  codes/                  codes : rccm-c, en13480, b31-3, codeti
+  analysis.js             orchestration (utilisable hors navigateur)
+  nonlinear.js            calcul statique non linéaire par états
+  transient.js            séisme temporel (+ tâche de fond)
+  ui/                     vue 3D canvas, panneaux, résultats, note de calcul, export Excel
+tests/                    validation analytique et non-régression
+docs/                     théorie, conformité RCC-M, questions ouvertes, jeux de validation
 ```
 
-Le cœur de calcul (`core`, `fem`, `loads`, `codes`, `analysis.js`) ne dépend pas
-du navigateur : il est testé sous Node et pourrait être exécuté dans un Web
-Worker ou côté serveur.
+Le cœur de calcul (`core`, `fem`, `loads`, `codes`, `analysis.js`) ne dépend
+pas du navigateur : il est testé sous Node et pourrait tourner sur un serveur.
+Composants, types de chargement et codes sont des **registres** : un nouvel
+élément est un nouveau module inscrit dans son `index.js`, et les formulaires de
+saisie sont générés à partir de ses descripteurs `fields`. Unités internes :
+mm, N, MPa, tonne, s.
 
-### Étendre l'application
+### Avertissement
 
-Les trois axes d'évolution sont des **registres** : on ajoute un module et on
-l'enregistre, sans toucher au reste. L'interface de saisie est générée à partir
-des descripteurs `fields`.
+Outil d'aide à l'analyse. Les propriétés matériaux fournies sont
+**indicatives** et les vérifications doivent être confrontées à l'édition du
+code applicable. Les solveurs non linéaire et temporel sont expérimentaux. Les
+résultats doivent être vérifiés par un ingénieur qualifié avant toute
+utilisation pour la justification d'un matériel.
 
-- **Nouveau composant** (bride, compensateur, coude à onglets…) :
-  créer `src/components/xxx.js` exportant `{ id, label, phase, fields, create,
-  mesh }` puis `components.register(xxx)` dans `src/components/index.js`.
-  - `phase: 'line'` : `mesh()` appelle `ctx.addSegment({...})` ;
-  - `phase: 'corner'` : modifie le tracé autour d'un sommet (`ctx.segmentsAt`,
-    `ctx.replaceEnd`, `ctx.addSegment`) ;
-  - `phase: 'point'` : `ctx.addSpring`, `ctx.addPointMass`, `ctx.addSupport`.
-- **Nouveau chargement** (vent, coup de bélier, épreuve hydraulique…) :
-  `src/loads/xxx.js` exportant `{ id, label, fields, create, run(ctx, lc) }` ;
-  `run` utilise `ctx.sys.solveStatic(...)` ou `ctx.sys.modal(...)` et renvoie
-  `{ signed, u, elemForces, supportLoads, info }`.
-- **Nouveau code** (RCC-M B/D, B31.1…) : `src/codes/xxx.js`
-  exportant `{ id, label, params, componentFactors, check, thickness }`, plus les
-  descripteurs d'interface `equations`, `help`, `eqName`, `levels`. `componentFactors`
-  fournit les facteurs k et i au mailleur ; `check({ model, mesh, cases })` renvoie les
-  lignes de vérification et la synthèse ; `thickness` (facultatif) fournit la
-  formule d'épaisseur minimale par tenue à la pression seule, appliquée quand
-  l'option du projet est cochée.
-
-Unités internes : mm, N, MPa, tonne, s (cohérentes). Saisies en kg et kg/m³.
-
-## Validation
-
-`npm test` compare le solveur à des solutions analytiques (console, effort
-thermique bridé, dilatation libre, fréquence propre, oscillateur sous spectre
-plat, masse manquante, coefficients CQC, facteurs de coude) et vérifie les
-équilibres globaux sur l'exemple. Le solveur temporel est comparé à trois cas de validation documentés de
-Code_Aster (chocs sur butée, impact de poutres) et à deux références publiées
-de poutres à butées ; le solveur non linéaire, à une solution exacte de
-contact de poutre. Voir [docs/THEORIE.md](docs/THEORIE.md).
-
-## Avertissement
-
-Outil d'aide à l'analyse. Les propriétés matériaux fournies sont **indicatives** ;
-les formules du dépouillement doivent être confrontées à l'édition du code
-applicable. Les résultats doivent être vérifiés par un ingénieur qualifié avant
-toute utilisation pour la justification d'un matériel.
-
-## Licence
+### Licence
 
 MIT.
