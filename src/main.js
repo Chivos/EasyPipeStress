@@ -12,7 +12,8 @@ import { EXAMPLES } from './core/examples.js';
 import { openExportDialog } from './ui/export.js';
 import { buildMesh } from './core/mesher.js';
 import { runAnalysis } from './analysis.js';
-import { runSets } from './ui/pool.js';
+import { runSets, prepareSignals } from './ui/pool.js';
+import { signalPlan } from './transient.js';
 import { SeismicPlayer } from './ui/player.js';
 import { codes } from './codes/index.js';
 import { eqName } from './codes/common.js';
@@ -70,6 +71,7 @@ const app = {
     if (state.display.mode !== 'geom' && !state.display.mode.startsWith('prop:')) state.display.mode = 'geom';
     persist();
     refreshPreview();
+    scheduleSignals();
     queueRender();
   },
   /** Modification de l'état d'interface seulement. */
@@ -103,6 +105,37 @@ function persist() {
   } catch {
     /* quota ou navigation privée : sans conséquence */
   }
+}
+
+/**
+ * Solveur temporel : accélérogrammes préparés en fond dès la saisie du séisme. Ils ne dépendent que
+ * des cas sismiques (signalPlan) : une modification de la tuyauterie ne les relance pas, une
+ * modification du séisme ou du nombre de jeux, si (après une seconde sans saisie).
+ */
+let signalTimer = null;
+function scheduleSignals() {
+  clearTimeout(signalTimer);
+  signalTimer = setTimeout(() => {
+    const m = state.model;
+    if (m.settings.solver !== 'transient' || typeof Worker === 'undefined') {
+      state.signals = null;
+      return;
+    }
+    const plans = [];
+    for (const lc of m.loadCases) {
+      if (lc.enabled === false || lc.type !== 'seismic' || lc.method === 'static') continue;
+      try {
+        plans.push(signalPlan(lc, { vertical: m.settings.vertical ?? 'Z', settings: m.settings }));
+      } catch {
+        // séisme incomplet (aucun spectre) : rien à préparer
+      }
+    }
+    prepareSignals(plans, (done, total) => {
+      const was = state.signals;
+      state.signals = total ? { done, total } : null;
+      if (!was || was.done !== done || was.total !== total) renderStatus();
+    });
+  }, 1000);
 }
 
 function refreshPreview() {
@@ -363,6 +396,16 @@ function renderStatus() {
     const info = nodeInfo(state.selected);
     parts.push(h('span', { class: 'sel' }, `Nœud ${state.selected}${info}`));
   }
+  // solveur temporel : accélérogrammes préparés en fond
+  const sg = state.signals;
+  if (sg && !state.busy)
+    parts.push(
+      h(
+        'span',
+        { class: sg.done < sg.total ? 'muted' : 'ok', title: 'Accélérogrammes du solveur temporel, préparés en fond dès la saisie du séisme : ils ne dépendent que des cas sismiques.' },
+        sg.done < sg.total ? `Accélérogrammes : ${sg.done} / ${sg.total} jeux préparés…` : `Accélérogrammes prêts (${sg.total} jeux)`,
+      ),
+    );
   parts.push(h('span', { class: state.result ? 'ok' : 'muted' }, state.result ? 'Résultats à jour' : 'Résultats non calculés'));
   $('#status').replaceChildren(...parts);
 }
@@ -464,6 +507,7 @@ function init() {
   initSplitters();
   initGridKeys();
   refreshPreview();
+  scheduleSignals();
   render();
   viewer.setView('iso');
 }

@@ -633,14 +633,15 @@ export function timeHistorySummary(r, c) {
   // rapport maximal : sa fréquence est donnée quand il dépasse la valeur visée
   const hz = (f) => `${fmt(f, f < 10 ? 1 : 0)} Hz`;
   const directions = Object.entries(i.directions).map(([d, v]) => [d, `${fmt(100 * v.captured, 0)} %`, fmt(v.zpa, 3), fmt(v.pga, 3), `${fmt(v.ratioMin, 2)} / ${fmt(v.ratioMean, 2)} / ${fmt(v.ratioMax, 2)}${v.ratioMax > MATCH.maxRatio + 0.005 && v.ratioAt ? ` (vers ${hz(v.ratioAt)})` : ''}`]);
-  // sous la bande utile, le spectre demandé peut être très dépassé sans conséquence : signalé à part
-  const useful = i.useful ?? i.band;
-  const outside = Object.entries(i.directions).filter(([, v]) => v.ratioMaxAll > Math.max(MATCH.maxRatio, v.ratioMax) + 0.005 && v.ratioAtAll < useful[0]);
-  const bandNote =
-    useful[0] > i.band[0] * 1.001
-      ? ` Minimum : de ${fmt(i.band[0], 1)} à ${fmt(i.band[1], 0)} Hz. Moyenne et maximum : sur la bande utile, à partir de ${hz(useful[0])} (moitié de la première fréquence propre).` +
-        (outside.length ? ` En dessous, loin des fréquences propres de la tuyauterie, le spectre demandé est dépassé jusqu’à ${fmt(Math.max(...outside.map(([, v]) => v.ratioMaxAll)), 1)} fois : il y décroît plus vite qu’un signal ne peut le suivre.` : '')
-      : ` De ${fmt(i.band[0], 1)} à ${fmt(i.band[1], 0)} Hz.`;
+  // sous la bande utile (déduite de la forme du spectre), le spectre demandé peut être très dépassé :
+  // il y décroît plus vite qu'un signal ne peut le suivre ; signalé à part
+  const byDir = i.usefulByDir ?? Object.fromEntries(Object.keys(i.directions).map((d) => [d, (i.useful ?? i.band)[0]]));
+  const cut = Object.entries(byDir).filter(([, f]) => f > i.band[0] * 1.001);
+  const outside = Object.entries(i.directions).filter(([d, v]) => v.ratioMaxAll > Math.max(MATCH.maxRatio, v.ratioMax) + 0.005 && v.ratioAtAll < (byDir[d] ?? i.band[0]));
+  const bandNote = cut.length
+    ? ` Minimum : de ${fmt(i.band[0], 1)} à ${fmt(i.band[1], 0)} Hz. Moyenne et maximum : sur la bande utile, à partir de ${cut.map(([d, f]) => `${hz(f)} en ${d}`).join(', ')} : en dessous, le spectre demandé décroît plus vite qu’un signal ne peut le suivre.` +
+      (outside.length ? ` Il y est dépassé jusqu’à ${fmt(Math.max(...outside.map(([, v]) => v.ratioMaxAll)), 1)} fois.` : '')
+    : ` De ${fmt(i.band[0], 1)} à ${fmt(i.band[1], 0)} Hz.`;
   const contacts = i.contacts.map((s) => {
     const law = r.nonlinear?.contacts[s.index];
     return [name(s.support), law ? contactKindText(law) : CONTACT_KINDS[s.kind], [...new Set(s.status0.map((st) => STATUS_TEXT[st] ?? st))].join(' / '), s.changes ? String(s.changes) : 'aucun', `${fmt(s.maxForce, 0)} N`];

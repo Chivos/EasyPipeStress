@@ -25,10 +25,20 @@ export function seismicDiagnostics(lc, r, mesh) {
       const shortest = Math.min(...contacts.map((c) => c.period));
       out.push(`${name} : raideur de contact trop grande pour le pas de temps le plus fin (période de contact ${round(1e6 * shortest, 0)} µs, pas ${round((1e6 * dt) / substeps, 0)} µs) ; les efforts de choc sont approchés. Donner aux supports concernés leur raideur réelle.`);
     }
+    // mode propre sous la plus basse fréquence des spectres : les accélérogrammes n'y ont pas de contenu
+    if (r.info.f1 > 0 && r.info.band && r.info.f1 < 0.95 * r.info.band[0]) {
+      out.push(
+        `${name} : la première fréquence propre (${round(r.info.f1, 2)} Hz) est sous la plus basse fréquence des spectres (${round(r.info.band[0], 2)} Hz). ` +
+          'Les accélérogrammes n’ont pas de contenu à cette fréquence : la réponse de ce mode est sous-estimée. Prolonger les spectres vers les basses fréquences.',
+      );
+    }
     // spectre des signaux nettement au-dessus du spectre demandé dans la bande utile : résultats majorés
+    // jugé à partir de la moitié de la première fréquence propre (en dessous, sans effet sur la tuyauterie) ;
+    // les signaux ne dépendent pas de la tuyauterie : ce tri se fait ici
+    const peak = (v) => (v.ratioMaxPiping != null ? [v.ratioMaxPiping, v.ratioAtPiping] : [v.ratioMax, v.ratioAt]);
     const high = Object.entries(r.info.directions ?? {})
-      .filter(([, v]) => v.ratioMax > MATCH.maxRatio + 0.005)
-      .map(([d, v]) => `${d} : × ${round(v.ratioMax, 2)} vers ${round(v.ratioAt, v.ratioAt < 10 ? 1 : 0)} Hz`);
+      .filter(([, v]) => peak(v)[0] > MATCH.maxRatio + 0.005)
+      .map(([d, v]) => `${d} : × ${round(peak(v)[0], 2)} vers ${round(peak(v)[1], peak(v)[1] < 10 ? 1 : 0)} Hz`);
     if (high.length) {
       out.push(
         `${name} : le spectre des accélérogrammes dépasse le spectre demandé de plus de ${Math.round(100 * (MATCH.maxRatio - 1))} % (${high.join(' ; ')}). ` +

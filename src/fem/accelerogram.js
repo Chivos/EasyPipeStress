@@ -131,6 +131,32 @@ export function intensityEnvelope(t, duration) {
   return Math.exp((-Math.log(20) * (t - t2)) / (duration - t2));
 }
 
+/**
+ * Début de la bande utile d'un spectre cible, déduit du spectre seul (sans la tuyauterie).
+ * Un signal qui atteint le spectre à une fréquence g donne, à une fréquence f bien plus basse, une
+ * réponse quasi statique de l'ordre de S(g)·(f/g)²/3 au moins (déplacement du sol). Un spectre qui
+ * décroît plus vite que f² vers les basses fréquences ne peut donc pas y être suivi : une fréquence f
+ * est hors de la bande utile si S(f) < (1/3)·f²·max S(g)/g² pour g ≥ 2f, et si le spectre y est plus
+ * raide que f² (pente log-log > 2 sur ±10 %). La bande utile commence au-dessus de la plus haute de
+ * ces fréquences. En dessous, les critères de minimum restent contrôlés, mais un dépassement du
+ * spectre par les signaux n'est pas compté (il est inévitable).
+ * @returns fréquence (Hz), fMin si tout le spectre est suivable
+ */
+export function usefulBandStart(target, fMin, fMax) {
+  const f = Array.from(logFrequencies(fMin, fMax, MATCH.perDecade));
+  const q = f.map((x) => target(x) / x ** 2);
+  const best = new Float64Array(f.length + 1); // max de S/g² à partir de l'indice i
+  for (let i = f.length - 1; i >= 0; i--) best[i] = Math.max(best[i + 1], q[i]);
+  let i2 = f.length; // premier indice où g ≥ 2f
+  for (let j = f.length - 1; j >= 0; j--) {
+    while (i2 > j && f[i2 - 1] >= 2 * f[j]) i2--;
+    const S = target(f[j]);
+    const slope = Math.log(target(f[j] * 1.1) / target(f[j] / 1.1)) / Math.log(1.21);
+    if (S < f[j] ** 2 * best[i2] / 3 && slope > 2) return f[Math.min(f.length - 1, j + 1)];
+  }
+  return fMin;
+}
+
 /** Coefficient de corrélation de deux signaux de même longueur. */
 export function correlation(a, b) {
   const n = Math.min(a.length, b.length);
@@ -327,7 +353,10 @@ function drawAccelerogram({ target, fMin, fMax, fKeep = fMin, xi = 0.05, duratio
     if (cur) below++;
     if (cur > run) run = cur;
   }
-  const check = { min: q.min, max: q.max, mean: q.mean, fAtMax: q.fAtMax, maxAll: q.maxAll, fAtMaxAll: q.fAtMaxAll, below, run, points: nc, fMin, fMax: hi, fKeep: ctrl[jKeep], iterations: best.it, attempts: 1 };
+  // rapport à chaque fréquence de contrôle : permet de juger le dépassement là où la structure répond
+  const freqs = Float32Array.from(ctrl);
+  const ratios = Float32Array.from(got, (g, j) => (g / want[j]) * q.scale);
+  const check = { min: q.min, max: q.max, mean: q.mean, fAtMax: q.fAtMax, maxAll: q.maxAll, fAtMaxAll: q.fAtMaxAll, below, run, points: nc, fMin, fMax: hi, fKeep: ctrl[jKeep], iterations: best.it, attempts: 1, freqs, ratios };
   return { a: out, dt, duration, pga, check };
 }
 
@@ -353,6 +382,7 @@ const cache = new Map();
  * Jeux d'accélérogrammes à trois composantes indépendantes.
  * @param spectra  { X, Y, Z } : fonction cible (g) de chaque direction, ou null si la direction n'est pas excitée
  * @param count    nombre de jeux
+ * @param fKeep    début de la bande utile : un nombre, ou un par direction { X, Y, Z }
  * @param key      clé de mémorisation décrivant les spectres (les signaux sont réutilisés d'un calcul à l'autre)
  * @returns jeux [{ X, Y, Z, correlation }] ; chaque composante : résultat de generateAccelerogram, ou null
  */
@@ -371,7 +401,8 @@ export function accelerogramSets({ spectra, count, first = 0, fMin, fMax, fKeep 
     for (let attempt = 0; attempt < 6; attempt++) {
       const set = {};
       dirs.forEach((d, i) => {
-        set[d] = generateAccelerogram({ target: spectra[d], fMin, fMax, fKeep, xi, duration, dt, seed: seed + 7919 * s + 104729 * attempt + 31 * (i + 1) });
+        const keep = typeof fKeep === 'object' && fKeep ? fKeep[d] ?? fMin : fKeep;
+        set[d] = generateAccelerogram({ target: spectra[d], fMin, fMax, fKeep: keep, xi, duration, dt, seed: seed + 7919 * s + 104729 * attempt + 31 * (i + 1) });
       });
       let rho = 0;
       for (let i = 0; i < dirs.length; i++) for (let j = i + 1; j < dirs.length; j++) rho = Math.max(rho, Math.abs(correlation(set[dirs[i]].a, set[dirs[j]].a)));

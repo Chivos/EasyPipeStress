@@ -109,9 +109,11 @@ Points ouverts, à trancher à l'usage :
    - **amortissement** : le SRP ajuste les signaux au spectre à 5 % puis
      calcule la structure avec son amortissement ; l'application ajuste au
      spectre saisi, supposé donné à l'amortissement du cas. Séparer les deux
-     amortissements permettrait de partir d'un spectre à 5 % ;
-   - **début de la bande utile** pour un modèle dont les contacts, en
-     s'ouvrant, feraient chuter la première fréquence de plus de moitié.
+     amortissements permettrait de partir d'un spectre à 5 %.
+   - Fait : les accélérogrammes ne dépendent plus de la tuyauterie (bande
+     déduite du spectre seul, THEORIE § 8.1) ; ils sont préparés en fond dès la
+     saisie du séisme. Le dépassement est jugé, au calcul, à partir de la
+     moitié de la première fréquence propre de chaque état de départ.
 
 ### 3 ter. Cumul CQC et masse manquante : écart avec PIPESTRESS — à vérifier
 

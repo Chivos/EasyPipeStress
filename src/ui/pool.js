@@ -16,9 +16,10 @@ function open() {
 export function closePool() {
   for (const s of slots ?? []) s.worker.terminate();
   slots = null;
+  prepared.clear(); // la mémoire des tâches de fond est perdue avec elles
 }
 
-function call(slot, shared, set) {
+function call(slot, shared, set, plan = null) {
   return new Promise((resolve, reject) => {
     const id = ++nextId;
     const stop = () => {
@@ -39,9 +40,57 @@ function call(slot, shared, set) {
     slot.worker.addEventListener('message', done);
     slot.worker.addEventListener('error', fail);
     slot.worker.addEventListener('messageerror', fail);
-    slot.worker.postMessage({ id, shared, set });
+    slot.worker.postMessage(plan ? { id, plan, set } : { id, shared, set });
   });
 }
+
+// Préparation des accélérogrammes en fond : plans voulus (clé → plan) et avancement
+let wanted = new Map();
+let progress = { done: 0, total: 0 };
+const prepared = new Set(); // « clé|jeu » déjà générés (gardés en mémoire par leur tâche de fond)
+
+/**
+ * Prépare en fond les accélérogrammes des plans donnés (signalPlan de transient.js), dès la saisie du
+ * séisme : chaque jeu est généré par la tâche de fond qui le calculera (même répartition que runSets),
+ * qui le garde en mémoire. Un nouvel appel remplace le précédent : les jeux pas encore commencés d'un
+ * plan qui n'est plus voulu sont abandonnés. Aucun effet sur la page, qui reste disponible.
+ * @param plans liste de plans
+ * @param onChange (jeux prêts, total) à chaque jeu terminé
+ */
+export function prepareSignals(plans, onChange) {
+  wanted = new Map(plans.map((p) => [p.key, p]));
+  const todo = [];
+  for (const p of plans) for (let s = 0; s < p.count; s++) todo.push({ p, s });
+  const run = { done: todo.filter(({ p, s }) => prepared.has(`${p.key}|${s}`)).length, total: todo.length };
+  progress = run;
+  onChange?.(run.done, run.total);
+  if (run.done === run.total) return;
+  let pool;
+  try {
+    pool = open();
+  } catch {
+    return; // tâches de fond indisponibles : les signaux seront générés au calcul
+  }
+  for (const { p, s } of todo) {
+    const id = `${p.key}|${s}`;
+    if (prepared.has(id)) continue;
+    const slot = pool[s % pool.length];
+    slot.tail = slot.tail
+      .catch(() => {})
+      .then(() => {
+        // plan abandonné entre-temps (séisme modifié) : jeu sauté
+        if (!wanted.has(p.key) || prepared.has(id)) return;
+        return call(slot, null, s, p).then(() => {
+          prepared.add(id);
+          if (progress === run) onChange?.(++run.done, run.total);
+        });
+      })
+      .catch(() => {});
+  }
+}
+
+/** Avancement de la dernière préparation : { done, total }. */
+export const signalProgress = () => progress;
 
 /**
  * Calcule les jeux en attente d'un calcul temporel (analysis.js, option `history`) et range leurs

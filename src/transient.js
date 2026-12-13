@@ -30,7 +30,7 @@
 import { FeSystem } from './fem/system.js';
 import { buildContacts, branch, contactForce, contactStatus, zoneOf } from './fem/contact.js';
 import { reducedBasis, integrate } from './fem/transient.js';
-import { accelerogramSets } from './fem/accelerogram.js';
+import { accelerogramSets, usefulBandStart } from './fem/accelerogram.js';
 import { spectrumAt, zpa } from './fem/spectral.js';
 import { spectrumFor, dampingOf } from './loads/seismic.js';
 import { pack, unpack } from './loads/common.js';
@@ -154,6 +154,48 @@ export function responseExtremes(hist, steps, nr, data, unique, lo, hi) {
 const targetOf = (sp, interp) => (f) => sp.factor * spectrumAt(sp.points, f, interp);
 
 /**
+ * Données des accélérogrammes d'un cas sismique : elles ne dépendent que du cas (spectres,
+ * interpolation, amortissement, coupure) et du nombre de jeux, jamais de la tuyauterie. Les mêmes
+ * signaux servent donc tant que le séisme n'est pas modifié, et peuvent être préparés dès sa saisie
+ * (comme dans la pratique industrielle, où les accélérogrammes sont une donnée d'entrée).
+ *  - bande générée : de la plus basse fréquence des spectres (0,1 Hz au moins) à la coupure (au moins
+ *    33 Hz si les spectres vont jusque-là) ; pas de temps d'un dixième de la plus courte période ;
+ *  - bande utile, par direction : déduite de la forme du spectre (usefulBandStart).
+ * @param vertical axe vertical du projet ('X', 'Y' ou 'Z')
+ * @returns {{ spectra, dirs, interp, damping, fMin, fMax, fKeep, duration, dtGen, count, key }}
+ */
+export function signalPlan(lc, { vertical = 'Z', settings = {}, count = null } = {}) {
+  const spectra = {};
+  for (const d of DIRS) {
+    const sp = spectrumFor(lc, d, vertical);
+    const k = +(sp?.factor ?? 0);
+    if (!sp || !k || !sp.points?.length) continue;
+    spectra[d] = { factor: k, points: sp.points.map((q) => [+q[0], +q[1]]) };
+  }
+  const dirs = DIRS.filter((d) => spectra[d]);
+  if (!dirs.length) throw new Error(`Séisme « ${lc.label} » : aucun spectre défini.`);
+  const cutoff = +lc.cutoff > 0 ? +lc.cutoff : 33;
+  const first = (d) => Math.min(...spectra[d].points.map((q) => q[0]).filter((f) => f > 0));
+  const lastF = Math.max(...dirs.map((d) => Math.max(...spectra[d].points.map((q) => q[0]))));
+  const fMin = Math.max(0.1, Math.min(...dirs.map(first)));
+  const fMax = Math.max(cutoff, Math.min(33, lastF));
+  const fKeep = Object.fromEntries(dirs.map((d) => [d, usefulBandStart(targetOf(spectra[d], lc.interp), fMin, fMax)]));
+  const dtGen = TRANSIENT.duration / Math.ceil(TRANSIENT.duration * TRANSIENT.stepsPerPeriod * fMax);
+  const damping = { dampingLaw: lc.dampingLaw, damping: lc.damping, dampLow: lc.dampLow, dampHigh: lc.dampHigh, fLow: lc.fLow, fHigh: lc.fHigh };
+  const n = count ?? accelerogramCount(settings);
+  return { spectra, dirs, interp: lc.interp, damping, fMin, fMax, fKeep, duration: TRANSIENT.duration, dtGen, count: n, key: JSON.stringify([spectra, lc.interp ?? null, damping, fMin, fMax, fKeep, dtGen, n]) };
+}
+
+/** Accélérogrammes du jeu s d'un plan (signalPlan ou données partagées d'un calcul) : mis en mémoire. */
+export function planSet(plan, s) {
+  const { spectra, interp, damping, fMin, fMax, fKeep, duration, dtGen } = plan;
+  const targets = Object.fromEntries(Object.entries(spectra).map(([d, sp]) => [d, targetOf(sp, interp)]));
+  // les spectres sont définis à l'amortissement du cas : les accélérogrammes y sont comparés au même
+  const xiSpec = damping.dampingLaw === 'variable' ? (f) => dampingOf(damping, f) : dampingOf(damping, 1);
+  return accelerogramSets({ spectra: targets, count: s + 1, first: s, fMin, fMax, fKeep, xi: xiSpec, duration, dt: dtGen, key: [spectra, interp ?? null, damping] })[0];
+}
+
+/**
  * Modèle réduit d'un cas sismique temporel.
  * @param ctx       { model, mesh, sys } du calcul en cours
  * @param lc        cas de charge sismique (spectres, coupure, amortissement)
@@ -174,16 +216,9 @@ export function prepareTimeHistory(ctx, lc, { nonlinear = null, factor = 1, opti
   // options.basisCutoff (essais) : modes retenus au-delà de la coupure, sans changer le chargement
   const basisCutoff = options.basisCutoff ?? cutoff;
 
-  // --- spectres cibles (g) et directions excitées
-  const spectra = {};
-  for (const d of DIRS) {
-    const sp = spectrumFor(lc, d, vertical);
-    const k = +(sp?.factor ?? 0);
-    if (!sp || !k || !sp.points?.length) continue;
-    spectra[d] = { factor: k, points: sp.points.map((q) => [+q[0], +q[1]]) };
-  }
-  const dirs = DIRS.filter((d) => spectra[d]);
-  if (!dirs.length) throw new Error(`Séisme « ${lc.label} » : aucun spectre défini.`);
+  // --- spectres cibles (g), directions excitées et accélérogrammes : propres au cas, pas à la tuyauterie
+  const plan = signalPlan(lc, { vertical, count });
+  const { spectra, dirs } = plan;
 
   // --- supports : linéaires et dispositifs auto-bloquants d'un côté, contacts de l'autre
   const { contacts: all, baseSprings } = buildContacts(mesh);
@@ -300,16 +335,8 @@ export function prepareTimeHistory(ctx, lc, { nonlinear = null, factor = 1, opti
   };
   const bases = groups.map(reduce);
 
-  // --- accélérogrammes : contenu fréquentiel étendu jusqu'à la coupure (au moins 33 Hz si les
-  // spectres vont jusque-là), pas de temps d'un dixième de la plus courte période
-  const first = (d) => Math.min(...spectra[d].points.map((q) => q[0]).filter((f) => f > 0));
-  const lastF = Math.max(...dirs.map((d) => Math.max(...spectra[d].points.map((q) => q[0]))));
-  const fMin = Math.max(0.1, Math.min(...dirs.map(first), ...bases.map((b) => 0.5 * b.f1)));
-  const fMax = Math.max(cutoff, Math.min(33, lastF));
-  // bande utile : à partir de la moitié de la première fréquence propre (EN 1998-1 : jusqu'à deux fois
-  // la première période). En dessous, le dépassement du spectre par les signaux n'est pas compté.
-  const fKeep = Math.max(fMin, Math.min(...bases.map((b) => 0.5 * b.f1)));
-  const dtGen = TRANSIENT.duration / Math.ceil(TRANSIENT.duration * TRANSIENT.stepsPerPeriod * fMax);
+  // --- accélérogrammes (signalPlan) : bande et pas de temps fixés par le cas sismique seul
+  const { fMin, fMax, fKeep, dtGen } = plan;
   // pas d'intégration : celui des accélérogrammes, ou plus fin (étude de convergence)
   const steps = Math.round(TRANSIENT.duration / dtGen) * Math.max(1, Math.round((options.stepsPerPeriod ?? TRANSIENT.stepsPerPeriod) / TRANSIENT.stepsPerPeriod));
   const dt = TRANSIENT.duration / steps;
@@ -320,8 +347,8 @@ export function prepareTimeHistory(ctx, lc, { nonlinear = null, factor = 1, opti
 
   const shared = {
     spectra,
-    interp: lc.interp,
-    damping: { dampingLaw: lc.dampingLaw, damping: lc.damping, dampLow: lc.dampLow, dampHigh: lc.dampHigh, fLow: lc.fLow, fHigh: lc.fHigh },
+    interp: plan.interp,
+    damping: plan.damping,
     fMin,
     fMax,
     fKeep,
@@ -375,6 +402,13 @@ export function prepareTimeHistory(ctx, lc, { nonlinear = null, factor = 1, opti
         // plus grand dépassement du spectre demandé : sur la bande utile, et sur toute la bande contrôlée
         const top = checks.reduce((a, c) => (!a || c.max > a.max ? c : a), null);
         const topAll = checks.reduce((a, c) => (!a || c.maxAll > a.maxAll ? c : a), null);
+        // dépassement là où la tuyauterie répond : à partir de la moitié de sa première fréquence propre
+        const from = Math.max(fKeep[d] ?? fMin, 0.5 * Math.min(...bases.map((b) => b.f1)));
+        let pipeMax = 0, pipeAt = null;
+        for (const c of checks) {
+          if (!c.ratios) continue;
+          for (let j = 0; j < c.ratios.length; j++) if (c.freqs[j] >= from * (1 - 1e-6) && c.ratios[j] > pipeMax) (pipeMax = c.ratios[j]), (pipeAt = c.freqs[j]);
+        }
         return [
           d,
           {
@@ -390,6 +424,9 @@ export function prepareTimeHistory(ctx, lc, { nonlinear = null, factor = 1, opti
             ratioMaxAll: topAll?.maxAll ?? null,
             ratioAtAll: topAll?.fAtMaxAll ?? null,
             ratioRun: Math.max(0, ...checks.map((c) => c.run)),
+            ratioMaxPiping: pipeAt != null ? pipeMax : null,
+            ratioAtPiping: pipeAt,
+            pipingFrom: from,
           },
         ];
       }),
@@ -450,7 +487,10 @@ export function prepareTimeHistory(ctx, lc, { nonlinear = null, factor = 1, opti
         dt,
         steps,
         band: [fMin, fMax],
-        useful: [fKeep, fMax],
+        useful: [Math.min(...dirs.map((d) => fKeep[d])), fMax],
+        usefulByDir: { ...fKeep },
+        // première fréquence propre (états de départ) : sous la bande des signaux, ce mode est peu excité
+        f1: Math.min(...bases.map((b) => b.f1)),
         correlation: Math.max(0, ...list.map((r) => r.correlation)),
         states: starts.map((st) => st.names),
         contacts: contacts.map((c, k) => ({
@@ -528,14 +568,11 @@ function frameRecorder(m, nc, gap) {
  * @param s      numéro du jeu (0, 1, 2…)
  */
 export function runSet(shared, s) {
-  const { spectra, interp, damping, fMin, fMax, fKeep, duration, dtGen, dt, steps, scale, substeps, alpha, responses, bases } = shared;
+  const { spectra, dt, steps, scale, substeps, alpha, responses, bases } = shared;
   const recording = shared.record && s === 0;
-  const targets = Object.fromEntries(Object.entries(spectra).map(([d, sp]) => [d, targetOf(sp, interp)]));
-  // les spectres sont définis à l'amortissement du cas : les accélérogrammes y sont comparés au même
-  const xiSpec = damping.dampingLaw === 'variable' ? (f) => dampingOf(damping, f) : dampingOf(damping, 1);
   const clock = () => globalThis.performance?.now() ?? Date.now();
   const t0 = clock();
-  const set = accelerogramSets({ spectra: targets, count: s + 1, first: s, fMin, fMax, fKeep, xi: xiSpec, duration, dt: dtGen, key: [spectra, interp ?? null, damping] })[0];
+  const set = planSet(shared, s);
   const t1 = clock();
   const acc = DIRS.map((d) => (set[d] ? resample(set[d], steps, dt, scale) : null));
   const nc = bases[0].contacts.length;
@@ -597,7 +634,7 @@ export function runSet(shared, s) {
   out.checks = Object.fromEntries(
     Object.keys(spectra).map((d) => {
       const c = set[d].check;
-      return [d, { min: c.min, max: c.max, mean: c.mean, fAtMax: c.fAtMax, maxAll: c.maxAll, fAtMaxAll: c.fAtMaxAll, run: c.run, attempts: c.attempts, pga: set[d].pga }];
+      return [d, { min: c.min, max: c.max, mean: c.mean, fAtMax: c.fAtMax, maxAll: c.maxAll, fAtMaxAll: c.fAtMaxAll, run: c.run, attempts: c.attempts, pga: set[d].pga, freqs: c.freqs, ratios: c.ratios }];
     }),
   );
   out.correlation = set.correlation;
