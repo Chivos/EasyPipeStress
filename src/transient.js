@@ -32,7 +32,7 @@ import { buildContacts, branch, contactForce, contactStatus, zoneOf } from './fe
 import { reducedBasis, integrate } from './fem/transient.js';
 import { accelerogramSets, usefulBandStart, targetPsd, logFrequencies, PSD } from './fem/accelerogram.js';
 import { spectrumAt, zpa } from './fem/spectral.js';
-import { spectrumFor, dampingOf } from './loads/seismic.js';
+import { spectrumFor, dampingOf, dynamicMesh } from './loads/seismic.js';
 import { pack, unpack } from './loads/common.js';
 import { G_STD } from './core/units.js';
 import { RIGID_T } from './components/support.js';
@@ -266,6 +266,8 @@ export function planSet(plan, s) {
  */
 export function prepareTimeHistory(ctx, lc, { nonlinear = null, factor = 1, options = {}, record = false } = {}) {
   const { mesh, model } = ctx;
+  // modes de la base réduite au module à froid (défaut) ou à chaud (réglage modalModulus)
+  const dynMesh = dynamicMesh(model, mesh);
   const shear = ctx.sys.shear;
   const vertical = DIRS[mesh.up.indexOf(1)];
   const cutoff = +lc.cutoff > 0 ? +lc.cutoff : 33;
@@ -322,7 +324,7 @@ export function prepareTimeHistory(ctx, lc, { nonlinear = null, factor = 1, opti
     const closed = contacts.map((c, k) => ({ node: c.node, rot: false, dir: c.dir, k: g.k0[k], support: c.support })).filter((sp) => sp.k > 0);
     let sysB;
     try {
-      sysB = new FeSystem({ ...mesh, springs: [...baseSprings, ...fixed, ...snubbers, ...closed] }, { shear, dynamic: true });
+      sysB = new FeSystem({ ...dynMesh, springs: [...baseSprings, ...fixed, ...snubbers, ...closed] }, { shear, dynamic: true });
     } catch (err) {
       throw new Error(`Solveur temporel : la tuyauterie n'est pas retenue dans son état de départ (${g.starts.flatMap((st) => st.names).join(', ') || 'montage'}). ${err.message}`);
     }

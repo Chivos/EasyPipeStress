@@ -46,7 +46,8 @@ French.
 
 **Linear solver (default).** Static analysis of weight (pipe, fluid,
 insulation), pressure (end-cap effect) and thermal expansion (with imposed
-displacements of nozzles); modal analysis with Sturm check; seismic analysis by
+displacements of nozzles); modal analysis with Sturm check, at the cold modulus
+or, as a project option, at the hot modulus of each pipe; seismic analysis by
 response spectrum (CQC or SRSS modal combination, missing mass, SRSS or
 100-40-40 directional combination, one horizontal spectrum shared by both
 horizontal directions or one spectrum per direction, B, C, D levels with their
@@ -120,12 +121,13 @@ Hovgaard problem (Code_Aster SSLL101 and SDLX02), NUREG/CR-1677 problems 1, 2
 and 5, NUREG/CR-6645 BM3 line, ASME B31.3 Appendix S example 2, thin elbow
 modes (SDLL14).
 
-`npm test` runs 184 automated tests:
+`npm test` runs 193 automated tests:
 
 - **Linear solver** against analytical solutions (cantilever, restrained
   thermal force, free expansion, natural frequencies, flat-spectrum
-  oscillator, missing mass, CQC coefficients, bend factors) and against the
-  published benchmarks above.
+  oscillator, missing mass, CQC coefficients, bend factors), the Code_Aster
+  straight pipe case SSLL106 (end loads, gravity, free expansion, natural
+  frequencies) and the published benchmarks above.
 - **Nonlinear static solver** against analytical contact and friction solutions;
   three cases with gaps, lift-off and friction were also compared, value by
   value, with an established commercial piping program (same contact states;
@@ -231,7 +233,8 @@ conformité de l'implémentation du RCC-M au texte est suivie dans
 **Solveur linéaire (par défaut).** Statique du poids (tube, fluide,
 calorifuge), de la pression (effet de fond) et de la dilatation thermique
 (déplacements imposés de piquages compris) ; analyse modale avec contrôle de
-Sturm ; séisme par spectre de réponse (combinaison modale CQC ou SRSS, masse
+Sturm, au module à froid ou, en option du projet, au module à chaud de chaque
+tube ; séisme par spectre de réponse (combinaison modale CQC ou SRSS, masse
 manquante, combinaison directionnelle SRSS ou 100-40-40, spectre horizontal
 commun aux deux directions horizontales ou un spectre par direction, niveaux
 B, C, D avec leur coefficient) ou par méthode statique équivalente. Les
@@ -307,12 +310,13 @@ auto-bloquants) et cas de validation publiés : problème de Hovgaard
 du NUREG/CR-6645, exemple 2 de l'annexe S de l'ASME B31.3, modes d'un coude
 mince (SDLL14).
 
-`npm test` exécute 184 tests automatiques :
+`npm test` exécute 193 tests automatiques :
 
 - **Solveur linéaire** : solutions analytiques (console, effort thermique
   bridé, dilatation libre, fréquences propres, oscillateur sous spectre plat,
-  masse manquante, coefficients CQC, facteurs de coude) et cas publiés
-  ci-dessus.
+  masse manquante, coefficients CQC, facteurs de coude), cas du tuyau droit
+  SSLL106 de Code_Aster (efforts en bout, pesanteur, dilatation libre,
+  fréquences propres) et cas publiés ci-dessus.
 - **Solveur non linéaire statique** : solutions analytiques de contact et de
   frottement ; trois cas à jeux, décollement et frottement ont aussi été
   comparés, valeur par valeur, à un logiciel de calcul de tuyauteries établi

@@ -20,16 +20,15 @@ faire), **évolution** (travail non commencé).
   avertissement signale déjà une coupure placée dans la zone amplifiée du
   spectre.
 
-### 2. Module d'élasticité : modal et séisme — à décider, sans modification pour le moment
+### 2. Module d'élasticité : modal et séisme — réglé (option du projet, à froid par défaut)
 
-Le module à chaud est traité chargement par chargement. Seuls le modal et le
-séisme restent ouverts.
+Le module à chaud est traité chargement par chargement.
 
 | Chargement | Module utilisé | État |
 |---|---|---|
 | Dilatation thermique | à chaud par défaut, option du projet pour revenir à froid ; contraintes ramenées à l'équivalent froid selon le code | **réglé** (PR #43) |
 | Poids propre | à froid | peu d'enjeu : la répartition des efforts dépend très peu du module ; seules les flèches augmenteraient de E_c/E_h |
-| Analyse modale, séisme | à froid, sans option | **ouvert** |
+| Analyse modale, séisme | à froid par défaut, option du projet pour passer à chaud | **réglé** (option « Module d'Young des modes propres et du séisme ») |
 
 - **Question** : ajouter une option « module à chaud pour le modal et le
   séisme » ?
@@ -50,9 +49,18 @@ séisme restent ouverts.
   constat ci-dessus.
 - **Proposition** : option du projet décochée par défaut, pour ne pas modifier
   les cas validés.
-- **Décision** : aucune modification pour le moment ; le modal et le séisme
-  restent au module à froid. L'option reste à décider : elle demanderait, côté
-  PIPESTRESS, un cas de référence à la température de service sur la carte FREQ.
+- **Décision** : option du projet « Module d'Young des modes propres et du
+  séisme », à froid par défaut (les cas validés ne bougent pas). À chaud, la
+  raideur des analyses dynamiques (modes propres, séisme spectral, statique
+  équivalent, base modale du solveur temporel) prend le module Eh à la
+  température de chaque tube ; les masses ne changent pas (THEORIE § 6.1).
+- **Effet mesuré sur les exemples** : première fréquence 2 à 5 % plus basse
+  (8,14 → 7,78 Hz sur la ligne DN150) ; efforts sismiques aux supports de −4 %
+  à +7 %, selon la position des modes sur le spectre. Les cas de validation à
+  température ambiante ne changent pas.
+- **À faire** : comparaison avec PIPESTRESS au module à chaud, en désignant
+  sur la carte FREQ (champ RF) un cas de référence à la température de service
+  (voir § 3 quater).
 
 ### 3. Mouvements sismiques différentiels d'ancrages — évolution
 
@@ -115,6 +123,35 @@ Points ouverts, à trancher à l'usage :
      saisie du séisme. Le dépassement est jugé, au calcul, à partir de la
      moitié de la première fréquence propre de chaque état de départ.
 
+8. **Sujets à traiter sur les accélérogrammes** (détail, état et méthode de
+   chaque point : `docs/validation/pistes-solveur-temporel.md`, § 3.8 et 3.9) :
+   - **correction par ondelettes** (Lilhanand et Tseng, Abrahamson) : ajouter
+     dans la phase forte de petites ondelettes là où l'énergie manque. Elle
+     permettrait de tenir la densité spectrale signal par signal (calcul à un
+     seul jeu) et de garantir le dépassement de 30 % au plus, aujourd'hui visé
+     seulement ;
+   - **import d'accélérogrammes** (fichier temps / accélération par direction),
+     avec la fiche de compatibilité au spectre : pour suivre une chaîne
+     industrielle où les signaux viennent du génie civil, pour les spectres de
+     plancher que les signaux artificiels ne peuvent pas suivre (cas BM3), et
+     pour comparer avec un autre logiciel sur les mêmes signaux ;
+   - **export des signaux générés**, avec leur fiche de contrôle ;
+   - **amortissement de l'ajustement** séparé de celui de la tuyauterie
+     (spectre donné à 5 %, calcul à 2 % par exemple) ;
+   - **borne haute de la comparaison au spectre** portée à 50 Hz (SRP) au lieu
+     de la coupure du cas ;
+   - **filtre passe-haut** contre la dérive du déplacement en cours de signal ;
+   - **richesse en fréquences** à faible amortissement (critère de Levy :
+     harmoniques assez serrées au-dessous de 1 à 2 Hz pour ξ de 1 à 2 %) ;
+   - **règle de la bande utile** (facteur 1/3, pente plus raide que f²) à
+     valider sur d'autres formes de spectres ;
+   - **spectre inadmissible signalé dès la saisie** (palier très au-dessus de
+     l'accélération à période nulle, front raide) ;
+   - reprises possibles de **GENE_ACCE_SEISME** (Code_Aster) : densité de
+     départ par la formule de Vanmarcke, modulation calée sur la durée de phase
+     forte, contenu en fréquence évolutif, choix de l'itération sur trois
+     critères, signaux différents par ancrage.
+
 ### 3 ter. Cumul CQC et masse manquante : écart avec PIPESTRESS — à vérifier
 
 Sur le cas « NL-COLLECTEUR » (cumul CQC des modes, correction de masse
@@ -135,6 +172,20 @@ seuls modes voisins, Rosenblueth) ne retrouve toutes les valeurs. Détail dans
   solutions rigides (cas 901 à 939), pour comparer terme à terme ;
 - `BL=3` sur la carte `TITL`, à cette occasion : poids réparti en statique,
   comme l'application, ce qui supprime l'écart de discrétisation sur le poids.
+
+### 3 quater. Comparaisons à faire avec PIPESTRESS — à faire
+
+Points à comparer avec le logiciel de référence dès qu'un jeu de données
+adapté est disponible :
+
+1. **Solveur temporel** (méthode ADAMOS de PIPESTRESS) : une tuyauterie avec
+   jeux et supports à contact, les mêmes accélérogrammes des deux côtés. Le
+   préalable côté application est l'import d'accélérogrammes (§ 3 bis, point 8).
+2. **Modes propres et séisme au module à chaud** (§ 2) : carte FREQ avec
+   `RF` désignant un cas à la température de service, comparé à l'option
+   « à chaud » de l'application.
+3. **Cumul CQC et masse manquante** (§ 3 ter) : relance de `nl-collecteur.fre`
+   avec `BT=5.` et `GC=1`.
 
 ## Codes de vérification
 
@@ -378,7 +429,13 @@ gênant.
 
 ### 13. Cas de la littérature à ajouter — évolution
 
-NUREG/CR-1677 problèmes 3, 5 et 7 ; cas Code_Aster SSLL106.
+NUREG/CR-1677 problèmes 3, 5 et 7.
+
+Fait : cas Code_Aster SSLL106 (tuyau droit oblique encastré, V3.01.106), en
+validation interne (`tests/aster-ssll106.test.mjs`) : six efforts en bout,
+pesanteur, dilatation libre et fréquences propres, à 10⁻⁴ près des formules
+pour les déplacements et à 0,3 % pour les fréquences. Le mode de torsion du
+document (157 Hz) n'existe pas dans l'application : voir § 13 bis.
 
 Le manuel de vérification de ROHR2 (rév. 1.7) reprend plusieurs de ces cas avec
 leurs fichiers de données. Faits : problèmes 2 (structure à quatre pieds) et 5
@@ -403,3 +460,18 @@ Hors de portée aujourd'hui : regroupement des modes voisins à 10 % (problème
 d'appuis indépendants (volume 2, variantes b et c), étendue entre deux cas
 d'exploitation (ASME B31.3, annexe S, exemple 3), charges réparties et profilés
 (cas de Timoshenko).
+### 13 bis. Inertie de rotation des masses — à décider
+
+Les masses sont concentrées aux nœuds en translation seulement, sans inertie
+de rotation (pratique des logiciels de tuyauterie ; THEORIE § 6.1). Sur le cas
+SSLL106, les modes de flexion et de traction concordent avec la référence,
+mais le mode de torsion du tuyau (157 Hz) n'existe pas. Pour une tuyauterie,
+l'inertie de torsion du tube est faible et ces modes sont hors de la bande
+sismique ; elle compte davantage pour les robinets à gros actionneur décalé de
+l'axe, aujourd'hui représentés par une masse ponctuelle.
+
+- **Question** : ajouter l'inertie de rotation (tube, et robinets avec
+  excentricité de l'actionneur) ?
+- **Enjeu** : les fréquences et réponses sismiques de tous les modèles
+  bougeraient un peu ; à faire en option, ou avec comparaison sur les exemples.
+
