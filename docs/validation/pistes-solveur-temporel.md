@@ -176,10 +176,12 @@ Critères et méthode comparés à l'USNRC SRP 3.7.1 révision 4, à Levy et Wil
 (1976) et à Nie, Xu et Braverman (2015) : THEORIE § 8.1 et 8.7. Restent à faire :
 
 - Contrôle de densité spectrale de puissance (SRP 3.7.1 annexe B) : fait
-  (THEORIE § 8.1). Reste à le tenir dans tous les cas : sur les exemples, il
-  échoue de peu pour un signal sur quinze (collecteur) et nettement pour les
-  spectres non suivables. Pistes : plus de tirages ciblés sur le signal en
-  défaut, ou correction des creux dans le domaine temporel (ondelettes).
+  (THEORIE § 8.1), sur la moyenne des jeux (option 2) ; tenu sur les exemples
+  sauf la ligne BM3 (spectre de plancher non suivable : relève de l'import d'un
+  accélérogramme). Pour le tenir signal par signal (calcul à un seul jeu) :
+  correction des creux dans le domaine temporel par ondelettes (même outil que
+  le dépassement de 30 % garanti), ou phase forte allongée (estimation moins
+  dispersée, intégration plus longue).
 - Le générateur n'a été comparé à aucun autre (SIMQKE, GENE_ACCE_SEISME de
   Code_Aster, voir § 3.9). Une comparaison signal à signal n'aurait pas de sens
   (phases tirées au hasard) ; on peut comparer les critères et les
@@ -204,7 +206,7 @@ décembre 2026 ; tableau de comparaison dans THEORIE § 8.1) :
 
 | Écart | Aujourd'hui | Amélioration à faire |
 |---|---|---|
-| Densité spectrale de puissance (SRP, annexe B) | contrôlée (0,3 à 24 Hz), visée par le générateur, signalée si elle n'est pas tenue | la tenir dans tous les cas (premier point ci-dessus) |
+| Densité spectrale de puissance (SRP, annexe B) | contrôlée (0,3 à 24 Hz) sur la moyenne des jeux, visée signal par signal par le générateur, signalée si elle n'est pas tenue | la tenir signal par signal, et pour les spectres non suivables (premier point ci-dessus) |
 | Nombre de jeux (SRP, option 2) | fait : 5 par défaut, avertissement sous 4 (linéaire) ou 5 (contacts) | — |
 | Amortissement de l'ajustement (SRP, approche 2 : 5 %) | spectre saisi supposé à l'amortissement du cas | séparer « amortissement du spectre saisi » et « amortissement de la tuyauterie » (QUESTIONS 3 bis, point 7) |
 | Dépassement de 30 % au plus (SRP, approche 2, d) | valeur visée, avertissement si le spectre ne peut pas être suivi | correction locale par ondelettes (point « Ajustement plus fin » ci-dessus) pour le garantir quand le spectre est suivable |

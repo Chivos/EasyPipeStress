@@ -638,7 +638,7 @@ export function timeHistorySummary(r, c) {
     fmt(v.zpa, 3),
     fmt(v.pga, 3),
     `${fmt(v.ratioMin, 2)} / ${fmt(v.ratioMean, 2)} / ${fmt(v.ratioMax, 2)}${v.ratioMax > MATCH.maxRatio + 0.005 && v.ratioAt ? ` (vers ${hz(v.ratioAt)})` : ''}`,
-    v.psdMin != null ? `${fmt(v.psdMin, 2)}${v.psdMin < PSD.ratio ? ` (vers ${hz(v.psdAt)})` : ''}` : '—',
+    v.psdMean != null ? `${fmt(v.psdMean, 2)}${v.psdMean < PSD.ratio ? ` (vers ${hz(v.psdMeanAt)})` : ''} — pire signal ${fmt(v.psdMin, 2)}` : '—',
   ]);
   // sous la bande utile (déduite de la forme du spectre), le spectre demandé peut être très dépassé :
   // il y décroît plus vite qu'un signal ne peut le suivre ; signalé à part
@@ -657,11 +657,11 @@ export function timeHistorySummary(r, c) {
     title: `Séisme ${c.id} — calcul temporel`,
     text,
     base,
-    directionHead: ['Dir.', 'Masse modale', 'ZPA (g)', 'Max. (g)', 'Spectre obtenu / demandé', 'Densité / cible (min.)'],
+    directionHead: ['Dir.', 'Masse modale', 'ZPA (g)', 'Max. (g)', 'Spectre obtenu / demandé', 'Densité / cible (min., moyenne des jeux)'],
     directionNote:
       `ZPA : accélération à période nulle du spectre demandé. Max. : plus grande accélération des signaux. Spectre obtenu / demandé : spectre de réponse des signaux rapporté au spectre demandé (minimum / moyenne / maximum), contrôlé sur 100 fréquences par décade ; ` +
       `le spectre des signaux n’est jamais plus de 10 % sous le spectre demandé, ni sous lui sur plus de ${MATCH.window - 1} fréquences de suite.${bandNote}` +
-      ` Densité / cible : plus petit rapport de la densité spectrale de puissance des signaux (phase forte, moyenne sur ±20 % en fréquence) à une densité cible compatible avec le spectre, de ${psdBandText(i)} ; ${Math.round(100 * PSD.ratio)} % au moins demandés (USNRC SRP 3.7.1, annexe B).`,
+      ` Densité / cible : plus petit rapport de la densité spectrale de puissance des signaux (phase forte, moyenne sur ±20 % en fréquence) à une densité cible compatible avec le spectre, de ${psdBandText(i)}, pour la moyenne des jeux ; ${Math.round(100 * PSD.ratio)} % au moins demandés (USNRC SRP 3.7.1, annexe B ; avec plusieurs jeux, le critère porte sur leur moyenne, option 2). Le pire signal est donné pour information.`,
     directions,
     contactHead: ['Support', 'Contact', 'Au départ', 'Changements d’état', 'Effort max. (statique + séisme)'],
     contacts,

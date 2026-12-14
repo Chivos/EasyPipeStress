@@ -103,8 +103,9 @@ Points ouverts, à trancher à l'usage :
    d'intérêt. Comparaison point par point : THEORIE § 8.1. Écarts à trancher :
    - fait : **nombre de jeux** (5 par défaut, avertissement en dessous du
      minimum du SRP) et **densité spectrale de puissance** (contrôle de
-     l'annexe B, visé par le générateur, signalé s'il n'est pas tenu ;
-     THEORIE § 8.1) ;
+     l'annexe B sur la moyenne des jeux, comme le SRP l'admet avec plusieurs
+     jeux ; visé signal par signal par le générateur, signalé s'il n'est pas
+     tenu ; THEORIE § 8.1) ;
    - **amortissement** : le SRP ajuste les signaux au spectre à 5 % puis
      calcule la structure avec son amortissement ; l'application ajuste au
      spectre saisi, supposé donné à l'amortissement du cas. Séparer les deux

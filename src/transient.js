@@ -168,6 +168,23 @@ export function responseExtremes(hist, steps, nr, data, unique, lo, hi) {
   }
 }
 
+/**
+ * Densité spectrale des signaux d'une direction, tous jeux : moyenne des profils (critère) et pire signal.
+ * @returns {{ psdMean, psdMeanAt, psdMin, psdAt, psdSets }} rapports à la densité cible ; null si non contrôlée
+ */
+function psdSummary(checks) {
+  const list = checks.filter((c) => c.psd?.ratios);
+  if (!list.length) return { psdMean: null, psdMeanAt: null, psdMin: null, psdAt: null, psdSets: 0 };
+  const { freqs } = list[0].psd;
+  let mean = Infinity, at = null;
+  for (let j = 0; j < freqs.length; j++) {
+    const v = list.reduce((s, c) => s + c.psd.ratios[j], 0) / list.length;
+    if (v < mean) (mean = v), (at = freqs[j]);
+  }
+  const worst = list.reduce((a, c) => (!a || c.psd.min < a.min ? c.psd : a), null);
+  return { psdMean: mean, psdMeanAt: at, psdMin: worst.min, psdAt: worst.fAtMin, psdSets: list.length };
+}
+
 /** Spectre cible (g) d'une direction, à partir de ses données : (f) → accélération. */
 const targetOf = (sp, interp) => (f) => sp.factor * spectrumAt(sp.points, f, interp);
 
@@ -467,8 +484,9 @@ export function prepareTimeHistory(ctx, lc, { nonlinear = null, factor = 1, opti
             ratioAtAll: topAll?.fAtMaxAll ?? null,
             ratioRun: Math.max(0, ...checks.map((c) => c.run)),
             // densité spectrale : plus petit rapport à la densité cible, tous jeux confondus (SRP 3.7.1, annexe B)
-            psdMin: checks.some((c) => c.psd) ? Math.min(...checks.filter((c) => c.psd).map((c) => c.psd.min)) : null,
-            psdAt: checks.filter((c) => c.psd).reduce((a, c) => (!a || c.psd.min < a.min ? c.psd : a), null)?.fAtMin ?? null,
+            // (critère : moyenne des jeux, que l'USNRC SRP 3.7.1 admet avec plusieurs jeux — option 2 ;
+            // le pire signal est donné pour information)
+            ...psdSummary(checks),
             psdBand: plan.psdBand[d] ?? null,
             ratioMaxPiping: pipeAt != null ? pipeMax : null,
             ratioAtPiping: pipeAt,

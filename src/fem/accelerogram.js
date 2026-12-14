@@ -612,9 +612,9 @@ export function psdProfile(acc, dt, psd, freqs, scale = 1) {
 
 /**
  * Contrôle de densité d'un accélérogramme (g) par rapport à une densité cible (targetPsd).
- * @returns {{ min, fAtMin, below, points, fLo, fHi, duration }} min : plus petit rapport densité du
- *          signal (moyennée sur ±20 %) / densité cible entre fLo et fHi ; below : part des fréquences
- *          contrôlées sous 70 % ; duration : durée de phase forte T_D (s)
+ * @returns {{ min, fAtMin, below, points, fLo, fHi, duration, freqs, ratios }} min : plus petit rapport
+ *          densité du signal (moyennée sur ±20 %) / densité cible entre fLo et fHi ; below : part des
+ *          fréquences contrôlées sous 70 % ; duration : durée de phase forte T_D (s) ; freqs, ratios : profil
  */
 export function psdCheck(acc, dt, psd, fLo, fHi) {
   const freqs = logFrequencies(fLo, fHi, PSD.perDecade);
@@ -624,5 +624,6 @@ export function psdCheck(acc, dt, psd, fLo, fHi) {
     if (r < min) (min = r), (fAtMin = freqs[j]);
     if (r < PSD.ratio) below++;
   });
-  return { min, fAtMin, below: below / freqs.length, points: freqs.length, fLo, fHi, duration };
+  // profil gardé (simple précision) : le critère porte sur la moyenne des jeux (SRP 3.7.1, option 2)
+  return { min, fAtMin, below: below / freqs.length, points: freqs.length, fLo, fHi, duration, freqs: Float32Array.from(freqs), ratios: Float32Array.from(ratios) };
 }

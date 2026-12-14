@@ -81,7 +81,8 @@ combined spectrally:
   cannot be followed that closely); they depend on the seismic input only,
   not on the piping, and are prepared in the background as soon as the
   earthquake is entered; power spectral density checked against a target
-  density compatible with the spectrum (SRP 3.7.1 Appendix B, at least 70 %);
+  density compatible with the spectrum (SRP 3.7.1 Appendix B, at least 70 %
+  for the average of the sets);
   five sets by default (warning below the SRP minimum), worst value below
   seven sets, mean from seven sets (EN 1998-1);
 - each contact support keeps its real behaviour during the earthquake
@@ -264,7 +265,8 @@ d'être cumulée spectralement :
   suivi d'aussi près) ; ils ne dépendent que du séisme, pas de la tuyauterie,
   et sont préparés en tâche de fond dès la saisie du séisme ; densité
   spectrale de puissance contrôlée par rapport à une densité cible compatible
-  avec le spectre (SRP 3.7.1 annexe B, 70 % au moins) ; cinq jeux par défaut
+  avec le spectre (SRP 3.7.1 annexe B, 70 % au moins pour la moyenne des
+  jeux) ; cinq jeux par défaut
   (avertissement sous le minimum du SRP), valeur la plus défavorable sous sept jeux,
   moyenne à partir de sept (EN 1998-1) ;
 - chaque support à contact garde son comportement réel pendant le séisme

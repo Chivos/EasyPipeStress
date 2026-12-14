@@ -361,7 +361,9 @@ test('modèle linéaire : le calcul temporel recoupe le calcul spectral', () => 
     assert.ok(v.ratioRun < MATCH.window && v.ratioMaxPiping <= MATCH.maxRatio + 1e-9 && v.ratioMax <= MATCH.maxRatio + 0.05 && v.ratioMean >= 1 - 1e-9, `${d} : ${JSON.stringify(v)}`);
     // densité spectrale de puissance : au moins 70 % de la densité cible (SRP 3.7.1, annexe B)
     // bande contrôlée : de 0,5 × 1,2 Hz jusqu'à 24 Hz au plus (annexe A), ou la fin de la zone amplifiée du spectre
-    assert.ok(v.psdMin >= 0.7 && Math.abs(v.psdBand[0] - 0.6) < 1e-9 && v.psdBand[1] > 20 && v.psdBand[1] <= 24, `${d} : densité ${v.psdMin}, bande ${v.psdBand}`);
+    // critère sur la moyenne des jeux (SRP 3.7.1, option 2) ; pire signal donné pour information
+    assert.ok(v.psdMean >= 0.7 && v.psdMean >= v.psdMin && v.psdSets === 5, `${d} : densité moyenne ${v.psdMean}, pire ${v.psdMin}`);
+    assert.ok(Math.abs(v.psdBand[0] - 0.6) < 1e-9 && v.psdBand[1] > 20 && v.psdBand[1] <= 24, `${d} : bande ${v.psdBand}`);
     assert.ok(v.ratioAt >= i.useful[0] - 1e-9 && v.ratioMaxAll >= v.ratioMax);
   }
   assert.ok(!b.warnings.some((w) => /dépasse le spectre demandé/.test(w)));

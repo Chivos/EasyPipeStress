@@ -40,12 +40,14 @@ export function seismicDiagnostics(lc, r, mesh) {
     const few = lowCountWarning(r.info.accelerograms, r.info.contacts?.length ?? 0);
     if (few) out.push(`${name} : ${few}`);
     // densité spectrale de puissance des signaux sous 70 % de la densité cible (SRP 3.7.1, annexe B)
+    // (critère porté par la moyenne des jeux, comme le SRP 3.7.1 l'admet avec plusieurs jeux)
     const thin = Object.entries(r.info.directions ?? {})
-      .filter(([, v]) => v.psdMin != null && v.psdMin < PSD.ratio)
-      .map(([d, v]) => `${d} : ${round(100 * v.psdMin, 0)} % vers ${round(v.psdAt, v.psdAt < 10 ? 1 : 0)} Hz`);
+      .filter(([, v]) => v.psdMean != null && v.psdMean < PSD.ratio)
+      .map(([d, v]) => `${d} : ${round(100 * v.psdMean, 0)} % vers ${round(v.psdMeanAt, v.psdMeanAt < 10 ? 1 : 0)} Hz`);
     if (thin.length) {
+      const n = Math.max(...Object.values(r.info.directions).map((v) => v.psdSets ?? 0));
       out.push(
-        `${name} : la densité spectrale de puissance des accélérogrammes descend sous ${Math.round(100 * PSD.ratio)} % de la densité cible (${thin.join(' ; ')}), critère de l’USNRC SRP 3.7.1 (annexe B). ` +
+        `${name} : la densité spectrale de puissance des accélérogrammes, moyenne des ${n} jeux, descend sous ${Math.round(100 * PSD.ratio)} % de la densité cible (${thin.join(' ; ')}), critère de l’USNRC SRP 3.7.1 (annexe B). ` +
           'Les signaux manquent d’énergie dans cette bande, bien que leur spectre de réponse soit conforme : la réponse des modes voisins peut être sous-estimée.',
       );
     }

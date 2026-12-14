@@ -1128,11 +1128,12 @@ Le minimum de 90 % et la moyenne figurent aussi dans l'EN 1998-1 § 3.2.3.1.2
 | Spectre à 5 % d'amortissement | à l'amortissement du cas, qui est aussi celui des modes |
 | Jamais plus de 10 % sous le spectre ; au plus 9 fréquences de suite en dessous | identique, garanti |
 | Jamais plus de 30 % au-dessus, sur la bande d'intérêt | visé sur la bande utile ; signalé quand le spectre ne peut pas être suivi |
-| En plus : densité spectrale de puissance sans creux (au moins 70 % d'une densité cible, moyennée sur ±20 %, annexe B) | contrôlée, de 0,3 Hz (ou du début de la bande utile) à 24 Hz au plus ; visée par le générateur, signalée si elle n'est pas tenue (voir ci-dessous) |
+| En plus : densité spectrale de puissance sans creux (au moins 70 % d'une densité cible, moyennée sur ±20 %, annexe B) | contrôlée, de 0,3 Hz (ou du début de la bande utile) à 24 Hz au plus, sur la moyenne des jeux (option 2) ; visée signal par signal par le générateur, signalée si elle n'est pas tenue (voir ci-dessous) |
 | Composantes indépendantes : corrélation de 0,16 au plus | identique |
 | Phase forte (5 à 75 % de l'intensité d'Arias) d'au moins 6 s | 8 à 10 s |
 | Pas de dérive du déplacement | vitesse et déplacement finaux nuls ; dérive possible en cours de signal (§ 8.7) |
 | Plusieurs jeux : 4 au moins en linéaire, davantage en non linéaire | 5 par défaut ; 3 au moins (EN 1998-1), avertissement sous 4 (linéaire) ou 5 (supports à contact) |
+| Plusieurs jeux : critères d'enveloppe (c) et (d), absence de creux d'énergie compris, vérifiables sur la moyenne des jeux | enveloppe tenue par chaque signal (plus sévère) ; densité jugée sur la moyenne des jeux |
 | Non linéaire : valeur la plus défavorable avec moins de 7 calculs, moyenne à partir de 7 ; linéaire : moyenne permise | règle des 7 calculs pour tous les modèles : identique en non linéaire, plus sévère en linéaire |
 | Avec plusieurs jeux, les critères d'enveloppe peuvent porter sur la moyenne des jeux | tenus par chaque signal : plus sévère |
 
@@ -1184,8 +1185,12 @@ passer.
 - *Densité d'un signal* : unilatérale, S₀ = 2|F|²/(2π·T_D) sur la phase forte
   (5 à 75 % de l'intensité d'Arias, extrémités adoucies), moyennée sur ±20 %
   autour de chaque fréquence.
-- *Critère* : au moins 70 % de la densité cible, de 0,3 Hz (ou du début de la
-  bande utile) à 24 Hz au plus (borne de l'annexe A), sans dépasser la fin de
+- *Critère* : la moyenne des densités des jeux, pour chaque direction, atteint
+  au moins 70 % de la densité cible. Avec plusieurs jeux (option 2), le SRP
+  3.7.1 admet de vérifier les critères (c) et (d) de l'approche 2 sur la
+  moyenne des jeux ; le pire signal est affiché pour information. Bande : de
+  0,3 Hz (ou du début de la bande utile) à 24 Hz au plus (borne de l'annexe
+  A), sans dépasser la fin de
   la zone amplifiée du spectre (où il retombe à 1,3 fois l'accélération à
   période nulle : la réponse n'y dépend plus que de l'accélération maximale),
   la moyenne sur ±20 % restant dans la bande des signaux.
@@ -1200,12 +1205,12 @@ passer.
   physique, marche brutale), le contrôle n'est pas fait pour cette direction ;
   le tableau de compatibilité l'indique par un tiret.
 
-Sur les exemples (5 jeux, soit 15 signaux par cas sismique), le contrôle est
-tenu pour six cas sur dix où il s'applique. Il échoue de peu sur le collecteur
-de validation (0,65 vers 18 Hz pour un signal), et nettement sur les spectres
-que les signaux ne peuvent pas suivre (Hovgaard, palier dix fois au-dessus de
-l'accélération à période nulle : 0,68 ; ligne BM3, spectre de plancher très
-pointu à 1 % d'amortissement : 0,50) ; un avertissement le signale.
+Sur les exemples (5 jeux), la moyenne des jeux atteint 0,78 à 1,24 fois la
+densité cible pour neuf cas sur dix où le contrôle s'applique ; le pire signal
+descend à 0,65. Seule la ligne BM3, spectre de plancher très pointu à 1 %
+d'amortissement que les signaux ne peuvent pas suivre, reste en dessous (0,61) ;
+un avertissement le signale. Sans le retirage des phases dans le générateur,
+la moyenne des jeux descendrait à 0,47 sur certains exemples : il reste utile.
 
 ### 8.2 Modèle dynamique réduit
 
@@ -1385,8 +1390,10 @@ Tests automatiques (`tests/transient.test.mjs`) :
 - Les accélérogrammes sont artificiels ; des accélérogrammes réels ou imposés
   ne peuvent pas être fournis. Le générateur n'a été comparé à aucun autre :
   seuls ses critères sont contrôlés.
-- Densité spectrale de puissance (§ 8.1) : visée par le générateur, mais pas
-  garantie ; signalée quand elle n'est pas tenue. Contrôlée jusqu'à 24 Hz au
+- Densité spectrale de puissance (§ 8.1) : jugée sur la moyenne des jeux (ce
+  que le SRP 3.7.1 admet avec plusieurs jeux) ; un signal isolé peut descendre
+  sous 70 %. Non garantie pour un spectre que les signaux ne peuvent pas suivre ;
+  signalée quand elle n'est pas tenue. Contrôlée jusqu'à 24 Hz au
   plus. Densité cible non établie pour un spectre non physique : contrôle non
   fait pour cette direction. La génération prend environ deux fois plus de
   temps (40 itérations au lieu de 20), en tâche de fond dès la saisie du
