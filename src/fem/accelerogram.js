@@ -209,17 +209,23 @@ export const MATCH = { minRatio: 0.9, meanRatio: 1.0, perDecade: 100, window: 10
  */
 export function generateAccelerogram(options) {
   let best = null;
-  for (let attempt = 0; attempt < MATCH.attempts; attempt++) {
+  const attempts = options.psd ? PSD.attempts : MATCH.attempts;
+  for (let attempt = 0; attempt < attempts; attempt++) {
     const g = drawAccelerogram({ ...options, seed: (options.seed ?? 1) + 15485863 * attempt });
-    if (!best || g.check.max < best.check.max) best = g;
+    // défaut : dépassement au-delà de la valeur visée, densité sous 70 % de la cible
+    // le spectre de réponse prime, la densité départage
+    const rs = (x) => Math.max(0, x.check.max - MATCH.maxRatio);
+    const ps = (x) => (x.check.psd ? Math.max(0, PSD.ratio - x.check.psd.min) : 0);
+    const better = (x, y) => (Math.abs(rs(x) - rs(y)) > 0.02 ? rs(x) < rs(y) : ps(x) !== ps(y) ? ps(x) < ps(y) : x.check.max < y.check.max);
+    if (!best || better(g, best)) best = g;
     best.check.attempts = attempt + 1;
-    if (g.check.max <= MATCH.maxRatio || (attempt === 0 && g.check.max > MATCH.retryBelow)) break;
+    if ((rs(g) === 0 && ps(g) === 0) || (attempt === 0 && g.check.max > MATCH.retryBelow)) break;
   }
   return best;
 }
 
 /** Un tirage : phases aléatoires, ajustement des amplitudes, mise à l'échelle, écrêtage. */
-function drawAccelerogram({ target, fMin, fMax, fKeep = fMin, xi = 0.05, duration = 20, dt, seed = 1, iterations = 20, clip = 1.1 }) {
+function drawAccelerogram({ target, fMin, fMax, fKeep = fMin, xi = 0.05, duration = 20, dt, seed = 1, psd = null, iterations = psd ? PSD.iterationsWith : 20, clip = 1.1 }) {
   const nT = Math.round(duration / dt) + 1;
   let n = 1;
   while (n < nT) n <<= 1;
@@ -294,7 +300,25 @@ function drawAccelerogram({ target, fMin, fMax, fKeep = fMin, xi = 0.05, duratio
   // la correction itérative n'est pas monotone : le meilleur signal rencontré est gardé. Meilleur :
   // sous le dépassement visé, celui dont le spectre est en moyenne le plus près de la cible (le moins
   // majoré une fois les critères de minimum tenus) ; au-dessus, celui qui dépasse le moins
-  const better = (x, y) => (x.max <= MATCH.maxRatio && y.max <= MATCH.maxRatio ? x.mean < y.mean : x.max < y.max);
+  // contrôle de densité (facultatif) : rapport minimal de la densité du signal à la densité cible,
+  // sur la bande psd.fLo–psd.fHi ; il entre dans le choix du meilleur signal
+  const pFreq = psd ? logFrequencies(psd.fLo, psd.fHi, PSD.perDecade) : null;
+  const pLog = pFreq ? Float64Array.from(pFreq, Math.log) : null;
+  let pRatio = null;
+  const psdMin = (sig, scale) => {
+    pRatio = psdProfile(sig, dt, psd.target, pFreq, scale).ratios;
+    return Math.min(...pRatio);
+  };
+  // le spectre de réponse prime (critère principal) ; la densité départage ensuite (contrôle secondaire)
+  const rsDefect = (x) => Math.max(0, x.max - MATCH.maxRatio);
+  const psdDefect = (x) => (psd ? Math.max(0, PSD.ratio - x.psdMin) : 0);
+  const better = (x, y) => {
+    const a = rsDefect(x), b = rsDefect(y);
+    if (Math.abs(a - b) > 0.02) return a < b;
+    const c = psdDefect(x), d = psdDefect(y);
+    if (c !== d) return c < d;
+    return a !== b ? a < b : x.mean < y.mean;
+  };
   let best = null;
   for (let it = 0; it <= iterations; it++) {
     synth();
@@ -308,8 +332,9 @@ function drawAccelerogram({ target, fMin, fMax, fKeep = fMin, xi = 0.05, duratio
       continue;
     }
     const q = assess(got);
+    if (psd) q.psdMin = psdMin(a, q.scale);
     if (!best || better(q, best.q)) best = { q, a: Float64Array.from(a), got: Float64Array.from(got), it };
-    if ((q.max <= MATCH.goodEnough && q.mean <= MATCH.closeEnough) || it === iterations) break;
+    if ((q.max <= MATCH.goodEnough && q.mean <= MATCH.closeEnough && (!psd || q.psdMin >= PSD.ratio + 0.05)) || it === iterations) break;
     // correction des amplitudes par le rapport cible / obtenu, interpolé en log f, bornée par itération
     let j = 0;
     for (let k = k0; k <= k1; k++) {
@@ -318,6 +343,18 @@ function drawAccelerogram({ target, fMin, fMax, fKeep = fMin, xi = 0.05, duratio
       const w = Math.min(1, Math.max(0, (lf - logCtrl[j]) / (logCtrl[j + 1] - logCtrl[j])));
       const r = (1 - w) * (want[j] / got[j]) + w * (want[j + 1] / got[j + 1]);
       amp[k] *= Math.min(3, Math.max(1 / 3, r));
+    }
+    // creux de densité : un creux vient du tirage des phases (énergie qui tombe hors de la phase forte),
+    // pas des amplitudes, réglées sur le spectre de réponse. Les phases des raies de la bande en creux
+    // (±20 % autour de la fréquence) sont donc tirées à nouveau ; les amplitudes ne changent pas.
+    if (psd) {
+      const redo = new Uint8Array(k1 + 1);
+      pRatio.forEach((r, j) => {
+        if (r >= PSD.redraw) return;
+        const a0 = Math.max(k0, Math.ceil(((1 - PSD.halfBand) * pFreq[j]) / df)), a1 = Math.min(k1, Math.floor(((1 + PSD.halfBand) * pFreq[j]) / df));
+        for (let k = a0; k <= a1; k++) redo[k] = 1;
+      });
+      for (let k = k0; k <= k1; k++) if (redo[k]) phase[k] = 2 * Math.PI * rand();
     }
   }
   let { q, got } = best;
@@ -357,6 +394,8 @@ function drawAccelerogram({ target, fMin, fMax, fKeep = fMin, xi = 0.05, duratio
   const freqs = Float32Array.from(ctrl);
   const ratios = Float32Array.from(got, (g, j) => (g / want[j]) * q.scale);
   const check = { min: q.min, max: q.max, mean: q.mean, fAtMax: q.fAtMax, maxAll: q.maxAll, fAtMaxAll: q.fAtMaxAll, below, run, points: nc, fMin, fMax: hi, fKeep: ctrl[jKeep], iterations: best.it, attempts: 1, freqs, ratios };
+  // contrôle de densité sur le signal final (après écrêtage)
+  if (psd) check.psd = psdCheck(out, dt, psd.target, psd.fLo, psd.fHi);
   return { a: out, dt, duration, pga, check };
 }
 
@@ -383,15 +422,17 @@ const cache = new Map();
  * @param spectra  { X, Y, Z } : fonction cible (g) de chaque direction, ou null si la direction n'est pas excitée
  * @param count    nombre de jeux
  * @param fKeep    début de la bande utile : un nombre, ou un par direction { X, Y, Z }
+ * @param psd      contrôle de densité par direction { X: { target, fLo, fHi } … } (targetPsd), ou null
  * @param key      clé de mémorisation décrivant les spectres (les signaux sont réutilisés d'un calcul à l'autre)
  * @returns jeux [{ X, Y, Z, correlation }] ; chaque composante : résultat de generateAccelerogram, ou null
  */
-export function accelerogramSets({ spectra, count, first = 0, fMin, fMax, fKeep = fMin, xi, duration, dt, seed = 20240, key = null }) {
+export function accelerogramSets({ spectra, count, first = 0, fMin, fMax, fKeep = fMin, xi, duration, dt, seed = 20240, key = null, psd = null }) {
   const dirs = ['X', 'Y', 'Z'].filter((d) => spectra[d]);
   const sets = [];
   for (let s = first; s < count; s++) {
     // un jeu ne dépend pas du nombre demandé : passer de 3 à 7 jeux garde les trois premiers
-    const id = key ? JSON.stringify([key, fMin, fMax, fKeep, typeof xi === 'number' ? xi : null, duration, dt, seed, s]) : null;
+    const psdKey = psd ? Object.fromEntries(Object.entries(psd).map(([d, p]) => [d, p && [p.fLo, p.fHi]])) : null;
+    const id = key ? JSON.stringify([key, fMin, fMax, fKeep, typeof xi === 'number' ? xi : null, duration, dt, seed, s, psdKey]) : null;
     if (id && cache.has(id)) {
       sets.push(cache.get(id));
       continue;
@@ -402,7 +443,7 @@ export function accelerogramSets({ spectra, count, first = 0, fMin, fMax, fKeep 
       const set = {};
       dirs.forEach((d, i) => {
         const keep = typeof fKeep === 'object' && fKeep ? fKeep[d] ?? fMin : fKeep;
-        set[d] = generateAccelerogram({ target: spectra[d], fMin, fMax, fKeep: keep, xi, duration, dt, seed: seed + 7919 * s + 104729 * attempt + 31 * (i + 1) });
+        set[d] = generateAccelerogram({ target: spectra[d], fMin, fMax, fKeep: keep, xi, duration, dt, seed: seed + 7919 * s + 104729 * attempt + 31 * (i + 1), psd: psd?.[d] ?? null });
       });
       let rho = 0;
       for (let i = 0; i < dirs.length; i++) for (let j = i + 1; j < dirs.length; j++) rho = Math.max(rho, Math.abs(correlation(set[dirs[i]].a, set[dirs[j]].a)));
@@ -417,4 +458,172 @@ export function accelerogramSets({ spectra, count, first = 0, fMin, fMax, fKeep 
     sets.push(best);
   }
   return sets;
+}
+
+// --------------------------------------------------------------------------------------------
+// Contrôle de densité spectrale de puissance (USNRC SRP 3.7.1 rév. 4, annexe B ; Nie, Xu et
+// Braverman, ASME PVP2015-45243). Contrôle secondaire, qui détecte un manque d'énergie sur une
+// bande de fréquences que les critères sur le spectre de réponse laisseraient passer.
+//  - densité cible compatible avec le spectre : procédure itérative de l'annexe B. Des signaux
+//    stationnaires sont tirés de la densité courante (phases aléatoires, transformée inverse ;
+//    4096 points au pas de 5 ms), modulés par une enveloppe trapézoïdale (montée 1,4 s, phase
+//    forte 10,24 s, décroissance 7 s), et la densité est corrigée fréquence par fréquence par
+//    (spectre cible / spectre moyen)², sur dix itérations de 10, 20… 100 signaux ;
+//  - densité d'un signal : unilatérale, S₀ = 2|F|²/(2π·T_D) sur la phase forte (5 à 75 % de
+//    l'intensité d'Arias, extrémités adoucies), moyennée sur ±20 % autour de chaque fréquence ;
+//  - critère : au moins 70 % de la densité cible, de 0,3 Hz (ou du début de la bande utile) à la
+//    borne haute du contrôle.
+// Unités : g²·s (densité en g², par unité de pulsation) des deux côtés.
+// --------------------------------------------------------------------------------------------
+
+/**
+ * ratio : critère (70 % de la densité cible) ; redraw : en dessous, phases des raies de la bande tirées à
+ * nouveau pendant l'ajustement ; iterationsWith, attempts : itérations et tirages du générateur quand le
+ * contrôle est demandé ; lowest, highest : bornes de la bande contrôlée (Hz ; 0,3 à 24 Hz comme l'annexe A,
+ * au-delà la densité est trop faible pour compter) ; fitTolerance : écart admis entre le spectre moyen des
+ * signaux tirés de la densité cible et le spectre cible, sans quoi la densité cible n'est pas établie
+ * (spectre non physique, Nie et al.) et le contrôle n'est pas fait ; n, dt, iterations,
+ * signals, seed : procédure de la densité cible (annexe B).
+ */
+export const PSD = { ratio: 0.7, redraw: 0.8, iterationsWith: 40, attempts: 3, halfBand: 0.2, lowest: 0.3, highest: 24, fitTolerance: 0.2, perDecade: 30, n: 4096, dt: 0.005, iterations: 10, signals: 10, seed: 4242 };
+
+/** Enveloppe de l'annexe B (fonction B du NUREG/CR-5347) : montée 1,4 s, phase forte 10,24 s, décroissance 7 s. */
+const psdEnvelope = (t) => (t < 1.4 ? t / 1.4 : t < 11.64 ? 1 : t < 18.64 ? 1 - (t - 11.64) / 7 : 0);
+
+const psdCache = new Map();
+
+/**
+ * Densité spectrale cible compatible avec un spectre de réponse (SRP 3.7.1, annexe B).
+ * @param target spectre cible (g) en fonction de la fréquence (Hz), à l'amortissement xi
+ * @param key    clé de mémorisation (le calcul prend une à deux secondes)
+ * @returns {{ freqs: Float64Array, values: Float64Array, at(f), fit: { min, max }, fitRatios, reliable(fLo, fHi) }}
+ *          densité en g²·s ; fit, fitRatios : spectre moyen des signaux tirés de la densité (avant la
+ *          dernière correction) / spectre cible ; reliable : densité cible établie sur une bande
+ */
+export function targetPsd(target, { fMin, fMax, xi = 0.05, key = null }) {
+  if (key && psdCache.has(key)) return psdCache.get(key);
+  const { n, dt } = PSD;
+  const T = n * dt;
+  const df = 1 / T;
+  const lo = Math.max(0.1, 0.8 * fMin);
+  const hi = Math.min(0.4 / dt, Math.max(fMax, 1.25 * lo));
+  const freqs = logFrequencies(lo, hi, PSD.perDecade);
+  const xiOf = typeof xi === 'function' ? xi : () => xi;
+  const want = Float64Array.from(freqs, (f) => target(f));
+  // départ : densité d'un bruit blanc filtré qui donne à peu près le spectre (facteur de pic ≈ 2,5)
+  const S = Float64Array.from(freqs, (f, j) => ((want[j] / 2.5) ** 2 * 4 * xiOf(f)) / (2 * Math.PI * f) / Math.PI);
+  const lf = Float64Array.from(freqs, Math.log);
+  const at = (f) => {
+    if (f <= freqs[0]) return S[0];
+    if (f >= freqs[freqs.length - 1]) return S[S.length - 1];
+    const x = Math.log(f);
+    let j = 0;
+    while (j < freqs.length - 2 && lf[j + 1] < x) j++;
+    const w = (x - lf[j]) / (lf[j + 1] - lf[j]);
+    return Math.exp((1 - w) * Math.log(S[j]) + w * Math.log(S[j + 1]));
+  };
+  const env = Float64Array.from({ length: n }, (_, i) => psdEnvelope(i * dt));
+  const rand = prng(PSD.seed);
+  const re = new Float64Array(n), im = new Float64Array(n), a = new Float64Array(n);
+  const draw = () => {
+    re.fill(0);
+    im.fill(0);
+    for (let k = 1; k < n / 2; k++) {
+      const f = k * df;
+      if (f < lo || f > hi) continue;
+      // |F| tel que S = 2|F|²/(2πT) ; amplitude du coefficient de la transformée discrète : |F|/dt
+      const amp = Math.sqrt((at(f) * 2 * Math.PI * T) / 2) / dt;
+      const ph = 2 * Math.PI * rand();
+      re[k] = amp * Math.cos(ph);
+      im[k] = amp * Math.sin(ph);
+      re[n - k] = re[k];
+      im[n - k] = -im[k];
+    }
+    fft(re, im, true);
+    for (let i = 0; i < n; i++) a[i] = (re[i] / n) * env[i];
+    return a;
+  };
+  let fit = null;
+  let fitRatios = null;
+  for (let it = 1; it <= PSD.iterations; it++) {
+    const M = PSD.signals * it;
+    const avg = new Float64Array(freqs.length);
+    for (let m = 0; m < M; m++) {
+      const rs = responseSpectrum(draw(), dt, freqs, xi);
+      for (let j = 0; j < freqs.length; j++) avg[j] += rs[j] / M;
+    }
+    let mn = Infinity, mx = 0;
+    for (let j = 0; j < freqs.length; j++) {
+      const r = avg[j] / want[j];
+      if (r < mn) mn = r;
+      if (r > mx) mx = r;
+      if (it < PSD.iterations) S[j] *= 1 / (r * r);
+    }
+    fit = { min: mn, max: mx };
+    fitRatios = Float64Array.from(avg, (v, j) => v / want[j]);
+  }
+  /** La densité cible reproduit-elle le spectre entre fLo et fHi (à fitTolerance près) ? */
+  const reliable = (fLo, fHi) => freqs.every((f, j) => f < fLo / (1 + PSD.halfBand) || f > fHi * (1 + PSD.halfBand) || Math.abs(fitRatios[j] - 1) <= PSD.fitTolerance);
+  const out = { freqs, values: S, at, fit, fitRatios, reliable };
+  if (key) {
+    if (psdCache.size > 16) psdCache.clear();
+    psdCache.set(key, out);
+  }
+  return out;
+}
+
+/**
+ * Rapport densité du signal (moyennée sur ±20 %) / densité cible, aux fréquences `freqs`.
+ * @returns {{ ratios: Float64Array, duration }} duration : durée de phase forte T_D (s)
+ */
+export function psdProfile(acc, dt, psd, freqs, scale = 1) {
+  let tot = 0;
+  for (const x of acc) tot += x * x;
+  let run = 0, i5 = 0, i75 = acc.length - 1;
+  for (let i = 0; i < acc.length; i++) {
+    run += acc[i] * acc[i];
+    if (!i5 && run >= 0.05 * tot) i5 = i;
+    if (run >= 0.75 * tot) {
+      i75 = i;
+      break;
+    }
+  }
+  const N0 = i75 - i5 + 1;
+  const TD = N0 * dt;
+  let n = 1;
+  while (n < N0) n <<= 1;
+  const re = new Float64Array(n), im = new Float64Array(n);
+  const taper = Math.max(1, Math.round(0.05 * N0)); // extrémités adoucies (demi-cosinus sur 5 %)
+  for (let i = 0; i < N0; i++) {
+    const w = i < taper ? 0.5 * (1 - Math.cos((Math.PI * i) / taper)) : i >= N0 - taper ? 0.5 * (1 - Math.cos((Math.PI * (N0 - 1 - i)) / taper)) : 1;
+    re[i] = acc[i5 + i] * w * scale;
+  }
+  fft(re, im);
+  const df = 1 / (n * dt);
+  // densité unilatérale à chaque raie, S₀ = 2|F|²/(2π·T_D) avec F = dt·Σ a·e^(−iωt) ; sommes cumulées
+  const cum = new Float64Array(n / 2 + 1);
+  for (let k = 0; k < n / 2; k++) cum[k + 1] = cum[k] + (2 * (re[k] * re[k] + im[k] * im[k]) * dt * dt) / (2 * Math.PI * TD);
+  const ratios = Float64Array.from(freqs, (f) => {
+    const k0 = Math.max(1, Math.ceil(((1 - PSD.halfBand) * f) / df)), k1 = Math.min(n / 2 - 1, Math.floor(((1 + PSD.halfBand) * f) / df));
+    return (cum[k1 + 1] - cum[k0]) / Math.max(1, k1 - k0 + 1) / psd.at(f);
+  });
+  return { ratios, duration: TD };
+}
+
+/**
+ * Contrôle de densité d'un accélérogramme (g) par rapport à une densité cible (targetPsd).
+ * @returns {{ min, fAtMin, below, points, fLo, fHi, duration, freqs, ratios }} min : plus petit rapport
+ *          densité du signal (moyennée sur ±20 %) / densité cible entre fLo et fHi ; below : part des
+ *          fréquences contrôlées sous 70 % ; duration : durée de phase forte T_D (s) ; freqs, ratios : profil
+ */
+export function psdCheck(acc, dt, psd, fLo, fHi) {
+  const freqs = logFrequencies(fLo, fHi, PSD.perDecade);
+  const { ratios, duration } = psdProfile(acc, dt, psd, freqs);
+  let min = Infinity, fAtMin = fLo, below = 0;
+  ratios.forEach((r, j) => {
+    if (r < min) (min = r), (fAtMin = freqs[j]);
+    if (r < PSD.ratio) below++;
+  });
+  // profil gardé (simple précision) : le critère porte sur la moyenne des jeux (SRP 3.7.1, option 2)
+  return { min, fAtMin, below: below / freqs.length, points: freqs.length, fLo, fHi, duration, freqs: Float32Array.from(freqs), ratios: Float32Array.from(ratios) };
 }

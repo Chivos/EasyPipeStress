@@ -80,8 +80,11 @@ combined spectrally:
   in the frequency band of interest, with a warning when the input spectrum
   cannot be followed that closely); they depend on the seismic input only,
   not on the piping, and are prepared in the background as soon as the
-  earthquake is entered; number of sets chosen by the user, worst value
-  below seven sets, mean from seven sets (EN 1998-1);
+  earthquake is entered; power spectral density checked against a target
+  density compatible with the spectrum (SRP 3.7.1 Appendix B, at least 70 %
+  for the average of the sets);
+  five sets by default (warning below the SRP minimum), worst value below
+  seven sets, mean from seven sets (EN 1998-1);
 - each contact support keeps its real behaviour during the earthquake
   (lift-off, impacts on gaps, travel stops), starting from each static state;
 - reduced model: modes, static correction and Ritz vectors per contact;
@@ -117,7 +120,7 @@ Hovgaard problem (Code_Aster SSLL101 and SDLX02), NUREG/CR-1677 problems 1, 2
 and 5, NUREG/CR-6645 BM3 line, ASME B31.3 Appendix S example 2, thin elbow
 modes (SDLL14).
 
-`npm test` runs 182 automated tests:
+`npm test` runs 184 automated tests:
 
 - **Linear solver** against analytical solutions (cantilever, restrained
   thermal force, free expansion, natural frequencies, flat-spectrum
@@ -260,8 +263,11 @@ d'être cumulée spectralement :
   fréquences de suite en dessous, dépassement visé de 30 % au plus sur la
   bande utile, avec un avertissement quand le spectre saisi ne peut pas être
   suivi d'aussi près) ; ils ne dépendent que du séisme, pas de la tuyauterie,
-  et sont préparés en tâche de fond dès la saisie du séisme ; nombre de jeux
-  au choix, valeur la plus défavorable sous sept jeux,
+  et sont préparés en tâche de fond dès la saisie du séisme ; densité
+  spectrale de puissance contrôlée par rapport à une densité cible compatible
+  avec le spectre (SRP 3.7.1 annexe B, 70 % au moins pour la moyenne des
+  jeux) ; cinq jeux par défaut
+  (avertissement sous le minimum du SRP), valeur la plus défavorable sous sept jeux,
   moyenne à partir de sept (EN 1998-1) ;
 - chaque support à contact garde son comportement réel pendant le séisme
   (décollement, chocs sur les jeux, fins de course), depuis chaque état
@@ -301,7 +307,7 @@ auto-bloquants) et cas de validation publiés : problème de Hovgaard
 du NUREG/CR-6645, exemple 2 de l'annexe S de l'ASME B31.3, modes d'un coude
 mince (SDLL14).
 
-`npm test` exécute 182 tests automatiques :
+`npm test` exécute 184 tests automatiques :
 
 - **Solveur linéaire** : solutions analytiques (console, effort thermique
   bridé, dilatation libre, fréquences propres, oscillateur sous spectre plat,

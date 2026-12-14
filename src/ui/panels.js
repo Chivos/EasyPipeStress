@@ -19,7 +19,7 @@ import { fmt } from '../core/units.js';
 import { splitPipe, proposeLabels, SPLIT_TOL, convertPipe, conversionBlockers, defaultReducerEnd } from '../core/edit.js';
 import { showModal } from './results.js';
 import { mathNode, mathTextNode } from './math.js';
-import { TRANSIENT } from '../transient.js';
+import { TRANSIENT, accelerogramCount, lowCountWarning } from '../transient.js';
 
 const section = (title, ...content) => h('section', { class: 'card' }, h('h3', {}, title), ...content);
 // Texte d'aide : masqué par défaut, affiché par le bouton (i) du titre qui le précède (tuckHelp).
@@ -135,7 +135,8 @@ function projectPanel(app) {
             key: 'accelerograms',
             label: 'Nombre de jeux d’accélérogrammes',
             type: 'number',
-            title: 'Chaque jeu comprend trois accélérogrammes indépendants (un par direction), appliqués ensemble. Trois jeux au minimum. Moins de sept jeux : la valeur la plus défavorable est retenue ; sept ou plus : la moyenne des maxima.',
+            placeholder: String(TRANSIENT.count),
+            title: `Chaque jeu comprend trois accélérogrammes indépendants (un par direction), appliqués ensemble. ${TRANSIENT.count} par défaut, ${TRANSIENT.minCount} au minimum. USNRC SRP 3.7.1 : ${TRANSIENT.advised.linear} au moins en linéaire, plus de ${TRANSIENT.advised.linear} en non linéaire (supports à contact). Moins de ${TRANSIENT.meanFrom} jeux : la valeur la plus défavorable est retenue ; ${TRANSIENT.meanFrom} ou plus : la moyenne des maxima.`,
           },
         ]
       : []),
@@ -168,7 +169,12 @@ function projectPanel(app) {
         { focusPrefix: 'meta' },
       ),
     ),
-    section('Paramètres de calcul', fieldForm(settingsFields, { ...m.settings, accelerograms: m.settings.accelerograms ?? TRANSIENT.count }, (k, v) => set((mm) => (mm.settings[k] = v)), { model: m, focusPrefix: 'settings' })),
+    section(
+      'Paramètres de calcul',
+      fieldForm(settingsFields, { ...m.settings, accelerograms: m.settings.accelerograms ?? TRANSIENT.count }, (k, v) => set((mm) => (mm.settings[k] = v)), { model: m, focusPrefix: 'settings' }),
+      // solveur temporel : nombre de jeux bas signalé dès la saisie, avec la règle de dépouillement
+      m.settings.solver === 'transient' ? setsHint(m) : null,
+    ),
     section(
       'Coordonnées imposées',
       help('Les coordonnées des autres nœuds sont déduites des DX, DY, DZ des tubes. Un nœud de chaque réseau non connexe doit être positionné (à défaut, il est placé à l’origine).'),
@@ -439,6 +445,16 @@ function bendColumns(fields, m) {
           },
         },
   );
+}
+
+/** Rappel sous le nombre de jeux d'accélérogrammes : avertissement s'il est bas, règle moyenne / maximum. */
+function setsHint(m) {
+  const n = accelerogramCount(m.settings);
+  // supports à contact du modèle (appuis posés, jeux, fins de course) : la règle « non linéaire » s'applique
+  const contacts = m.components.some((c) => c.type === 'support' && (['rest', 'restguide'].includes(c.kind) || (c.gap != null && String(c.gap).trim() !== '') || c.travelUp || c.travelDown));
+  const low = lowCountWarning(n, contacts || 0);
+  const rule = n >= TRANSIENT.meanFrom ? `${n} jeux : la moyenne des maxima des jeux est retenue.` : `${n} jeux : la valeur la plus défavorable des jeux est retenue (moyenne des maxima à partir de ${TRANSIENT.meanFrom} jeux).`;
+  return h('p', { class: low ? 'help warn-text' : 'help' }, low ? `⚠ ${low}` : rule);
 }
 
 /** Tube proposé dans une fenêtre : le dernier tube saisi dans le tableau, sinon un tube du nœud sélectionné, sinon le premier. */

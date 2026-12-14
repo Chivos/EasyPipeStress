@@ -4,7 +4,8 @@
 
 import { spectrumAt, zpa } from './fem/spectral.js';
 import { spectrumFor } from './loads/seismic.js';
-import { MATCH } from './fem/accelerogram.js';
+import { MATCH, PSD } from './fem/accelerogram.js';
+import { lowCountWarning } from './transient.js';
 
 const DIRS = ['X', 'Y', 'Z'];
 const round = (x, d = 1) => Math.round(x * 10 ** d) / 10 ** d;
@@ -33,6 +34,21 @@ export function seismicDiagnostics(lc, r, mesh) {
       out.push(
         `${name} : ${below ? `la première fréquence propre (${round(r.info.f1, 2)} Hz) est sous` : `la moitié de la première fréquence propre (${round(0.5 * r.info.f1, 2)} Hz, soit deux fois la première période) est sous`} la plus basse fréquence des spectres (${round(r.info.band[0], 2)} Hz). ` +
           `Les accélérogrammes n’ont pas de contenu en dessous : ${below ? 'la réponse de ce mode est sous-estimée' : 'la plage de vérification de l’EN 1998-1 (de 0,2·T₁ à 2·T₁) n’est pas couverte'}. Prolonger les spectres vers les basses fréquences.`,
+      );
+    }
+    // nombre de jeux en dessous du minimum recommandé
+    const few = lowCountWarning(r.info.accelerograms, r.info.contacts?.length ?? 0);
+    if (few) out.push(`${name} : ${few}`);
+    // densité spectrale de puissance des signaux sous 70 % de la densité cible (SRP 3.7.1, annexe B)
+    // (critère porté par la moyenne des jeux, comme le SRP 3.7.1 l'admet avec plusieurs jeux)
+    const thin = Object.entries(r.info.directions ?? {})
+      .filter(([, v]) => v.psdMean != null && v.psdMean < PSD.ratio)
+      .map(([d, v]) => `${d} : ${round(100 * v.psdMean, 0)} % vers ${round(v.psdMeanAt, v.psdMeanAt < 10 ? 1 : 0)} Hz`);
+    if (thin.length) {
+      const n = Math.max(...Object.values(r.info.directions).map((v) => v.psdSets ?? 0));
+      out.push(
+        `${name} : la densité spectrale de puissance des accélérogrammes, moyenne des ${n} jeux, descend sous ${Math.round(100 * PSD.ratio)} % de la densité cible (${thin.join(' ; ')}), critère de l’USNRC SRP 3.7.1 (annexe B). ` +
+          'Les signaux manquent d’énergie dans cette bande, bien que leur spectre de réponse soit conforme : la réponse des modes voisins peut être sous-estimée.',
       );
     }
     // spectre des signaux nettement au-dessus du spectre demandé dans la bande utile : résultats majorés
