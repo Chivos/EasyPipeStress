@@ -11,9 +11,23 @@
 import { G_STD } from '../core/units.js';
 import { bodyForceLoads, pack, unpack } from './common.js';
 import { FeSystem } from '../fem/system.js';
+import { hotMesh } from './thermal.js';
 import { spectrumAt, zpa, combineModal, combineDirectional, srss2, guptaAlpha } from '../fem/spectral.js';
 
 const DIRS = ['X', 'Y', 'Z'];
+
+/** Module d'Young des analyses dynamiques (modes propres, séisme) : 'cold' (Ec, défaut) ou 'hot' (Eh). */
+export const modalAtHot = (model) => model?.settings?.modalModulus === 'hot';
+
+/** Maillage des analyses dynamiques : celui du calcul, ou le même au module à chaud. */
+export const dynamicMesh = (model, mesh) => (modalAtHot(model) ? hotMesh(mesh) : mesh);
+
+function dynamicSystem(ctx) {
+  const mesh = ctx.sys.mesh;
+  const hot = modalAtHot(ctx.model);
+  if (!hot && !mesh.springs.some((s) => s.dynamicOnly)) return ctx.sys;
+  return new FeSystem(hot ? hotMesh(mesh) : mesh, { shear: ctx.sys.shear, dynamic: true });
+}
 
 /**
  * Niveaux de critère vérifiés pour ce séisme : même spectre d'entrée, un
@@ -95,8 +109,9 @@ export const seismic = {
   create: () => ({ type: 'seismic', label: 'Séisme', enabled: true, rigid: 'gupta', levels: defaultLevels() }),
 
   run(ctx, lc) {
-    // système dynamique : avec les dispositifs auto-bloquants et les directions à jeu (fermées)
-    const sys = (ctx.dynSys ??= ctx.sys.mesh.springs.some((s) => s.dynamicOnly) ? new FeSystem(ctx.sys.mesh, { shear: ctx.sys.shear, dynamic: true }) : ctx.sys);
+    // système dynamique : avec les dispositifs auto-bloquants et les directions à jeu (fermées), au
+    // module à froid (défaut) ou au module à chaud de chaque tube (réglage modalModulus)
+    const sys = (ctx.dynSys ??= dynamicSystem(ctx));
     if (lc.method === 'static') return runStatic(sys, lc);
     return runSpectral(sys, lc);
   },

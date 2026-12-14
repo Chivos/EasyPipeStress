@@ -226,6 +226,23 @@ tridiagonalisation de Householder et algorithme QL implicite (EISPACK
 tred2/tql2 [5]), puis étendus à tous les DDL par φ = K⁻¹·M·φ·ω². Ils sont normés
 à la masse. Facteurs de participation Γᵢ = φᵢᵀ·M·r, masses effectives Γᵢ².
 
+Sans inertie de rotation, un tube droit n'a pas de mode de torsion propre (cas
+Code_Aster SSLL106 : mode à 157 Hz absent, modes de flexion et de traction
+retrouvés ; QUESTIONS § 13 bis).
+
+**Module d'Young des analyses dynamiques.** Réglage du projet « Module d'Young
+des modes propres et du séisme » : à froid Ec par défaut, ou à chaud Eh à la
+température de chaque tube. Il porte sur la raideur de toutes les analyses
+dynamiques : modes propres, séisme spectral et statique équivalent, base
+modale du solveur temporel (§ 8.2). Les masses ne changent pas : à chaud, les
+fréquences sont multipliées par √(Eh/Ec) pour une tuyauterie à température
+uniforme (−2,6 % à 200 °C pour un acier au carbone, −5 % à 300 °C), et les
+déplacements du statique équivalent par Ec/Eh. Le poids et la dilatation ne
+sont pas concernés (réglage propre à la dilatation, § 2). Pratique : PIPESTRESS
+calcule le modal au module du cas désigné par la carte FREQ (champ RF), à froid
+par défaut ; l'option permet de reproduire un calcul fait à la température de
+service (QUESTIONS § 2).
+
 Au-delà de 120 DDL massiques, les modes sont obtenus par la **méthode de
 Lanczos** avec réorthogonalisation complète (Paige, 1972 ; Parlett, *The
 Symmetric Eigenvalue Problem*) sur le même opérateur M^½·K⁻¹·M^½ : seuls les
@@ -604,6 +621,7 @@ Vérifications numériques (tests automatiques) :
 | Structure à quatre pieds (NUREG/CR-1677 vol. 1, problème 2, « coffee table ») : cadre de 27,25 × 17,25 in sur quatre pieds de 98,6 in encastrés, tube 2,375 × 0,154 in sans masse, quatorze masses ponctuelles, spectre du problème 1, facteurs 1 / 0,667 / 1, cinq modes en SRSS, sans masse manquante ; données relevées dans le modèle du manuel de vérification de ROHR2 | rapport NRC (programme EPIPE, BNL 1980) ; manuel de vérification de ROHR2 (rév. 1.7, 2023) | cinq fréquences < 0,005 % (8,7119 contre 8,7120 Hz, 41,6255 contre 41,6264 Hz) ; déplacements horizontaux des nœuds 1 et 7 < 0,2 % ; déplacements et réactions identiques aux quatre pieds (double symétrie) ; composante verticale du nœud 1 : 9,26·10⁻⁴ in en SRSS, comme ROHR2 (0,91·10⁻³), et 1,28·10⁻³ en ajoutant en valeur absolue les deux modes voisins à 8,71 et 8,81 Hz, comme le rapport (1,27·10⁻³) |
 | Ligne à deux robinets (NUREG/CR-1677 vol. 1, problème 5), tirée d'une installation réelle : tube de 14 × 0,438 in puis de 12,75 × 1,312 in, dix coudes dont deux qui se suivent sans partie droite, deux robinets en tubes épais à module triplé avec leur tige, deux ancrages, deux appuis raides (10⁷ lb/in) et trois ressorts verticaux (430, 600, 800 lb/in), tube sans masse et quatorze masses ponctuelles ; spectre du problème, facteurs 1 / 0,667 / 1, onze modes en SRSS, sans masse manquante. Données relevées dans le modèle du manuel de vérification de ROHR2 ; l'affectation des deux modules (26,2 et 25,2·10⁶ psi) et les directions des deux appuis raides, illisibles dans ce modèle, ont été fixées par comparaison des fréquences (écart quadratique 0,4 %, contre 1,2 % et plus pour les autres combinaisons) | rapport NRC (programme EPIPE, BNL 1980) ; manuel de vérification de ROHR2 (rév. 1.7, 2023) | onze fréquences : écart quadratique 0,4 % avec le rapport (moins de 0,7 % chacune, sauf la septième : 22,34 contre 22,58 Hz, soit 1 %, comme ROHR2 qui trouve 22,36) et moins de 0,6 % avec ROHR2 (moins de 0,1 % sur les sept premières) ; déplacements des nœuds 8, 15 et 23 : composantes horizontales < 0,5 %, verticale 0,9 % |
 | Ligne BM3 (NUREG/CR-6645 ; Code_Aster SDLL149) : trois diamètres, dix coudes, trois ancrages, sept appuis élastiques, masses concentrées aux 38 nœuds du rapport ; spectre à 1 % suivant X, 14 modes en SRSS, masse manquante à 0,54 g | rapport NRC ; cibles du manuel de vérification ANSYS (valeur NRC × rapport publié, arrondies à 1 % environ) | 14 fréquences < 0,3 % ; 21 réactions d'appui < 2 % (critères NRC : 2 % et 10 %) ; masse volumique de la section 3 du rapport (1,2908·10⁻³ lb·s²/in⁴ ; avec la valeur d'ANSYS, 1,253·10⁻³, écarts jusqu'à 9 %) |
+| SSLL106 (Code_Aster V3.01.106) : tuyau droit de 5 m selon (4, 3, 0), encastré, 80 × 8 mm ; six efforts de 500 N ou 500 N·m en bout, pesanteur, dilatation libre de 100 °C, fréquences propres (`tests/aster-ssll106.test.mjs`) | formules du document (RDM) | déplacements et efforts à l'encastrement < 10⁻⁴ ; fréquences de flexion et de traction < 0,3 % (masses concentrées) ; mode de torsion absent (§ 3.1) |
 | SDLL14 (guide VPCS AFNOR 1990 ; Code_Aster V2.02.014) : modes d'un coude mince à 90° (R = 1 m, tube 20 × 2), bras de 0, 0,6 et 2 m | PIPESTRESS et AFNOR (valeurs de la fiche Code_Aster) | quatre premières fréquences des trois configurations : < 0,25 % de PIPESTRESS, < 1,6 % de la solution analytique AFNOR (PIPESTRESS et Code_Aster en sont au même écart) |
 | ASME B31.3-2012, annexe S, exemple 1 : ligne plane DN400 × 9,53 entre deux ancrages, deux coudes LR, calorifuge, eau, 260 °C et 3 450 kPa, raidissement des coudes par la pression | tableaux S301.5.1, S301.5.2 et S301.6 du code | réactions du cas de service < 0,3 % (FY de l'ancrage 50 : 0,6 %) ; déplacements à 0,1 mm près ; S_L aux cinq points < 0,3 % (99,1 contre 99,2 MPa au nœud 20) ; masse totale 0,1 %. L'étendue S_E du tableau S301.7 est donnée sans la contrainte axiale, que l'éq. (17) de l'édition 2012 ajoute |
 | ASME B31.3-2012, annexe S, exemple 2 (solveur non linéaire) : même ligne doublée par symétrie, appui Y+ central, 288 °C et 3 795 kPa | tableaux S302.5.1 et S302.6.3.1 du code | appui du nœud 50 décollé en service (19 mm) ; réactions du cas de service < 0,3 % ; S_L appui retiré (condition 3) aux cinq points < 0,2 % : 129,8 contre 129,98 MPa au nœud 20, au-dessus de S_h = 124,5 MPa, alors que le calcul à froid donne 103,2 MPa |
@@ -656,7 +674,11 @@ dans le plan / hors plan d'un coude, admissibles (1a)/(1b), f_a et rapport
 E_h/E_c, coefficients k, tableau C3.2.6-1 et méthode alternative du CODETI. Les cas de la littérature (`tests/reference.test.mjs`) sont rejoués à
 chaque exécution : NUREG/CR-1677 problèmes 1, 2 et 5, ligne BM3, SDLL14, listings des cinq jeux de données de `docs/validation/` ; les exemples 1
 et 2 de l'annexe S de l'ASME B31.3-2012 le sont dans `tests/sustained.test.mjs`. Le solveur temporel a ses
-propres contrôles (`tests/transient.test.mjs`, § 8.6). Le solveur statique non
+propres contrôles (`tests/transient.test.mjs`, § 8.6). Le cas Code_Aster SSLL106
+(`tests/aster-ssll106.test.mjs`) contrôle un tube oblique sous les six efforts
+élémentaires, la pesanteur, la dilatation et ses fréquences propres ; l'option
+du module à chaud des analyses dynamiques est contrôlée dans
+`tests/modal-modulus.test.mjs`. Le solveur statique non
 linéaire est contrôlé sur la solution exacte d'une console plaquée sur un
 support rigide par son poids, avec 120 butées à jeu (Bosten et al. 2023,
 `tests/contact-references.test.mjs`).
@@ -688,9 +710,13 @@ Les points en attente d'une décision ou d'un texte de code sont suivis dans
   après calcul et signalés (§ 1.6), sans recherche de l'état des contacts ; le
   frottement est ignoré et signalé. Le solveur non linéaire expérimental (§ 7)
   calcule l'état des contacts et le frottement.
-- Poids, analyse modale et séisme au module à froid Ec (seule la dilatation a
-  l'option du module à chaud) : en service à haute température, les fréquences
-  réelles sont plus basses d'environ ½·(1 − Eh/Ec), soit 5 % à 300 °C.
+- Poids au module à froid Ec. Analyse modale et séisme à froid par défaut,
+  avec l'option du module à chaud (§ 3.1) : en service à haute température, les
+  fréquences réelles sont plus basses d'environ ½·(1 − Eh/Ec), soit 5 % à
+  300 °C.
+- Masses concentrées en translation, sans inertie de rotation (§ 3.1) : pas de
+  mode de torsion propre d'un tube, inertie des actionneurs de robinets non
+  représentée.
 - Réponse rigide (Gupta) : la fréquence f_ZPA de la formule f₂ = (f₁ + 2·f_ZPA)/3
   est prise égale à la fréquence de coupure saisie ; la coupure doit donc être la
   fréquence où le spectre rejoint l'accélération à période nulle.
@@ -1220,7 +1246,9 @@ linéaires, dispositifs auto-bloquants, et contacts tels qu'ils sont — un appu
 en contact y est un ressort, un jeu ouvert n'y figure pas. C'est le système
 réel avant séisme : ses modes portent l'amortissement modal du cas, et tant
 qu'aucun contact ne change d'état le calcul est exactement linéaire. Deux états
-qui laissent les mêmes contacts actifs partagent le même système.
+qui laissent les mêmes contacts actifs partagent le même système. Sa raideur prend le
+module choisi pour les analyses dynamiques (à froid par défaut, § 3.1), quel que
+soit l'état de départ.
 
 Les modes propres affichés avec ce solveur (carte « Analyse modale », onglet
 « Modes propres », vue 3D, note de calcul, export) sont ceux de ces systèmes
