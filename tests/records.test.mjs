@@ -154,6 +154,26 @@ test('accélérogrammes importés : signaux générés exportés puis réimport�
   assert.ok(rz.warnings.some((w) => /non contrôlés en Z/.test(w)));
 });
 
+test('un seul jeu importé : calcul déconseillé, densité contrôlée sur ce seul signal', () => {
+  const m = example('dn150', (mm) => Object.assign(mm.settings, { solver: 'transient', accelerograms: 3 }));
+  const lc = m.loadCases.find((c) => c.type === 'seismic');
+  const plan = signalPlan(lc, { vertical: 'Z', settings: m.settings });
+  Object.assign(lc, { signals: 'imported', records: recordsFromFile(parseRecords(recordsToText([planSet(plan, 0)]), { unit: 'g' }), 'un.csv') });
+  const r = runAnalysis(m);
+  const c = r.cases.find((x) => x.info?.method === 'timeHistory');
+  assert.equal(c.info.accelerograms, 1);
+  // la densité est jugée sur l'unique signal (moyenne = ce signal)
+  for (const d of ['X', 'Y', 'Z']) {
+    const v = c.info.directions[d];
+    assert.equal(v.psdSets, 1);
+    near(v.psdMean, v.psdMin, 1e-6, `${d} densité : moyenne = signal`);
+  }
+  const w = r.warnings.find((x) => /Un seul jeu d’accélérogrammes : calcul déconseillé/.test(x));
+  assert.ok(w, r.warnings.join('\n'));
+  assert.match(w, /densité n’est alors contrôlée que sur ce seul signal/);
+  assert.match(w, /SRP 3\.7\.1 \(option 1\)/);
+});
+
 test('accélérogrammes importés trop courts et trop grossiers : avertissements du SRP 3.7.1', () => {
   const m = example('dn150', (mm) => (mm.settings.solver = 'transient'));
   const lc = m.loadCases.find((c) => c.type === 'seismic');

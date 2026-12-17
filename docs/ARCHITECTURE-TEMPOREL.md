@@ -64,7 +64,11 @@ clic « Calculer »         ▼
 2. **Préparation en fond** (`main.js` → `prepareSignals`) : une seconde après
    une modification d'un cas sismique, avec le solveur temporel. Chaque jeu
    va toujours à la même tâche de fond (`s % nombre de tâches`), qui garde ses
-   signaux en mémoire.
+   signaux en mémoire et renvoie leur contrôle allégé (rapports au spectre).
+   Quand tous les jeux sont prêts, `spectrumFitFindings` (`diagnostics.js`)
+   relève un spectre que les signaux ne peuvent pas suivre ; `setSignalFit`
+   (`main.js`) l'affiche sous les spectres et dans la barre d'état, sans
+   redessiner le panneau pendant une saisie.
 3. **Passe 1** : `runAnalysis` calcule le poids et la dilatation, puis
    `prepareTimeHistory` construit le modèle réduit (`shared`, données simples
    transmissibles) et inscrit le cas dans `collector.pending` ; la réponse
@@ -118,6 +122,7 @@ produit le même contrôle qu'un signal généré.
 | Signaux générés | `cache` de `fem/accelerogram.js` (dans chaque tâche de fond) | spectres, amortissement, bande, pas, graine, jeu | au-delà de 64 entrées |
 | Densités cibles | `psdCache` de `fem/psd.js` | spectre, interpolation, amortissement, bande | au-delà de 16 entrées |
 | Jeux préparés | `prepared` de `ui/pool.js` | `clé du plan|jeu` | avec les tâches de fond (`closePool`) |
+| Contrôles des jeux préparés | `fits` de `ui/pool.js` (lus par `preparedFits`) | `clé du plan|jeu` | avec les tâches de fond (`closePool`) |
 | Sorties des jeux | `collector.results` (`main.js`) | `id du cas|coefficient` | à chaque calcul |
 
 La clé du plan inclut tout ce dont dépendent les signaux. Un paramètre qui
@@ -145,7 +150,7 @@ réutilisés.
 
 ## Vérifier une modification
 
-1. `npm test` : 206 tests, dont les critères du SRP 3.7.1 et l'aller-retour
+1. `npm test` : 208 tests, dont les critères du SRP 3.7.1 et l'aller-retour
    export puis import.
 2. Résultats temporels : empreinte de chaque exemple, avant et après.
    ```

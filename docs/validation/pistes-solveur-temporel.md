@@ -1,6 +1,6 @@
 # Solveur temporel : cas de comparaison et pistes de recherche
 
-État au 30 novembre 2026. Ce fichier recense ce qui a été comparé à une
+État au 17 décembre 2026. Ce fichier recense ce qui a été comparé à une
 référence extérieure pour le solveur temporel (THEORIE § 8), et ce qui reste à
 chercher ou à faire. Il est tenu à la main.
 
@@ -76,11 +76,13 @@ Précisions :
 ## 2. Préalable à toute comparaison sur une tuyauterie
 
 Toutes les références extérieures imposent leur excitation : vitesse initiale,
-sinus, accélérogramme donné. Le solveur complet ne sait que tirer ses
-accélérogrammes d'un spectre. Il faut donc d'abord pouvoir lui **imposer un
-signal** (fichier temps, aX, aY, aZ), à la place des jeux tirés du spectre.
-Le cœur du solveur l'accepte déjà ; il reste l'entrée dans le modèle et dans
-l'interface. C'est le point 1 de QUESTIONS 3 bis.
+sinus, accélérogramme donné. **Fait pour les accélérogrammes** : le cas
+sismique accepte des signaux importés (fichiers texte ou CSV, temps, aX, aY,
+aZ, un ou plusieurs jeux), contrôlés par rapport aux spectres du cas, et les
+signaux générés s'exportent au même format (THEORIE § 8.1.9). Une comparaison
+avec un autre logiciel sur les mêmes signaux est donc possible (QUESTIONS
+§ 3 quater, point 1). Reste à faire pour les autres références : une
+excitation par forces imposées aux nœuds ou par vitesse initiale (§ 3.2).
 
 ## 3. Pistes
 
@@ -173,7 +175,8 @@ manuels de vérification des logiciels d'éléments finis généralistes.
 ### 3.8 Accélérogrammes
 
 Critères et méthode comparés à l'USNRC SRP 3.7.1 révision 4, à Levy et Wilkinson
-(1976) et à Nie, Xu et Braverman (2015) : THEORIE § 8.1 et 8.7. Restent à faire :
+(1976) et à Nie, Xu et Braverman (2015) : THEORIE § 8.1 et 8.7. Faits et
+restant à faire :
 
 - Contrôle de densité spectrale de puissance (SRP 3.7.1 annexe B) : fait
   (THEORIE § 8.1), sur la moyenne des jeux (option 2) ; tenu sur les exemples
@@ -201,13 +204,19 @@ Critères et méthode comparés à l'USNRC SRP 3.7.1 révision 4, à Levy et Wil
   défaisait : jusqu'à plusieurs mètres de déplacement final sur certains
   exemples avant décembre 2026, sans effet sur le calcul). En cours de signal :
   filtrage passe-haut ou correction de ligne de base d'ordre plus élevé.
-- Avertissement a priori quand le spectre saisi n'est pas admissible (repère de
-  Levy et Wilkinson : accélération à période nulle inférieure au quart du
-  maximum ; pente de plus de f² aux basses fréquences).
+- Spectre que les signaux ne peuvent pas suivre : fait, avertissement dès la
+  saisie (solveur temporel), d'après les jeux préparés en fond (dépassement de
+  plus de 30 % sur la bande utile : spectre moyen des jeux à partir de 4 jeux,
+  pire signal en dessous). Un critère a priori sur la forme du spectre a été
+  écarté : le repère de Levy et Wilkinson (accélération à période nulle
+  inférieure au quart du maximum) signalait aussi des spectres que les signaux
+  suivent (NUREG/CR-1677 problèmes 1 et 2, rapport 8,2 ; ligne DN100 en X,
+  5,3), et le rapport ne sépare pas ces spectres des spectres non suivables
+  (Hovgaard 10, BM3 13,8).
 - Lire le maximum de l'oscillateur entre les pas de temps (0,5 % aujourd'hui).
-- L'import d'un accélérogramme (§ 2) permettrait de rejouer un signal publié.
-- Export des signaux générés, avec leur fiche de contrôle (rapports au spectre,
-  phase forte, corrélation), pour les relire ou les réutiliser ailleurs.
+- Import d'accélérogrammes et export des signaux générés : faits (§ 2,
+  THEORIE § 8.1.9). Reste : joindre à l'export la fiche de contrôle (rapports
+  au spectre, phase forte, corrélation).
 
 **Écarts restants avec le SRP 3.7.1 rév. 4 et les références** (relevés en
 décembre 2026 ; tableau de comparaison dans THEORIE § 8.1) :
@@ -222,7 +231,7 @@ décembre 2026 ; tableau de comparaison dans THEORIE § 8.1) :
 | Pas de dérive du déplacement (SRP) | vitesse et déplacement nuls à la fin (correction refaite après l'écrêtage et les ondelettes), dérive possible en cours de signal ; vitesse et déplacement maximaux affichés | filtre passe-haut (§ 3.9, point 1) |
 | Richesse en fréquences (Levy et Wilkinson : espacement relatif < 2ξ) | harmoniques espacées de 0,04 Hz : critère tenu au-dessus de 0,4 Hz à 5 %, 1 Hz à 2 %, 2 Hz à 1 % | allonger la transformée (zéros ajoutés) pour serrer l'espacement à faible amortissement, sans allonger le signal |
 | Bande utile (début déduit du spectre) | règle propre à l'application (facteur 1/3, pente 2), calée sur les spectres des exemples | la valider sur d'autres formes de spectres (EN 1998-1, NUREG/CR-6728, spectres de plancher à pics étroits) |
-| Spectre inadmissible (Levy et Wilkinson : ZPA < 1/4 du maximum) | détecté après coup (dépassement signalé) | avertissement dès la saisie du spectre (point ci-dessus) |
+| Spectre non suivable (Levy et Wilkinson) | fait : avertissement dès la saisie, d'après les jeux préparés en fond, et de nouveau au calcul | — |
 | Signaux fournis (enregistrements, signaux de plancher du génie civil) | fait : import de fichiers texte ou CSV (un ou plusieurs jeux par fichier), contrôlés comme les signaux générés ; export des signaux générés au même format | lecture directe des formats d'enregistrements (PEER AT2…) ; signaux différents par ancrage |
 | Spectre moyen des jeux (SRP, option 2 : critères (c) et (d) sur la moyenne) | fait : affiché ; jugé (avertissements) à partir de 4 jeux | — |
 | Phase forte, V/A, AD/V² (SRP ; RG 1.208, annexe D) | fait : calculés et affichés ; phase forte < 6 s, durée < 20 s, Nyquist < 50 Hz signalés | comparer V/A et AD/V² à des valeurs caractéristiques saisies pour le site |

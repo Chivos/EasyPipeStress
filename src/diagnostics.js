@@ -4,7 +4,7 @@
 
 import { spectrumAt, zpa } from './fem/spectral.js';
 import { spectrumFor } from './loads/seismic.js';
-import { MATCH, SRP } from './fem/motion-checks.js';
+import { MATCH, SRP, averageCheck } from './fem/motion-checks.js';
 import { PSD } from './fem/psd.js';
 import { lowCountWarning } from './transient.js';
 
@@ -12,6 +12,38 @@ const DIRS = ['X', 'Y', 'Z'];
 const round = (x, d = 1) => Math.round(x * 10 ** d) / 10 ** d;
 
 /** Contrôles propres à un cas sismique spectral ou temporel (lc : données du cas, r : résultat). */
+/**
+ * Spectre que les accélérogrammes ne peuvent pas suivre, signalé dès la saisie (solveur temporel) :
+ * d'après les jeux préparés en fond, dépassement de plus de 30 % (MATCH.maxRatio) sur la bande utile
+ * du spectre — spectre moyen des jeux à partir de 4 jeux (SRP 3.7.1, option 2), pire signal sinon.
+ * Ne dépend que du séisme : au calcul, le dépassement est jugé de nouveau sur la bande où la
+ * tuyauterie répond (seismicDiagnostics).
+ * @param sets contrôles des jeux préparés (pool.preparedFits)
+ * @returns [{ dir, max, fAtMax, suite }] par direction en dépassement
+ */
+export function spectrumFitFindings(sets) {
+  const suite = sets.length >= 4;
+  const out = [];
+  for (const d of ['X', 'Y', 'Z']) {
+    const checks = sets.map((s) => s[d]).filter(Boolean);
+    if (!checks.length) continue;
+    const worst = suite ? averageCheck(checks, checks[0].fKeep ?? 0) : checks.reduce((a, c) => (c.max > a.max ? c : a));
+    if (worst && worst.max > MATCH.maxRatio + 0.005) out.push({ dir: d, max: worst.max, fAtMax: worst.fAtMax, suite });
+  }
+  return out;
+}
+
+/** Texte de l'avertissement de spectrumFitFindings pour un cas sismique. */
+export function spectrumFitWarning(name, findings) {
+  if (!findings.length) return null;
+  const list = findings.map((x) => `${x.dir} : ×${round(x.max, 2)} vers ${round(x.fAtMax, x.fAtMax < 10 ? 1 : 0)} Hz`).join(' ; ');
+  return (
+    `${name} : ce spectre ne peut pas être suivi d’aussi près par des accélérogrammes : ${findings[0].suite ? 'le spectre moyen des jeux préparés' : 'le spectre des accélérogrammes préparés'} le dépasse de plus de ${Math.round(100 * (MATCH.maxRatio - 1))} % (${list}), ` +
+    'limite de l’USNRC SRP 3.7.1. Le calcul temporel sera majoré à ces fréquences. Causes habituelles : pic étroit très au-dessus de l’accélération à période nulle, front raide, amortissement faible. ' +
+    'Pour un spectre de plancher, préférer l’import de l’accélération de plancher (champ « Accélérogrammes »).'
+  );
+}
+
 export function seismicDiagnostics(lc, r, mesh) {
   const out = [];
   const history = r.info?.method === 'timeHistory';

@@ -12,7 +12,8 @@ import { EXAMPLES } from './core/examples.js';
 import { openExportDialog } from './ui/export.js';
 import { buildMesh } from './core/mesher.js';
 import { runAnalysis } from './analysis.js';
-import { runSets, prepareSignals, fetchSignals } from './ui/pool.js';
+import { runSets, prepareSignals, fetchSignals, preparedFits } from './ui/pool.js';
+import { spectrumFitFindings, spectrumFitWarning } from './diagnostics.js';
 import { signalPlan, planSet } from './transient.js';
 import { recordsToText } from './core/records.js';
 import { SeismicPlayer } from './ui/player.js';
@@ -147,23 +148,52 @@ function scheduleSignals() {
     const m = state.model;
     if (m.settings.solver !== 'transient' || typeof Worker === 'undefined') {
       state.signals = null;
+      setSignalFit(new Map());
       return;
     }
     const plans = [];
+    const cases = new Map(); // clé du plan → cas sismique
     for (const lc of m.loadCases) {
       if (lc.enabled === false || lc.type !== 'seismic' || lc.method === 'static') continue;
       try {
-        plans.push(signalPlan(lc, { vertical: m.settings.vertical ?? 'Z', settings: m.settings }));
+        const p = signalPlan(lc, { vertical: m.settings.vertical ?? 'Z', settings: m.settings });
+        plans.push(p);
+        cases.set(p.key, lc);
       } catch {
         // séisme incomplet (aucun spectre) : rien à préparer
       }
     }
+    setSignalFit(new Map());
     prepareSignals(plans, (done, total) => {
       const was = state.signals;
       state.signals = total ? { done, total } : null;
       if (!was || was.done !== done || was.total !== total) renderStatus();
+      // jeux tous préparés : spectres que les accélérogrammes ne peuvent pas suivre (avertissement dès la saisie)
+      if (done === total) {
+        const fit = new Map();
+        for (const p of plans) {
+          const sets = preparedFits(p);
+          const lc = cases.get(p.key);
+          const text = sets && spectrumFitWarning(lc.label || lc.id, spectrumFitFindings(sets));
+          if (text) fit.set(lc.id, text);
+        }
+        setSignalFit(fit);
+      }
     });
   }, 1000);
+}
+
+/**
+ * Avertissements « spectre non suivable » (id du cas → texte). Le panneau n'est redessiné que s'ils
+ * changent, et pas pendant une saisie (texte d'un champ pas encore validé) : après elle.
+ */
+function setSignalFit(fit) {
+  const key = (x) => JSON.stringify([...(x ?? new Map())]);
+  if (key(fit) === key(state.signalFit)) return;
+  state.signalFit = fit;
+  const el = document.activeElement;
+  if (el && ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)) el.addEventListener('blur', () => queueRender(), { once: true });
+  else queueRender();
 }
 
 function refreshPreview() {
@@ -417,7 +447,7 @@ function renderStatus() {
   // erreurs et avertissements : un clic ouvre la liste complète
   const list = (title, items, cls) =>
     showModal(title, h('ul', { class: `msg-list ${cls}` }, items.map((x) => h('li', {}, x))), { label: 'Messages du modèle' });
-  const warns = [...new Set([...(p?.warnings ?? []), ...(state.result?.warnings ?? [])])];
+  const warns = [...new Set([...(p?.warnings ?? []), ...(state.signalFit?.values() ?? []), ...(state.result?.warnings ?? [])])];
   if (errs.length) parts.push(h('button', { class: 'status-link err', title: 'Voir toutes les erreurs', onclick: () => list(`Erreurs de modèle (${errs.length})`, errs, 'err') }, `⚠ ${errs.length} erreur(s) de modèle : ${errs[0]}`));
   if (warns.length) parts.push(h('button', { class: 'status-link warn', title: 'Voir tous les avertissements', onclick: () => list(`Avertissements (${warns.length})`, warns, 'warn') }, `${warns.length} avertissement(s)`));
   if (state.selected) {
