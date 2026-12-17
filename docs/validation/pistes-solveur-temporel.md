@@ -178,21 +178,26 @@ Critères et méthode comparés à l'USNRC SRP 3.7.1 révision 4, à Levy et Wil
 - Contrôle de densité spectrale de puissance (SRP 3.7.1 annexe B) : fait
   (THEORIE § 8.1), sur la moyenne des jeux (option 2) ; tenu sur les exemples
   sauf la ligne BM3 (spectre de plancher non suivable : relève de l'import d'un
-  accélérogramme). Pour le tenir signal par signal (calcul à un seul jeu) :
-  correction des creux dans le domaine temporel par ondelettes (même outil que
-  le dépassement de 30 % garanti), ou phase forte allongée (estimation moins
-  dispersée, intégration plus longue).
+  accélérogramme). Les ondelettes (fait, point suivant) ne l'améliorent pas
+  signal par signal : elles resserrent le spectre de réponse, pas la densité.
+  Pour la tenir signal par signal (calcul à un seul jeu) : phase forte
+  allongée (estimation moins dispersée, intégration plus longue), ou
+  ondelettes visant aussi la densité (ajout d'énergie dans les bandes en
+  creux de la phase forte).
 - Le générateur n'a été comparé à aucun autre (SIMQKE, GENE_ACCE_SEISME de
   Code_Aster, voir § 3.9). Une comparaison signal à signal n'aurait pas de sens
   (phases tirées au hasard) ; on peut comparer les critères et les
   statistiques d'une série de tirages.
-- Ajustement plus fin : après les itérations sur les amplitudes de Fourier,
-  corriger les creux restants par des ondelettes placées à l'instant du maximum
-  de l'oscillateur (méthode de Lilhanand et Tseng, reprise par Abrahamson).
-  Gain à évaluer : la marge moyenne au-dessus du spectre (3 à 10 % aujourd'hui)
-  serait réduite.
-- Dérive du déplacement en cours de signal : filtrage passe-haut ou correction
-  de ligne de base d'ordre plus élevé.
+- Ajustement plus fin par ondelettes : fait (THEORIE § 8.1.3, `fem/wavelet.js`,
+  méthode de Lilhanand et Tseng, Abrahamson, Al Atik et Abrahamson). Le spectre
+  des signaux est resserré sur la cible de la bande utile au début de la zone
+  rigide. Restent : les spectres non suivables (dépassement signalé), et le
+  coût (génération environ deux fois plus longue, en tâche de fond).
+- Dérive du déplacement : la vitesse et le déplacement finaux sont de nouveau
+  nuls (la correction de ligne de base est refaite après l'écrêtage, qui la
+  défaisait : jusqu'à plusieurs mètres de déplacement final sur certains
+  exemples avant décembre 2026, sans effet sur le calcul). En cours de signal :
+  filtrage passe-haut ou correction de ligne de base d'ordre plus élevé.
 - Avertissement a priori quand le spectre saisi n'est pas admissible (repère de
   Levy et Wilkinson : accélération à période nulle inférieure au quart du
   maximum ; pente de plus de f² aux basses fréquences).
@@ -209,9 +214,9 @@ décembre 2026 ; tableau de comparaison dans THEORIE § 8.1) :
 | Densité spectrale de puissance (SRP, annexe B) | contrôlée (0,3 à 24 Hz) sur la moyenne des jeux, visée signal par signal par le générateur, signalée si elle n'est pas tenue | la tenir signal par signal, et pour les spectres non suivables (premier point ci-dessus) |
 | Nombre de jeux (SRP, option 2) | fait : 5 par défaut, avertissement sous 4 (linéaire) ou 5 (contacts) | — |
 | Amortissement de l'ajustement (SRP, approche 2 : 5 %) | fait : champ « Spectres saisis donnés à un autre amortissement » ; signaux ajustés et contrôlés à cette valeur, modes à l'amortissement du cas | — |
-| Dépassement de 30 % au plus (SRP, approche 2, d) | valeur visée, avertissement si le spectre ne peut pas être suivi | correction locale par ondelettes (point « Ajustement plus fin » ci-dessus) pour le garantir quand le spectre est suivable |
+| Dépassement de 30 % au plus (SRP, approche 2, d) | fait pour les spectres suivables : ajustement par ondelettes (dépassement de 1,1 à 1,3 sur les exemples) ; avertissement si le spectre ne peut pas être suivi | — |
 | Borne haute de la comparaison (SRP : 50 Hz ou Nyquist) | fait : signaux ajustés et contrôlés jusqu'à 50 Hz (ou la coupure si elle est plus haute), pas d'intégration inchangé | — |
-| Pas de dérive du déplacement (SRP) | vitesse et déplacement nuls à la fin, dérive possible en cours de signal ; vitesse et déplacement maximaux affichés | filtre passe-haut (§ 3.9, point 1) |
+| Pas de dérive du déplacement (SRP) | vitesse et déplacement nuls à la fin (correction refaite après l'écrêtage et les ondelettes), dérive possible en cours de signal ; vitesse et déplacement maximaux affichés | filtre passe-haut (§ 3.9, point 1) |
 | Richesse en fréquences (Levy et Wilkinson : espacement relatif < 2ξ) | harmoniques espacées de 0,04 Hz : critère tenu au-dessus de 0,4 Hz à 5 %, 1 Hz à 2 %, 2 Hz à 1 % | allonger la transformée (zéros ajoutés) pour serrer l'espacement à faible amortissement, sans allonger le signal |
 | Bande utile (début déduit du spectre) | règle propre à l'application (facteur 1/3, pente 2), calée sur les spectres des exemples | la valider sur d'autres formes de spectres (EN 1998-1, NUREG/CR-6728, spectres de plancher à pics étroits) |
 | Spectre inadmissible (Levy et Wilkinson : ZPA < 1/4 du maximum) | détecté après coup (dépassement signalé) | avertissement dès la saisie du spectre (point ci-dessus) |

@@ -125,11 +125,12 @@ Points ouverts, à trancher à l'usage :
 
 8. **Sujets à traiter sur les accélérogrammes** (détail, état et méthode de
    chaque point : `docs/validation/pistes-solveur-temporel.md`, § 3.8 et 3.9) :
-   - **correction par ondelettes** (Lilhanand et Tseng, Abrahamson) : ajouter
-     dans la phase forte de petites ondelettes là où l'énergie manque. Elle
-     permettrait de tenir la densité spectrale signal par signal (calcul à un
-     seul jeu) et de garantir le dépassement de 30 % au plus, aujourd'hui visé
-     seulement ;
+   - fait : **correction par ondelettes** (Lilhanand et Tseng, Abrahamson, Al
+     Atik et Abrahamson) : le spectre de chaque signal est resserré sur la
+     cible ; le dépassement de 30 % est tenu pour les spectres suivables.
+     Reste à faire : **densité spectrale tenue signal par signal** (calcul à
+     un seul jeu), que les ondelettes n'améliorent pas ; elle est tenue sur la
+     moyenne des jeux ;
    - fait : **import d'accélérogrammes** (fichiers texte ou CSV, un ou
      plusieurs jeux par fichier) contrôlés par rapport aux spectres du cas,
      **export des signaux générés** au même format, **amortissement de

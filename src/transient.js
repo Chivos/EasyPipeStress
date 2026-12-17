@@ -35,8 +35,8 @@
 import { FeSystem } from './fem/system.js';
 import { buildContacts, branch, contactForce, contactStatus, zoneOf } from './fem/contact.js';
 import { reducedBasis, integrate } from './fem/transient.js';
-import { accelerogramSets, usefulBandStart } from './fem/accelerogram.js';
-import { logFrequencies, correlation } from './fem/signal.js';
+import { accelerogramSets, usefulBandStart, rigidRangeStart } from './fem/accelerogram.js';
+import { correlation } from './fem/signal.js';
 import { recordCheck, groundMotion, averageCheck, SRP } from './fem/motion-checks.js';
 import { targetPsd, PSD } from './fem/psd.js';
 import { recordsHash } from './core/records.js';
@@ -268,15 +268,7 @@ export function signalPlan(lc, { vertical = 'Z', settings = {}, count = null } =
   // (la moyenne sur ±20 % ne doit pas sortir de la bande des signaux : bornes resserrées d'autant ; au-delà
   // de la zone amplifiée, où le spectre retombe à 1,3 fois l'accélération à période nulle, la réponse ne
   // dépend plus que de l'accélération maximale et la densité ne compte plus)
-  const rigidFrom = (d) => {
-    const T = targetOf(spectra[d], lc.interp);
-    const f = logFrequencies(fMin, fMax, 50);
-    let jPeak = 0;
-    f.forEach((x, j) => T(x) > T(f[jPeak]) && (jPeak = j));
-    const zpa = T(fMax);
-    for (let j = jPeak; j < f.length; j++) if (T(f[j]) <= 1.3 * zpa) return f[j];
-    return fMax;
-  };
+  const rigidFrom = (d) => rigidRangeStart(targetOf(spectra[d], lc.interp), fMin, fMax, 1.3);
   const psdBand = Object.fromEntries(
     withSpectrum.map((d) => [d, [Math.max(PSD.lowest, fKeep[d]) * (1 + PSD.halfBand), Math.min(fMax / (1 + PSD.halfBand), PSD.highest, rigidFrom(d))]]).filter(([, b]) => b[1] > 1.5 * b[0]),
   );

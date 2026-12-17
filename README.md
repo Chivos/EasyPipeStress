@@ -74,8 +74,9 @@ its real contact law:
 nonlinear solver; the seismic response is integrated in time instead of being
 combined spectrally:
 
-- artificial accelerograms generated from the input spectra, three
-  independent components per set (correlation ≤ 0.16), compatibility criteria
+- artificial accelerograms generated from the input spectra (Fourier
+  amplitude iterations, then time-domain wavelet matching as in industrial
+  spectral-matching tools), three independent components per set (correlation ≤ 0.16), compatibility criteria
   of USNRC SRP 3.7.1 rev. 4 (never more than 10 % below the target, no more
   than 9 consecutive frequencies below it, target of 30 % maximum exceedance
   in the frequency band of interest, with a warning when the input spectrum
@@ -273,8 +274,10 @@ sa loi de contact réelle :
 solveur non linéaire ; la réponse sismique est intégrée dans le temps au lieu
 d'être cumulée spectralement :
 
-- accélérogrammes artificiels tirés des spectres saisis, trois composantes
-  indépendantes par jeu (corrélation ≤ 0,16), critères de compatibilité de
+- accélérogrammes artificiels tirés des spectres saisis (itérations sur les
+  amplitudes de Fourier, puis ajustement par ondelettes dans le domaine
+  temporel, comme les outils industriels), trois composantes indépendantes
+  par jeu (corrélation ≤ 0,16), critères de compatibilité de
   l'USNRC SRP 3.7.1 rév. 4 (jamais plus de 10 % sous le spectre, au plus 9
   fréquences de suite en dessous, dépassement visé de 30 % au plus sur la
   bande utile, avec un avertissement quand le spectre saisi ne peut pas être

@@ -26,6 +26,7 @@
 import { prng, fft, responseSpectrum, logFrequencies, correlation, baseline } from './signal.js';
 import { MATCH, extendCheck, groundMotion } from './motion-checks.js';
 import { PSD, psdProfile, psdCheck } from './psd.js';
+import { matchWavelets } from './wavelet.js';
 
 /**
  * Réglages du générateur, sans source normative (ils ne changent que la convergence et le tirage) :
@@ -36,9 +37,13 @@ import { PSD, psdProfile, psdCheck } from './psd.js';
  *  - goodEnough, closeEnough : arrêt des itérations quand le maximum et la moyenne des rapports
  *    passent sous ces valeurs ; iterations : itérations au plus (PSD.iterationsWith avec la densité) ;
  *  - clip : pics écrêtés à ce multiple de l'accélération à période nulle ;
- *  - lowEdge : les harmoniques commencent à ce multiple de la plus basse fréquence contrôlée.
+ *  - lowEdge : les harmoniques commencent à ce multiple de la plus basse fréquence contrôlée ;
+ *  - waveletRigid : l'ajustement par ondelettes s'arrête où le spectre retombe à ce multiple de
+ *    l'accélération à période nulle (début de la zone rigide) ;
+ *  - waveletClip : pendant et après l'ajustement par ondelettes, accélération maximale bornée à ce
+ *    multiple de l'accélération à période nulle (zone rigide du spectre au niveau visé, sans plus).
  */
-export const GENERATOR = { attempts: 2, retryBelow: 1.5, goodEnough: 1.15, closeEnough: 1.01, iterations: 20, clip: 1.1, lowEdge: 0.75 };
+export const GENERATOR = { attempts: 2, retryBelow: 1.5, goodEnough: 1.15, closeEnough: 1.01, iterations: 20, clip: 1.1, lowEdge: 0.75, waveletRigid: 1.2, waveletClip: 1.04 };
 
 /** Enveloppe d'intensité : montée parabolique, phase forte, décroissance exponentielle (5 % à la fin). */
 export function intensityEnvelope(t, duration) {
@@ -47,6 +52,20 @@ export function intensityEnvelope(t, duration) {
   if (t < t1) return (t / t1) ** 2;
   if (t <= t2) return 1;
   return Math.exp((-Math.log(20) * (t - t2)) / (duration - t2));
+}
+
+/**
+ * Début de la zone rigide d'un spectre : première fréquence, après le maximum du spectre, où il
+ * retombe à `level` fois l'accélération à période nulle (valeur à fMax). Au-delà, la réponse d'un
+ * oscillateur ne dépend plus que de l'accélération maximale du signal.
+ */
+export function rigidRangeStart(target, fMin, fMax, level) {
+  const f = logFrequencies(fMin, fMax, 50);
+  let jPeak = 0;
+  f.forEach((x, j) => target(x) > target(f[jPeak]) && (jPeak = j));
+  const zpa = target(fMax);
+  for (let j = jPeak; j < f.length; j++) if (target(f[j]) <= level * zpa) return f[j];
+  return fMax;
 }
 
 /**
@@ -108,21 +127,52 @@ export function generateAccelerogram(options) {
 }
 
 /**
- * Un tirage, en quatre étapes :
+ * Un tirage, en six étapes :
  *  1. grille (harmonicGrid) : harmoniques de la transformée de Fourier, enveloppe, fréquences de contrôle ;
- *  2. ajustement (fitSpectrum) : phases aléatoires, amplitudes corrigées par itérations, meilleur signal gardé ;
- *  3. écrêtage des pics isolés (clipPeaks), puis remise à l'échelle ;
- *  4. contrôle final (finalCheck) : rapports au spectre, densité, prolongement jusqu'à 50 Hz, caractéristiques.
+ *  2. ajustement en fréquence (fitSpectrum) : phases aléatoires, amplitudes corrigées par itérations,
+ *     meilleur signal gardé ;
+ *  3. écrêtage des pics isolés (clipPeaks) ;
+ *  4. ajustement par ondelettes (matchWavelets, wavelet.js) sur la zone amplifiée du spectre, puis
+ *     nouvel écrêtage : le spectre du signal est resserré sur la cible, fréquence par fréquence ;
+ *  5. correction de dérive (l'écrêtage et les ondelettes la font réapparaître) et mise à l'échelle sur
+ *     les critères de minimum (rescale) ; si le dépassement passe MATCH.maxRatio et que le signal
+ *     d'avant les ondelettes dépassait moins, c'est lui qui est gardé (check.wavelets.kept = false) ;
+ *  6. contrôle final (finalCheck) : rapports au spectre, densité, prolongement jusqu'à 50 Hz, caractéristiques.
+ * `wavelets` faux : étape 4 omise (essais, comparaison).
  */
-function drawAccelerogram({ target, fMin, fMax, fKeep = fMin, xi = 0.05, duration = 20, dt, seed = 1, psd = null, iterations = psd ? PSD.iterationsWith : GENERATOR.iterations, clip = GENERATOR.clip }) {
+function drawAccelerogram({ target, fMin, fMax, fKeep = fMin, xi = 0.05, duration = 20, dt, seed = 1, psd = null, iterations = psd ? PSD.iterationsWith : GENERATOR.iterations, clip = GENERATOR.clip, wavelets = true }) {
   const g = harmonicGrid({ target, fMin, fMax, fKeep, duration, dt });
   const rand = prng(seed);
   for (let k = g.k0; k <= g.k1; k++) g.phase[k] = 2 * Math.PI * rand();
   const best = fitSpectrum(g, { xi, psd, iterations, rand });
   const out = best.a;
   for (let i = 0; i < g.nT; i++) out[i] *= best.q.scale;
-  const { q, got } = clipPeaks(g, out, best.q, best.got, { level: clip * target(g.hi), clip, xi });
+  const level = clip * target(g.hi);
+  clipPeaks(g, out, best.q, best.got, { level, clip, xi });
+  let matched = null;
+  let { q, got } = { q: null, got: null };
+  if (wavelets) {
+    const before = Float64Array.from(out);
+    // bande ajustée : de la bande utile au début de la zone rigide, où le spectre du signal ne dépend
+    // plus que de son accélération maximale (fixée par l'écrêtage)
+    const fLo = g.ctrl[g.jKeep], fHi = rigidRangeStart(target, fLo, g.hi, GENERATOR.waveletRigid);
+    if (fHi > 1.5 * fLo) matched = { ...matchWavelets(out, dt, target, { fLo, fHi, xi, limit: GENERATOR.waveletClip * target(g.hi) }), fLo, fHi };
+    // second écrêtage, plus serré : il fixe le spectre de la zone rigide au niveau visé
+    clipPeaks(g, out, best.q, best.got, { level: GENERATOR.waveletClip * target(g.hi), clip, xi });
+    ({ q, got } = rescale(g, out, xi, { down: !matched }));
+    // garde : sur un spectre que le signal ne peut pas suivre, les ondelettes peuvent creuser un
+    // fréquence en en gonflant une autre ; le signal d'avant est repris s'il dépassait moins la cible
+    if (matched && q.max > MATCH.maxRatio) {
+      const prev = rescale(g, before, xi);
+      if (prev.q.max < q.max) {
+        out.set(before);
+        ({ q, got } = prev);
+        matched = { ...matched, kept: false };
+      }
+    }
+  } else ({ q, got } = rescale(g, out, xi));
   const check = finalCheck(g, out, q, got, { fMin, iterations: best.it });
+  check.wavelets = matched;
   // contrôle de densité sur le signal final (après écrêtage)
   if (psd) check.psd = psdCheck(out, dt, psd.target, psd.fLo, psd.fHi);
   // minimum contrôlé jusqu'à 50 Hz (SRP 3.7.1 (b)), au-delà de la bande d'ajustement ; sans effet sur le signal
@@ -316,6 +366,27 @@ function clipPeaks(g, out, q, got, { level, clip, xi }) {
     for (let j = 0; j < ctrl.length; j++) got[j] *= q.scale;
     q.scale = 1;
   }
+  return { q, got };
+}
+
+/**
+ * Correction de dérive (vitesse et déplacement finaux nuls), puis mise à l'échelle qui fait envelopper
+ * la cible : minimum, fréquences de suite sous la cible et moyenne (assess). `out` est modifié en place.
+ * @returns {{ q, got }} rapports (échelle déjà appliquée : q.scale = 1) et spectre du signal final
+ */
+function rescale(g, out, xi, { down = true } = {}) {
+  baseline(out, g.dt);
+  const got = responseSpectrum(out, g.dt, g.ctrl, xi);
+  const q = assess(g, got);
+  // signal ajusté par ondelettes : déjà au niveau visé, il n'est pas réduit (son énergie, donc sa
+  // densité spectrale, resterait sinon au plus juste)
+  if (!down && q.scale < 1) {
+    for (const k of ['min', 'max', 'mean', 'maxAll']) q[k] /= q.scale;
+    q.scale = 1;
+  }
+  for (let i = 0; i < g.nT; i++) out[i] *= q.scale;
+  for (let j = 0; j < got.length; j++) got[j] *= q.scale;
+  q.scale = 1;
   return { q, got };
 }
 
