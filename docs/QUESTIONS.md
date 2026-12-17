@@ -83,9 +83,9 @@ Points ouverts, à trancher à l'usage :
    console à butées de la méthode des pseudo-forces). Sur une tuyauterie, aucune
    comparaison avec un autre logiciel (méthode ADAMOS de PIPESTRESS) : elle
    demanderait un jeu de données avec cartes de jeux et fichiers
-   d'accélérogrammes, et les mêmes accélérogrammes des deux côtés. Le solveur
-   complet ne sait pas lire d'accélérogramme imposé ; c'est le préalable à
-   cette comparaison. Cas reproduits et pistes :
+   d'accélérogrammes, et les mêmes accélérogrammes des deux côtés. Le
+   préalable, lire des accélérogrammes imposés, est fait (import de fichiers,
+   THEORIE § 8.1). Cas reproduits et pistes :
    `docs/validation/pistes-solveur-temporel.md`.
 2. **États de départ.** Le séisme part de chaque état statique (froid,
    service) et l'enveloppe est gardée. À confirmer : ne partir que de l'état de
@@ -130,16 +130,17 @@ Points ouverts, à trancher à l'usage :
      permettrait de tenir la densité spectrale signal par signal (calcul à un
      seul jeu) et de garantir le dépassement de 30 % au plus, aujourd'hui visé
      seulement ;
-   - **import d'accélérogrammes** (fichier temps / accélération par direction),
-     avec la fiche de compatibilité au spectre : pour suivre une chaîne
-     industrielle où les signaux viennent du génie civil, pour les spectres de
-     plancher que les signaux artificiels ne peuvent pas suivre (cas BM3), et
-     pour comparer avec un autre logiciel sur les mêmes signaux ;
-   - **export des signaux générés**, avec leur fiche de contrôle ;
-   - **amortissement de l'ajustement** séparé de celui de la tuyauterie
-     (spectre donné à 5 %, calcul à 2 % par exemple) ;
-   - **borne haute de la comparaison au spectre** portée à 50 Hz (SRP) au lieu
-     de la coupure du cas ;
+   - fait : **import d'accélérogrammes** (fichiers texte ou CSV, un ou
+     plusieurs jeux par fichier) contrôlés par rapport aux spectres du cas,
+     **export des signaux générés** au même format, **amortissement de
+     l'ajustement** séparé de celui de la tuyauterie, **bande portée à 50 Hz**
+     (ajustement et contrôle), **spectre moyen des jeux** (SRP, option 2) et
+     **caractéristiques des signaux** (phase forte, V/A, AD/V², durée,
+     Nyquist) ; THEORIE § 8.1 ;
+   - **lecture directe des formats d'enregistrements** (PEER AT2 et autres),
+     une direction par fichier ;
+   - **valeurs caractéristiques V/A et AD/V² du site** à saisir, pour juger
+     ces rapports au lieu de seulement les afficher ;
    - **filtre passe-haut** contre la dérive du déplacement en cours de signal ;
    - **richesse en fréquences** à faible amortissement (critère de Levy :
      harmoniques assez serrées au-dessous de 1 à 2 Hz pour ξ de 1 à 2 %) ;
@@ -179,8 +180,10 @@ Points à comparer avec le logiciel de référence dès qu'un jeu de données
 adapté est disponible :
 
 1. **Solveur temporel** (méthode ADAMOS de PIPESTRESS) : une tuyauterie avec
-   jeux et supports à contact, les mêmes accélérogrammes des deux côtés. Le
-   préalable côté application est l'import d'accélérogrammes (§ 3 bis, point 8).
+   jeux et supports à contact, les mêmes accélérogrammes des deux côtés.
+   L'import d'accélérogrammes, préalable côté application, est fait : il reste
+   à exporter les signaux d'un cas (bouton de la carte du calcul temporel), à
+   les donner à PIPESTRESS et à comparer.
 2. **Modes propres et séisme au module à chaud** (§ 2) : carte FREQ avec
    `RF` désignant un cas à la température de service, comparé à l'option
    « à chaud » de l'application.

@@ -208,13 +208,16 @@ décembre 2026 ; tableau de comparaison dans THEORIE § 8.1) :
 |---|---|---|
 | Densité spectrale de puissance (SRP, annexe B) | contrôlée (0,3 à 24 Hz) sur la moyenne des jeux, visée signal par signal par le générateur, signalée si elle n'est pas tenue | la tenir signal par signal, et pour les spectres non suivables (premier point ci-dessus) |
 | Nombre de jeux (SRP, option 2) | fait : 5 par défaut, avertissement sous 4 (linéaire) ou 5 (contacts) | — |
-| Amortissement de l'ajustement (SRP, approche 2 : 5 %) | spectre saisi supposé à l'amortissement du cas | séparer « amortissement du spectre saisi » et « amortissement de la tuyauterie » (QUESTIONS 3 bis, point 7) |
+| Amortissement de l'ajustement (SRP, approche 2 : 5 %) | fait : champ « Spectres saisis donnés à un autre amortissement » ; signaux ajustés et contrôlés à cette valeur, modes à l'amortissement du cas | — |
 | Dépassement de 30 % au plus (SRP, approche 2, d) | valeur visée, avertissement si le spectre ne peut pas être suivi | correction locale par ondelettes (point « Ajustement plus fin » ci-dessus) pour le garantir quand le spectre est suivable |
-| Borne haute de la comparaison (SRP : 50 Hz ou Nyquist) | coupure du cas, 33 Hz par défaut | contrôler jusqu'à 50 Hz (signaux et spectre de contrôle), au moins quand le spectre y est défini |
-| Pas de dérive du déplacement (SRP) | vitesse et déplacement nuls à la fin, dérive possible en cours de signal | filtre passe-haut (§ 3.9, point 1) |
+| Borne haute de la comparaison (SRP : 50 Hz ou Nyquist) | fait : signaux ajustés et contrôlés jusqu'à 50 Hz (ou la coupure si elle est plus haute), pas d'intégration inchangé | — |
+| Pas de dérive du déplacement (SRP) | vitesse et déplacement nuls à la fin, dérive possible en cours de signal ; vitesse et déplacement maximaux affichés | filtre passe-haut (§ 3.9, point 1) |
 | Richesse en fréquences (Levy et Wilkinson : espacement relatif < 2ξ) | harmoniques espacées de 0,04 Hz : critère tenu au-dessus de 0,4 Hz à 5 %, 1 Hz à 2 %, 2 Hz à 1 % | allonger la transformée (zéros ajoutés) pour serrer l'espacement à faible amortissement, sans allonger le signal |
 | Bande utile (début déduit du spectre) | règle propre à l'application (facteur 1/3, pente 2), calée sur les spectres des exemples | la valider sur d'autres formes de spectres (EN 1998-1, NUREG/CR-6728, spectres de plancher à pics étroits) |
 | Spectre inadmissible (Levy et Wilkinson : ZPA < 1/4 du maximum) | détecté après coup (dépassement signalé) | avertissement dès la saisie du spectre (point ci-dessus) |
+| Signaux fournis (enregistrements, signaux de plancher du génie civil) | fait : import de fichiers texte ou CSV (un ou plusieurs jeux par fichier), contrôlés comme les signaux générés ; export des signaux générés au même format | lecture directe des formats d'enregistrements (PEER AT2…) ; signaux différents par ancrage |
+| Spectre moyen des jeux (SRP, option 2 : critères (c) et (d) sur la moyenne) | fait : affiché ; jugé (avertissements) à partir de 4 jeux | — |
+| Phase forte, V/A, AD/V² (SRP ; RG 1.208, annexe D) | fait : calculés et affichés ; phase forte < 6 s, durée < 20 s, Nyquist < 50 Hz signalés | comparer V/A et AD/V² à des valeurs caractéristiques saisies pour le site |
 
 ### 3.9 À intégrer : générateur GENE_ACCE_SEISME de Code_Aster
 
