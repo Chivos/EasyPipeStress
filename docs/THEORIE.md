@@ -1127,7 +1127,7 @@ Chaque seuil vient soit d'un texte, soit d'un choix propre à l'application
 | Dépassement jugé à partir de | la moitié de la première fréquence propre | EN 1998-1 § 3.2.3.1.2 (jusqu'à 2 T₁) | `pipingFrom` |
 | Écrêtage des pics | 1,1 fois l'accélération à période nulle ; 1,04 fois pendant et après les ondelettes | choix EasyPipeStress | `GENERATOR.clip`, `GENERATOR.waveletClip` |
 | Ondelettes : bande ajustée | du début de la bande utile jusqu'où le spectre retombe à 1,2 fois l'accélération à période nulle | choix EasyPipeStress | `GENERATOR.waveletRigid` |
-| Ondelettes : fréquences, niveau visé | 50 par décade ; 1,04 fois le spectre, à 3 % près | choix EasyPipeStress (d'après Al Atik et Abrahamson [26]) | `WAVELET.perDecade`, `aim`, `tolerance` |
+| Ondelettes : fréquences, bande admise | 50 par décade ; spectre ramené entre 1,04 et 1,2 fois la cible, à 3 % près | choix EasyPipeStress (d'après Al Atik et Abrahamson [26]) | `WAVELET.perDecade`, `aim`, `upper`, `tolerance` |
 | Ondelettes : forme | cosinus amorti, γ = 1,178·f^−0,93 s | Al Atik et Abrahamson [26] | `waveletOf` |
 | Ondelettes : régularisation | 2 % du carré moyen de la diagonale | choix EasyPipeStress | `WAVELET.ridge` |
 | Corrélation entre composantes | 0,16 au plus | SRP 3.7.1 ; Levy et Wilkinson [21] | `MATCH.maxCorrelation` |
@@ -1186,8 +1186,10 @@ industriels d'ajustement corrigent alors le signal dans le temps :
   relève l'instant et le signe de la réponse maximale de chaque oscillateur ;
 - on ajoute à cet instant une ondelette brève (cosinus amorti) accordée sur sa
   fréquence, qui ne change presque que la réponse de cet oscillateur ; les
-  amplitudes des ondelettes résolvent ensemble l'écart au niveau visé (1,04
-  fois la cible), par moindres carrés régularisés ;
+  amplitudes des ondelettes résolvent ensemble, par moindres carrés
+  régularisés, l'écart à une bande admise : une réponse sous 1,04 fois la
+  cible est remontée à 1,04, une réponse au-dessus de 1,2 fois est ramenée à
+  1,2, une réponse entre les deux n'est pas touchée ;
 - le signal est écrêté à 1,04 fois l'accélération à période nulle à chaque
   itération, ce qui fixe la zone rigide ; les itérations s'arrêtent à 3 %
   d'écart ou quand l'écart ne diminue plus, et le meilleur signal est gardé.
@@ -1198,7 +1200,17 @@ réponse sur le centre de l'ondelette est calculé numériquement : la formule
 approchée d'Al Atik et Abrahamson le sous-estime d'environ une période, ce qui
 faisait dépasser la cible. Au-delà du début de la zone rigide, les ondelettes
 ne sont pas utilisées : le spectre n'y dépend que de l'accélération maximale,
-fixée par l'écrêtage. Sur un spectre que les signaux ne peuvent pas suivre,
+fixée par l'écrêtage.
+
+Une bande plutôt qu'une valeur unique : ramener tout le spectre sur 1,04 fois
+la cible retire de l'énergie partout où le signal dépassait un peu, sans que
+le SRP le demande (il admet 0,9 à 1,3). Sur la ligne BM3, cela creusait la
+densité spectrale vers 0,3 à 0,6 Hz : à ces fréquences, la densité d'un signal
+de 9 s de phase forte ne repose que sur une ou deux raies de Fourier, et un
+signal tombait à 0,18 fois la cible. Avec la bande admise, la densité des
+signaux reste au niveau d'avant les ondelettes.
+
+Sur un spectre que les signaux ne peuvent pas suivre,
 les ondelettes peuvent creuser une fréquence en en gonflant une autre : si le
 dépassement passe alors 30 % et que le signal d'avant les ondelettes dépassait
 moins, c'est ce dernier qui est gardé.
@@ -1360,26 +1372,28 @@ accélérations en g, m/s², cm/s² ou mm/s² (converties en g). Lecture :
 #### 8.1.10 Résultats sur les exemples
 
 Avec 5 jeux, à 5 % d'amortissement, sur la bande utile des spectres que les
-signaux peuvent suivre : moyenne des rapports de 1,03 à 1,08 ; dépassement de
-1,17 à 1,30 ; jamais plus de 9 fréquences de suite sous le spectre, et le plus
-souvent 3 à 6 ; accélération maximale du signal égale à 1,04 fois
+signaux peuvent suivre : moyenne des rapports de 1,04 à 1,10 ; dépassement de
+1,20 à 1,30 (1,31 sur une direction) ; jamais plus de 9 fréquences de suite
+sous le spectre, et le plus souvent 1 à 6 ; accélération maximale du signal égale à 1,04 fois
 l'accélération à période nulle ; vitesse et déplacement finaux nuls. Avant
 l'ajustement par ondelettes (décembre 2026), le dépassement atteignait 1,43 et
 les plages sous le spectre allaient jusqu'à 9 fréquences sur presque tous les
 exemples ; le déplacement final pouvait atteindre plusieurs mètres.
 
-Densité spectrale : la moyenne des jeux atteint 0,82 à 0,99 fois la densité
+Densité spectrale : la moyenne des jeux atteint 0,83 à 1,08 fois la densité
 cible pour neuf cas sur dix où le contrôle s'applique ; le pire signal descend
-à 0,57. Les ondelettes resserrent le spectre de réponse, pas la densité : la
-part des signaux qui tiennent 70 % à eux seuls passe de 95 % à 90 %. La ligne
-BM3, spectre de plancher très pointu à 1 % d'amortissement que les signaux ne
-peuvent pas suivre, reste en dessous (0,53) ; un avertissement le signale. Sans
+à 0,60. La part des signaux qui tiennent 70 % à eux seuls est de 93 % (95 %
+avant les ondelettes). La ligne BM3, spectre de plancher très pointu à 1 %
+d'amortissement que les signaux ne peuvent pas suivre, reste en dessous (0,58,
+contre 0,60 avant) ; un avertissement le signale. Sans
 le retirage des phases dans le générateur, la moyenne des jeux descendrait à
 0,47 sur certains exemples.
 
-Effet des ondelettes sur le calcul temporel : efforts sismiques de +0 % à
-+3,5 % en médiane sur quatre exemples. La génération prend environ deux fois
-plus de temps (1 à 4 s par signal), en tâche de fond dès la saisie du séisme.
+Effet des ondelettes sur le calcul temporel : efforts sismiques de +1,5 % à
++6 % en médiane sur quatre exemples, le spectre des signaux étant plus
+régulièrement au-dessus de la cible (aucune plage sous elle). La génération
+prend environ 1,3 fois plus de temps, en tâche de fond dès la saisie du
+séisme.
 
 Les écarts restants avec le SRP et les améliorations prévues sont listés dans
 `docs/validation/pistes-solveur-temporel.md`, § 3.8. L'organisation du code

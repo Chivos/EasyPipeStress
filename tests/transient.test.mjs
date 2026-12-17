@@ -87,7 +87,8 @@ test('accélérogrammes : critères tenus sur une série de tirages', () => {
     }
     assert.ok(longest < MATCH.window, `tirage ${seed} : ${longest} fréquences de suite sous le spectre`);
     const mean = r.reduce((a, x) => a + x, 0) / r.length;
-    assert.ok(mean >= 1 - 1e-9 && mean <= 1.12, `tirage ${seed} : moyenne ${mean}`);
+    // les ondelettes laissent le spectre dans la bande [1,04 ; 1,2] fois la cible (wavelet.js)
+    assert.ok(mean >= 1 - 1e-9 && mean <= 1.15, `tirage ${seed} : moyenne ${mean}`);
     const max = Math.max(...r);
     near(max, g.check.max, 1e-9, `tirage ${seed} : maximum annoncé`);
     assert.ok(max <= 1.4, `tirage ${seed} : maximum ${max}`);

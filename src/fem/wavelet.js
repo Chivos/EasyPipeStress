@@ -4,7 +4,8 @@
 // Hancock et al. (2006) et Al Atik et Abrahamson (2010, ondelette « cosinus amortie corrigée »).
 // À chaque itération :
 //  - pour chaque fréquence ajustée j, l'oscillateur atteint sa réponse maximale R_j (pseudo-
-//    accélération signée ω²u) à l'instant t_j ; l'écart à la cible est δR_j = Q_j·signe(R_j) − R_j ;
+//    accélération signée ω²u) à l'instant t_j ; l'écart est δR_j = Q_j·signe(R_j) − R_j, où Q_j est
+//    |R_j| ramené dans la bande admise [1,04 ; 1,2] fois la cible (δR_j = 0 dans la bande) ;
 //  - une ondelette f_j est placée de sorte que la réponse de l'oscillateur j y soit maximale en t_j :
 //      f_j(t) = cos(ω′_j·τ)·exp(−(τ/γ_j)²),  τ = t − t_j + Δt_j,
 //      ω′_j = ω_j·√(1−ξ²),  γ_j = 1,178·f_j^(−0,93) s (Al Atik et Abrahamson 2010) ;
@@ -25,15 +26,18 @@ import { exactStep, logFrequencies } from './signal.js';
 /**
  * Réglages de l'ajustement par ondelettes (choix EasyPipeStress, d'après Al Atik et Abrahamson 2010) :
  *  - perDecade : fréquences ajustées par décade (le contrôle, lui, porte sur 100 par décade) ;
- *  - aim : niveau visé, en fraction de la cible (un peu au-dessus de 1 : entre deux fréquences
- *    ajustées, le spectre ne doit pas repasser sous la cible) ;
- *  - tolerance : écart relatif admis à chaque fréquence ajustée ;
+ *  - aim, upper : bande admise, en fraction de la cible. Sous aim (un peu au-dessus de 1 : entre deux
+ *    fréquences ajustées, le spectre ne doit pas repasser sous la cible), la réponse est remontée à
+ *    aim ; au-dessus de upper, elle est ramenée à upper ; entre les deux, elle n'est pas touchée.
+ *    Ramener tout le spectre sur une seule valeur retirerait de l'énergie sans nécessité, et creusait
+ *    la densité spectrale là où le signal dépassait un peu la cible (ligne BM3, vers 0,4 Hz) ;
+ *  - tolerance : écart relatif admis hors de la bande, à chaque fréquence ajustée ;
  *  - iterations : itérations au plus ;
  *  - width : demi-largeur de l'ondelette prise en compte, en multiples de γ (exp(−16) au-delà) ;
  *  - ridge : régularisation de Tikhonov, en fraction du carré moyen de la diagonale de C (avec 50
  *    fréquences par décade, les ondelettes voisines sont presque identiques et C est mal conditionnée).
  */
-export const WAVELET = { perDecade: 50, aim: 1.04, tolerance: 0.03, iterations: 20, width: 4, ridge: 0.02 };
+export const WAVELET = { perDecade: 50, aim: 1.04, upper: 1.2, tolerance: 0.03, iterations: 20, width: 4, ridge: 0.02 };
 
 /**
  * Réponse maximale de chaque oscillateur : pseudo-accélération signée ω²u au maximum de |u|, et
@@ -191,19 +195,22 @@ export function solveRidge(C, r, lambda) {
  * @param fLo, fHi bande ajustée (Hz) : de la bande utile à la borne haute du contrôle
  * @param xi     amortissement (nombre, ou fonction de la fréquence)
  * @param limit  accélération maximale admise (g) : le signal est écrêté à chaque itération
- * @returns {{ iterations, misfit, start }} misfit : plus grand écart relatif aux fréquences ajustées
- *          (rapport au niveau visé), au départ (start) et à la fin ; iterations : itérations faites
+ * @returns {{ iterations, misfit, start }} misfit : plus grand écart à la bande admise aux fréquences
+ *          ajustées (rapporté au bas de la bande), au départ (start) et à la fin ; iterations : itérations faites
  */
 export function matchWavelets(acc, dt, target, { fLo, fHi, xi = 0.05, limit = Infinity }) {
   const xiOf = typeof xi === 'function' ? xi : () => xi;
   const freqs = logFrequencies(fLo, fHi, WAVELET.perDecade);
   const N = freqs.length;
-  const Q = Float64Array.from(freqs, (f) => WAVELET.aim * target(f));
+  const lo = Float64Array.from(freqs, (f) => WAVELET.aim * target(f));
+  const hi = Float64Array.from(freqs, (f) => WAVELET.upper * target(f));
+  // réponse voulue : ramenée dans la bande admise [lo, hi], inchangée si elle y est déjà
+  const want = (R, j) => Math.min(hi[j], Math.max(lo[j], Math.abs(R)));
   const steps = Array.from(freqs, (f) => exactStep(2 * Math.PI * f, xiOf(f), dt));
   const lags = Array.from(freqs, (f) => waveletLag(f, xiOf(f), dt));
   const misfitOf = (pk) => {
     let m = 0;
-    for (let j = 0; j < N; j++) m = Math.max(m, Math.abs(Math.abs(pk.value[j]) / Q[j] - 1));
+    for (let j = 0; j < N; j++) m = Math.max(m, Math.abs(want(pk.value[j], j) - Math.abs(pk.value[j])) / lo[j]);
     return m;
   };
   let peaks = oscillatorPeaks(acc, dt, freqs, xiOf);
@@ -213,7 +220,7 @@ export function matchWavelets(acc, dt, target, { fLo, fHi, xi = 0.05, limit = In
   for (let it = 1; it <= WAVELET.iterations && best.misfit > WAVELET.tolerance; it++) {
     const waves = Array.from(freqs, (f, j) => waveletOf(f, xiOf(f), peaks.index[j], dt, acc.length, lags[j]));
     const C = responseMatrix(waves, peaks, freqs, xiOf, steps, dt);
-    const dR = Float64Array.from(peaks.value, (R, j) => (R < 0 ? -Q[j] : Q[j]) - R);
+    const dR = Float64Array.from(peaks.value, (R, j) => (R < 0 ? -1 : 1) * want(R, j) - R);
     // moindres carrés régularisés (Tikhonov) : deux fréquences voisines ont des ondelettes et des
     // instants de maximum presque identiques, et C est alors mal conditionnée
     const b = solveRidge(C, dR, WAVELET.ridge);

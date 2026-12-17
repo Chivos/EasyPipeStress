@@ -31,7 +31,7 @@ test('maximum de l’oscillateur : même valeur que le spectre de réponse, sign
   });
 });
 
-test('ondelettes : bruit ajusté à un spectre plat, à 10 % près, presque sans dérive', () => {
+test('ondelettes : bruit ramené dans la bande admise d\'un spectre plat, presque sans dérive', () => {
   const dt = 0.004, n = 5000, rand = prng(3);
   const a0 = Float64Array.from({ length: n }, (_, i) => 0.2 * (rand() - 0.5) * Math.sin((Math.PI * i) / n));
   const a = Float64Array.from(a0);
@@ -40,7 +40,8 @@ test('ondelettes : bruit ajusté à un spectre plat, à 10 % près, presque sans
   assert.ok(r.misfit < 0.1, `écart final ${r.misfit}`);
   const f = logFrequencies(1, 10, WAVELET.perDecade);
   const sa = responseSpectrum(a, dt, f, 0.05);
-  for (const v of sa) assert.ok(Math.abs(v / (0.3 * WAVELET.aim) - 1) < 0.1, `rapport ${v / 0.3}`);
+  // dans la bande admise [aim ; upper], à 10 % près (entre les fréquences ajustées)
+  for (const v of sa) assert.ok(v / 0.3 > 0.9 * WAVELET.aim && v / 0.3 < 1.1 * WAVELET.upper, `rapport ${v / 0.3}`);
   // somme des ondelettes ajoutées : vitesse finale faible devant sa vitesse maximale
   const added = groundMotion(Float64Array.from(a, (x, i) => x - a0[i]), dt);
   assert.ok(Math.abs(added.vEnd) < 0.1 * added.pgv, `vitesse finale ${added.vEnd} / ${added.pgv}`);

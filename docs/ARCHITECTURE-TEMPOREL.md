@@ -99,7 +99,7 @@ clic « Calculer »         ▼
 | 1. Grille | `harmonicGrid` : harmoniques, enveloppe, fréquences de contrôle, bande utile |
 | 2. Ajustement | `fitSpectrum` (avec `synthesize`, `assess`, `correctAmplitudes`, `redrawPsdGaps`) |
 | 3. Écrêtage | `clipPeaks` (1,1 fois l'accélération à période nulle) |
-| 4. Ondelettes | `matchWavelets` (`wavelet.js`) sur la bande utile jusqu'au début de la zone rigide (`rigidRangeStart`), puis `clipPeaks` à 1,04 |
+| 4. Ondelettes | `matchWavelets` (`wavelet.js`) sur la bande utile jusqu'au début de la zone rigide (`rigidRangeStart`) : spectre ramené entre 1,04 et 1,2 fois la cible ; puis `clipPeaks` à 1,04 |
 | 5. Dérive et échelle | `rescale` : correction de ligne de base (`baseline`), mise à l'échelle sur les minima, jamais vers le bas après les ondelettes ; garde : si le dépassement passe 30 % et que le signal d'avant les ondelettes dépassait moins, il est repris (`check.wavelets.kept = false`) |
 | 6. Contrôle | `finalCheck`, puis `psdCheck` (densité) et `extendCheck` (jusqu'à 50 Hz) |
 

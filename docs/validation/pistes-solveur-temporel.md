@@ -179,7 +179,9 @@ Critères et méthode comparés à l'USNRC SRP 3.7.1 révision 4, à Levy et Wil
   (THEORIE § 8.1), sur la moyenne des jeux (option 2) ; tenu sur les exemples
   sauf la ligne BM3 (spectre de plancher non suivable : relève de l'import d'un
   accélérogramme). Les ondelettes (fait, point suivant) ne l'améliorent pas
-  signal par signal : elles resserrent le spectre de réponse, pas la densité.
+  signal par signal : elles resserrent le spectre de réponse, pas la densité
+  (ajustées sur une bande admise de 1,04 à 1,2 fois la cible, pour ne pas la
+  dégrader).
   Pour la tenir signal par signal (calcul à un seul jeu) : phase forte
   allongée (estimation moins dispersée, intégration plus longue), ou
   ondelettes visant aussi la densité (ajout d'énergie dans les bandes en
@@ -192,7 +194,8 @@ Critères et méthode comparés à l'USNRC SRP 3.7.1 révision 4, à Levy et Wil
   méthode de Lilhanand et Tseng, Abrahamson, Al Atik et Abrahamson). Le spectre
   des signaux est resserré sur la cible de la bande utile au début de la zone
   rigide. Restent : les spectres non suivables (dépassement signalé), et le
-  coût (génération environ deux fois plus longue, en tâche de fond).
+  coût (génération environ 1,3 fois plus longue, en tâche de fond ; efforts
+  temporels +1,5 à +6 % en médiane).
 - Dérive du déplacement : la vitesse et le déplacement finaux sont de nouveau
   nuls (la correction de ligne de base est refaite après l'écrêtage, qui la
   défaisait : jusqu'à plusieurs mètres de déplacement final sur certains
