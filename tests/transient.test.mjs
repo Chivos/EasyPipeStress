@@ -819,3 +819,26 @@ test('spectre qui ne descend pas jusqu’à la moitié de la première fréquenc
   // spectre complet (dès 0,5 Hz) : rien à signaler
   assert.ok(!runAnalysis(example('dn150', (m) => (m.settings.solver = 'transient'))).warnings.some((x) => /plus basse fréquence des spectres/.test(x)));
 });
+
+// Avertissement dès la saisie (solveur temporel) : spectre que les accélérogrammes préparés ne
+// peuvent pas suivre — spectre moyen des jeux à partir de 4 jeux, pire signal en dessous.
+test('spectre non suivable : avertissement d’après les jeux préparés', async () => {
+  const { spectrumFitFindings, spectrumFitWarning } = await import('../src/diagnostics.js');
+  const freqs = Float32Array.from([1, 2, 4, 8]);
+  const fit = (r) => ({ freqs, ratios: Float32Array.from(r), max: Math.max(...r.slice(1)), fAtMax: freqs[1 + r.slice(1).indexOf(Math.max(...r.slice(1)))], fKeep: 2 });
+  // un signal sur quatre dépasse fortement : la moyenne reste sous 1,3, pas d'avertissement
+  const ok = [fit([1, 1.1, 1.2, 1]), fit([1, 1.1, 1.2, 1]), fit([1, 1.1, 1.2, 1]), fit([1, 1.1, 1.5, 1])];
+  assert.deepEqual(spectrumFitFindings(ok.map((X) => ({ X }))), []);
+  // trois jeux : le pire signal compte
+  const few = spectrumFitFindings(ok.slice(1).map((X) => ({ X })));
+  assert.equal(few.length, 1);
+  assert.equal(few[0].fAtMax, 4);
+  // dépassement sous la bande utile (1 Hz) : ignoré ; au-dessus, moyenne des jeux au-delà de 1,3
+  const bad = [fit([3, 1.5, 1.1, 1]), fit([3, 1.4, 1.1, 1]), fit([3, 1.4, 1.1, 1]), fit([3, 1.5, 1.1, 1])].map((X) => ({ X, Y: fit([1, 1, 1, 1]) }));
+  const f = spectrumFitFindings(bad);
+  assert.equal(f.length, 1);
+  assert.equal(f[0].dir, 'X');
+  assert.ok(Math.abs(f[0].max - 1.45) < 1e-6 && f[0].fAtMax === 2 && f[0].suite);
+  assert.match(spectrumFitWarning('S1', f), /S1 : ce spectre ne peut pas être suivi.*X : ×1\.45 vers 2 Hz/);
+  assert.equal(spectrumFitWarning('S1', []), null);
+});

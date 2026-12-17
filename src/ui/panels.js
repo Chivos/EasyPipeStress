@@ -1039,10 +1039,13 @@ function seismicInputEditor(app, lc, li) {
     );
   }
   lc.spectra ??= {};
+  // solveur temporel : spectre que les accélérogrammes préparés en fond ne peuvent pas suivre
+  const fit = app.state.model.settings.solver === 'transient' ? app.state.signalFit?.get(lc.id) : null;
   return h(
     'div',
     {},
     h('h4', {}, 'Spectres d’accélération (fréquence Hz – accélération g)'),
+    fit ? h('div', { class: 'alert warn' }, `⚠ ${fit}`) : null,
     help('Une ligne par point « f a ». Interpolation log-log ; au-delà du dernier point, l’accélération à période nulle (ZPA) est conservée. Facteur 0 = direction ignorée.'),
     h(
       'div',

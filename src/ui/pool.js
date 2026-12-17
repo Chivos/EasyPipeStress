@@ -17,6 +17,7 @@ export function closePool() {
   for (const s of slots ?? []) s.worker.terminate();
   slots = null;
   prepared.clear(); // la mémoire des tâches de fond est perdue avec elles
+  fits.clear();
 }
 
 function call(slot, shared, set, plan = null, fetch = false) {
@@ -48,6 +49,7 @@ function call(slot, shared, set, plan = null, fetch = false) {
 let wanted = new Map();
 let progress = { done: 0, total: 0 };
 const prepared = new Set(); // « clé|jeu » déjà générés (gardés en mémoire par leur tâche de fond)
+const fits = new Map(); // « clé|jeu » → contrôles des composantes du jeu préparé
 
 /**
  * Prépare en fond les accélérogrammes des plans donnés (signalPlan de transient.js), dès la saisie du
@@ -80,8 +82,9 @@ export function prepareSignals(plans, onChange) {
       .then(() => {
         // plan abandonné entre-temps (séisme modifié) : jeu sauté
         if (!wanted.has(p.key) || prepared.has(id)) return;
-        return call(slot, null, s, p).then(() => {
+        return call(slot, null, s, p).then((fit) => {
           prepared.add(id);
+          if (fit) fits.set(id, fit);
           if (progress === run) onChange?.(++run.done, run.total);
         });
       })
@@ -104,6 +107,20 @@ export async function fetchSignals(plan) {
     jobs.push(job);
   }
   return Promise.all(jobs);
+}
+
+/**
+ * Contrôles des jeux préparés d'un plan, quand tous le sont : [{ X: { freqs, ratios, max, fAtMax,
+ * fKeep, ext }, … }, …] ; null sinon.
+ */
+export function preparedFits(plan) {
+  const out = [];
+  for (let s = 0; s < plan.count; s++) {
+    const f = fits.get(`${plan.key}|${s}`);
+    if (!f) return null;
+    out.push(f);
+  }
+  return out;
 }
 
 /** Avancement de la dernière préparation : { done, total }. */

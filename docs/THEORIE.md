@@ -1288,6 +1288,16 @@ l'accélération à période nulle est inférieure au quart environ de son maxim
 n'a pas de signal qui le suive. Le calcul est alors majoré aux fréquences
 concernées ; un avertissement donne le rapport et sa fréquence.
 
+Ce cas est signalé dès la saisie, avec le solveur temporel, sans attendre le
+calcul : quand les jeux préparés en fond sont tous prêts, le dépassement est
+relevé sur la bande utile du spectre (spectre moyen des jeux à partir de 4
+jeux, pire signal en dessous), et un avertissement s'affiche sous les spectres
+du cas et dans la barre d'état. Il conseille, pour un spectre de plancher,
+d'importer l'accélération de plancher. Au calcul, le dépassement est jugé de
+nouveau, sur la bande où la tuyauterie répond. Un critère a priori sur la
+forme du spectre (repère de Levy et Wilkinson ci-dessus) a été écarté : sur
+les exemples, il signale aussi des spectres que les signaux suivent bien.
+
 **Caractéristiques des signaux.** Pour chaque signal : vitesse et déplacement
 maximaux du sol (intégration par trapèzes), rapports V/A et AD/V², phase forte
 de 5 à 75 % de l'intensité d'Arias, durée totale et fréquence de Nyquist. Le
@@ -1604,9 +1614,10 @@ Tests automatiques (`tests/transient.test.mjs`) :
   Levy et Wilkinson [21] (espacement relatif inférieur à 2ξ) n'est tenu qu'à
   partir de 0,4 Hz à 5 %, 1 Hz à 2 % et 2 Hz à 1 % d'amortissement ; en dessous,
   le spectre des signaux est plus irrégulier entre les fréquences contrôlées.
-- Pour tenir les critères de minimum, le spectre des signaux est en moyenne 3 à
-  10 % au-dessus du spectre demandé sur la bande utile. Un ajustement plus fin
-  (correction locale dans le temps) réduirait cette marge.
+- Le spectre des signaux est en moyenne 4 à 10 % au-dessus du spectre demandé
+  sur la bande utile : l'ajustement par ondelettes le maintient entre 1,04 et
+  1,2 fois la cible, pour tenir les critères de minimum sans retirer d'énergie
+  aux signaux (§ 8.1.3). C'est une marge du côté de la sécurité.
 - Pour un appui extrêmement raide, la base réduite surestime le moment de
   flexion au point de choc : sur le cas de Salmon à k = 10⁶ (vingt fois la
   raideur de contact d'un support rigide), 10 % avec 12 vecteurs de Ritz,

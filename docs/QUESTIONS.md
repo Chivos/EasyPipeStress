@@ -1,12 +1,50 @@
-# Questions ouvertes
+# Questions
 
-Points en attente d'une décision, d'un texte de code ou d'une vérification. Les
-limites techniques de l'application sont décrites au § 6 de
-[THEORIE.md](THEORIE.md) ; ce fichier suit ce qui reste à trancher.
+Ce qui reste à trancher, à vérifier ou à faire, et les choix déjà faits qui
+pourraient être revus. Les limites techniques de l'application sont décrites
+dans [THEORIE.md](THEORIE.md) (§ 6, et § 8.7 pour le solveur temporel) ; le
+détail des pistes du solveur temporel est dans
+[validation/pistes-solveur-temporel.md](validation/pistes-solveur-temporel.md).
 
-Chaque point indique son état : **à décider** (choix de l'utilisateur),
-**texte manquant** (à contrôler sur le code), **à vérifier** (comparaison à
-faire), **évolution** (travail non commencé).
+Trois catégories :
+
+- **A. En cours** : décision attendue (**à décider**), comparaison à faire
+  (**à vérifier**), texte de code à contrôler (**texte manquant**) ou travail
+  ouvert (**évolution**, **en cours**) ;
+- **B. Choix faits, révisables** : un choix est appliqué, avec ses raisons et
+  l'alternative ; il peut être revu ;
+- **C. Résolus** : réglés par le texte du code ou par une vérification.
+
+Les numéros des points ne changent pas quand un point change de catégorie :
+les autres documents y renvoient (« QUESTIONS § 3 bis »). Un point qui a à la
+fois des choix faits et des questions ouvertes apparaît dans les deux
+catégories, sous le même numéro.
+
+| Point | Sujet | Catégorie |
+|---|---|---|
+| 1 | Fréquence f_ZPA de la réponse rigide | A – à décider |
+| 2 | Module d'élasticité du modal et du séisme | B |
+| 3 | Mouvements sismiques différentiels d'ancrages | A – évolution |
+| 3 bis | Solveur temporel | A (points ouverts) et B (choix faits) |
+| 3 ter | Cumul CQC et masse manquante : écart avec PIPESTRESS | A – à vérifier |
+| 3 quater | Comparaisons à faire avec PIPESTRESS | A – à vérifier |
+| 4 | CODETI : module de l'étendue M_C | B |
+| 5 | CODETI : torsion de la méthode alternative | B |
+| 5 bis | RCC-M : édition 2012, modificatif 2015 | A – en cours |
+| 6 | RCC-M : renfort des tés de fabrication | C |
+| 7 | RCC-M : réductions | C |
+| 7 bis | RCC-M : soudures bout à bout | A – à décider |
+| 8 | RCC-M : type « piquage » | A – évolution |
+| 9 | ASME B31.3 : facteur f et contrainte occasionnelle | A – à décider |
+| 10 | Admissibles par code | A – à décider |
+| 11 | Vérifications non reprises | A – évolution |
+| 12 | Supports non linéaires | B |
+| 12 bis | Poids en configuration de service : équations concernées | A – à décider |
+| 12 ter | Support à ressort en butée sous séisme | B |
+| 13 | Cas de la littérature à ajouter | A – évolution |
+| 13 bis | Inertie de rotation des masses | A – à décider |
+
+# A. En cours
 
 ## Calcul sismique
 
@@ -20,124 +58,43 @@ faire), **évolution** (travail non commencé).
   avertissement signale déjà une coupure placée dans la zone amplifiée du
   spectre.
 
-### 2. Module d'élasticité : modal et séisme — réglé (option du projet, à froid par défaut)
-
-Le module à chaud est traité chargement par chargement.
-
-| Chargement | Module utilisé | État |
-|---|---|---|
-| Dilatation thermique | à chaud par défaut, option du projet pour revenir à froid ; contraintes ramenées à l'équivalent froid selon le code | **réglé** (PR #43) |
-| Poids propre | à froid | peu d'enjeu : la répartition des efforts dépend très peu du module ; seules les flèches augmenteraient de E_c/E_h |
-| Analyse modale, séisme | à froid par défaut, option du projet pour passer à chaud | **réglé** (option « Module d'Young des modes propres et du séisme ») |
-
-- **Question** : ajouter une option « module à chaud pour le modal et le
-  séisme » ?
-- **Enjeu** : il porte sur les fréquences propres, pas sur les contraintes de
-  dilatation. À 300 °C elles sont environ 5 % plus basses au module à chaud
-  (½·(1 − E_h/E_c)), ce qui déplace les modes sur le spectre.
-- **Règle de PIPESTRESS** (aide en ligne, carte FREQ, champ RF) : le modal est
-  calculé au module du cas de référence désigné par la carte FREQ, et au module
-  à froid si ce champ est omis.
-- **Constat** : dans le fichier d'entrée du cas test collecteur, la carte FREQ
-  désigne le cas 1 (`RF=1`), dont les conditions (`OPER CA=1`) sont à 20 °C. Le
-  modal de comparaison était donc calculé avec le module à 20 °C, c'est-à-dire à
-  froid, comme celui de l'application.
-- **Indice** : sur le cas test collecteur DN200 (300 °C, E_h/E_c = 0,906), les
-  modes 1 à 9 concordent à moins de 1 % avec le calcul de comparaison alors que
-  l'application calcule le modal à froid. Un modal de référence au module à
-  chaud donnerait des fréquences environ 5 % plus basses : cohérent avec le
-  constat ci-dessus.
-- **Proposition** : option du projet décochée par défaut, pour ne pas modifier
-  les cas validés.
-- **Décision** : option du projet « Module d'Young des modes propres et du
-  séisme », à froid par défaut (les cas validés ne bougent pas). À chaud, la
-  raideur des analyses dynamiques (modes propres, séisme spectral, statique
-  équivalent, base modale du solveur temporel) prend le module Eh à la
-  température de chaque tube ; les masses ne changent pas (THEORIE § 6.1).
-- **Effet mesuré sur les exemples** : première fréquence 2 à 5 % plus basse
-  (8,14 → 7,78 Hz sur la ligne DN150) ; efforts sismiques aux supports de −4 %
-  à +7 %, selon la position des modes sur le spectre. Les cas de validation à
-  température ambiante ne changent pas.
-- **À faire** : comparaison avec PIPESTRESS au module à chaud, en désignant
-  sur la carte FREQ (champ RF) un cas de référence à la température de service
-  (voir § 3 quater).
-
 ### 3. Mouvements sismiques différentiels d'ancrages — évolution
 
 Non traités (pas de déplacements imposés sismiques, pas de spectres multiples).
 
-### 3 bis. Analyse sismique temporelle — réalisé (solveur temporel, expérimental), points ouverts
+### 3 bis. Solveur temporel : points ouverts — à décider, à vérifier, évolution
 
-Réalisé : troisième solveur, au choix dans l'onglet Projet (THEORIE § 8). Poids
-et dilatation par états comme le solveur non linéaire ; séisme intégré dans le
-temps sous des accélérogrammes artificiels compatibles avec les spectres du
-cas, supports à contact avec leur loi réelle, sans frottement. Les solveurs
-linéaire et non linéaire ne sont pas modifiés.
+Solveur réalisé (expérimental, au choix dans l'onglet Projet, THEORIE § 8) ;
+les choix faits sont au § 3 bis de la partie B.
 
-Points ouverts, à trancher à l'usage :
-
-1. **Validation externe.** Le cœur du solveur est comparé à trois cas
-   documentés de Code_Aster (masse-ressort avec choc, masse-ressort à jeu sous
-   accélération d'appui, impact de deux poutres), et la base réduite à deux
-   références publiées sur des poutres (choc sur appui élastique de Salmon,
-   console à butées de la méthode des pseudo-forces). Sur une tuyauterie, aucune
-   comparaison avec un autre logiciel (méthode ADAMOS de PIPESTRESS) : elle
-   demanderait un jeu de données avec cartes de jeux et fichiers
-   d'accélérogrammes, et les mêmes accélérogrammes des deux côtés. Le
-   préalable, lire des accélérogrammes imposés, est fait (import de fichiers,
-   THEORIE § 8.1). Cas reproduits et pistes :
-   `docs/validation/pistes-solveur-temporel.md`.
-2. **États de départ.** Le séisme part de chaque état statique (froid,
-   service) et l'enveloppe est gardée. À confirmer : ne partir que de l'état de
+1. **Validation externe** — à vérifier. Le cœur du solveur est comparé à trois
+   cas documentés de Code_Aster (masse-ressort avec choc, masse-ressort à jeu
+   sous accélération d'appui, impact de deux poutres), et la base réduite à
+   deux références publiées sur des poutres (choc sur appui élastique de
+   Salmon, console à butées de la méthode des pseudo-forces). Sur une
+   tuyauterie, aucune comparaison avec un autre logiciel : à faire avec la
+   méthode ADAMOS de PIPESTRESS, sur les mêmes accélérogrammes (§ 3 quater,
+   point 1 ; l'import et l'export des signaux sont faits). Cas reproduits et
+   pistes : `docs/validation/pistes-solveur-temporel.md`.
+2. **États de départ** — à décider. Le séisme part de chaque état statique
+   (froid, service) et l'enveloppe est gardée. Ne partir que de l'état de
    service diviserait le temps de calcul par deux.
-3. **Raideur de contact des supports rigides** : 1,75·10⁶ N/mm sous séisme
-   (THEORIE § 8.2). L'effort de choc en dépend directement. À confirmer, ou à
-   remplacer par une valeur saisie dans le projet.
-4. **Variation de l'effort de dilatation sous séisme.** Quand un jeu fermé par
-   la dilatation se rouvre pendant le séisme, la variation d'effort qui en
-   résulte est comptée dans la réponse sismique, donc dans l'éq. (10) : c'est
-   majorant. La séparer demanderait de garder les signes.
-5. **Nombre de jeux et règle de dépouillement.** Fait : cinq jeux par défaut
-   (USNRC SRP 3.7.1 : plus de 4 en non linéaire), avertissement sous 4 (linéaire)
-   ou 5 (supports à contact), qui rappelle la règle (valeur la plus défavorable
-   sous sept jeux, moyenne à partir de sept). Sept jeux réduisent l'écart au
-   calcul spectral, pour un temps de calcul plus long.
-6. **Temps de calcul.** 2 à 10 s pour les exemples, 12 s pour le collecteur
-   (coupure à 100 Hz, deux états de départ, trois jeux en parallèle).
-7. **Critères de compatibilité des accélérogrammes.** Ce sont ceux de l'USNRC
-   SRP 3.7.1 révision 4 (option 1, approche 2), relus sur le texte : jamais
-   plus de 10 % sous le spectre, jamais plus de 9 fréquences de suite sous le
-   spectre (100 par décade), dépassement de 30 % au plus sur la bande
-   d'intérêt. Comparaison point par point : THEORIE § 8.1. Écarts à trancher :
-   - fait : **nombre de jeux** (5 par défaut, avertissement en dessous du
-     minimum du SRP) et **densité spectrale de puissance** (contrôle de
-     l'annexe B sur la moyenne des jeux, comme le SRP l'admet avec plusieurs
-     jeux ; visé signal par signal par le générateur, signalé s'il n'est pas
-     tenu ; THEORIE § 8.1) ;
-   - **amortissement** : le SRP ajuste les signaux au spectre à 5 % puis
-     calcule la structure avec son amortissement ; l'application ajuste au
-     spectre saisi, supposé donné à l'amortissement du cas. Séparer les deux
-     amortissements permettrait de partir d'un spectre à 5 %.
-   - Fait : les accélérogrammes ne dépendent plus de la tuyauterie (bande
-     déduite du spectre seul, THEORIE § 8.1) ; ils sont préparés en fond dès la
-     saisie du séisme. Le dépassement est jugé, au calcul, à partir de la
-     moitié de la première fréquence propre de chaque état de départ.
-
-8. **Sujets à traiter sur les accélérogrammes** (détail, état et méthode de
-   chaque point : `docs/validation/pistes-solveur-temporel.md`, § 3.8 et 3.9) :
-   - fait : **correction par ondelettes** (Lilhanand et Tseng, Abrahamson, Al
-     Atik et Abrahamson) : le spectre de chaque signal est resserré sur la
-     cible ; le dépassement de 30 % est tenu pour les spectres suivables.
-     Reste à faire : **densité spectrale tenue signal par signal** (calcul à
-     un seul jeu), que les ondelettes n'améliorent pas ; elle est tenue sur la
-     moyenne des jeux ;
-   - fait : **import d'accélérogrammes** (fichiers texte ou CSV, un ou
-     plusieurs jeux par fichier) contrôlés par rapport aux spectres du cas,
-     **export des signaux générés** au même format, **amortissement de
-     l'ajustement** séparé de celui de la tuyauterie, **bande portée à 50 Hz**
-     (ajustement et contrôle), **spectre moyen des jeux** (SRP, option 2) et
-     **caractéristiques des signaux** (phase forte, V/A, AD/V², durée,
-     Nyquist) ; THEORIE § 8.1 ;
+3. **Raideur de contact des supports rigides** — à décider : 1,75·10⁶ N/mm
+   sous séisme (THEORIE § 8.2). L'effort de choc en dépend directement. À
+   confirmer, ou à remplacer par une valeur saisie dans le projet.
+4. **Variation de l'effort de dilatation sous séisme** — à décider. Quand un
+   jeu fermé par la dilatation se rouvre pendant le séisme, la variation
+   d'effort qui en résulte est comptée dans la réponse sismique, donc dans
+   l'éq. (10) : c'est majorant. La séparer demanderait de garder les signes.
+5. **Chocs parfaitement élastiques** — évolution : aucune énergie perdue à
+   l'impact. Un coefficient de restitution réduirait les efforts de choc ;
+   c'est un choix de modélisation à faire en connaissance de cause.
+6. **Accélérogrammes : sujets à traiter** — évolution (détail, état et
+   méthode de chaque point : `docs/validation/pistes-solveur-temporel.md`,
+   § 3.8 et 3.9) :
+   - **densité spectrale tenue signal par signal** (calcul à un seul jeu) :
+     les ondelettes ne l'améliorent pas ; elle est tenue sur la moyenne des
+     jeux ;
    - **lecture directe des formats d'enregistrements** (PEER AT2 et autres),
      une direction par fichier ;
    - **valeurs caractéristiques V/A et AD/V² du site** à saisir, pour juger
@@ -147,12 +104,14 @@ Points ouverts, à trancher à l'usage :
      harmoniques assez serrées au-dessous de 1 à 2 Hz pour ξ de 1 à 2 %) ;
    - **règle de la bande utile** (facteur 1/3, pente plus raide que f²) à
      valider sur d'autres formes de spectres ;
-   - **spectre inadmissible signalé dès la saisie** (palier très au-dessus de
-     l'accélération à période nulle, front raide) ;
    - reprises possibles de **GENE_ACCE_SEISME** (Code_Aster) : densité de
      départ par la formule de Vanmarcke, modulation calée sur la durée de phase
      forte, contenu en fréquence évolutif, choix de l'itération sur trois
      critères, signaux différents par ancrage.
+7. **Base réduite et appui très raide** — évolution : le moment au point de
+   choc est surestimé de 10 % sur un appui vingt fois plus raide qu'un support
+   rigide (cas de Salmon, THEORIE § 8.7) ; une meilleure suite de vecteurs est
+   à chercher.
 
 ### 3 ter. Cumul CQC et masse manquante : écart avec PIPESTRESS — à vérifier
 
@@ -193,26 +152,6 @@ adapté est disponible :
 
 ## Codes de vérification
 
-### 4. CODETI : module d'élasticité de l'étendue M_C — décidé
-
-La section C3 du CODETI 2006 ne précise pas le module du calcul de M_C.
-
-- **Choix retenu** : comme PIPESTRESS. Son aide en ligne (carte LCAS) indique
-  qu'avec l'option module à chaud, les efforts des cas de dilatation sont
-  multipliés par E_froid/E_chaud pour tous les codes sauf, notamment, l'EN
-  13480-3 et le CODETI à partir de l'édition 2013. Pour le CODETI 2006, M_C est
-  donc ramené au module à froid, et f_a porte toujours E_chaud/E_froid.
-- **Alternative non retenue** : le traitement de l'EN 13480-3, où M_C reste au
-  module à chaud ; critère moins sévère d'un facteur E_froid/E_chaud (environ
-  10 % à 300 °C).
-
-### 5. CODETI : torsion de la méthode alternative — décidé
-
-Le texte imprime σ_T = M_T/Z dans σ = √(σ_b² + 4σ_T²). La valeur M_T/(2Z) est
-retenue : c'est la seule qui redonne la méthode directe sur un tube droit
-(décision de l'utilisateur). Reste à faire : tracer cette hypothèse dans la note
-de calcul quand la méthode alternative est choisie.
-
 ### 5 bis. RCC-M : mise en conformité avec l'édition 2012, modificatif 2015 — en cours
 
 Le texte de référence est fixé : RCC-M édition 2012, modificatif 2015. Les
@@ -237,18 +176,6 @@ manquantes lues :
 
 Le module à froid imposé pour les contraintes de dilatation est au C 3672.3 :
 la multiplication par Ec/Eh de l'application est confirmée.
-
-### 6. RCC-M : renfort des tés de fabrication — résolu
-
-La note (5) de la figure C 3680.1 donne h = 4,05·t_n/r quand l'épaisseur de
-renforcement dépasse 1,5·t_n. C'est la valeur appliquée.
-
-### 7. RCC-M : réductions — résolu
-
-Les notes (2) et (7) de la figure C 3680.1 confirment les hypothèses : i au
-moins égal à 1, formule valable pour une réduction concentrique avec α ≤ 60° et
-D/t ≤ 100 aux deux bouts, 2,0 au plus. L'épaisseur du corps de la réduction
-(condition c de la note 7) n'est pas contrôlée.
 
 ### 7 bis. RCC-M : soudures bout à bout — à décider
 
@@ -309,7 +236,169 @@ sont utilisées telles quelles. Pistes : une colonne par code, ou un calcul de f
 
 ## Supports
 
-### 12. Supports non linéaires — évolution
+### 12 bis. Poids en configuration de service : équations concernées — à décider
+
+Avec le solveur non linéaire, quand le supportage change entre l'état froid et
+le service, toutes les équations où le poids intervient sont vérifiées deux
+fois : avec le poids à froid (lignes `W+P…`) et avec le poids recalculé dans la
+configuration de service (lignes `W(T1)+P…`). La synthèse montre donc deux
+lignes pour l'équation des charges permanentes, mais aussi pour chaque niveau
+de l'équation du séisme (RCC-M : éq. (6) et (10B), (10C), (10D)) et pour le
+cumul permanentes + dilatation (éq. (8)), ce qui surprend à la lecture.
+
+Options :
+
+1. garder les deux lignes pour chaque équation (état actuel) ;
+2. une seule ligne par équation dans la synthèse, celle de la configuration la
+   plus sévère, le détail des deux configurations restant dans les tableaux ;
+3. limiter la configuration de service à l'équation des charges permanentes
+   (éq. (6) du RCC-M et ses équivalents). C'est le périmètre de l'exemple 2 de
+   l'annexe S de l'ASME B31.3, qui ne traite que S_L ; le séisme est par
+   ailleurs calculé en linéaire, tous supports actifs. **Option recommandée.**
+
+Sans modification tant que le choix n'est pas fait.
+
+## Validation
+
+### 13. Cas de la littérature à ajouter — évolution
+
+NUREG/CR-1677 problèmes 3, 5 et 7.
+
+Fait : cas Code_Aster SSLL106 (tuyau droit oblique encastré, V3.01.106), en
+validation interne (`tests/aster-ssll106.test.mjs`) : six efforts en bout,
+pesanteur, dilatation libre et fréquences propres, à 10⁻⁴ près des formules
+pour les déplacements et à 0,3 % pour les fréquences. Le mode de torsion du
+document (157 Hz) n'existe pas dans l'application : voir § 13 bis.
+
+Le manuel de vérification de ROHR2 (rév. 1.7) reprend plusieurs de ces cas avec
+leurs fichiers de données. Faits : problèmes 2 (structure à quatre pieds) et 5
+(ligne à deux robinets) du volume 1. Pour le problème 5, trois données ne se
+lisent pas dans le modèle ROHR2 et ont été fixées en comparant les fréquences à
+celles du rapport : l'affectation des deux modules d'élasticité, les directions
+des deux appuis raides et le module des robinets. Le texte du rapport
+(description du problème 5 et listing des données) permettrait de les
+confirmer. Faisables avec l'application actuelle, par ordre d'intérêt :
+
+- portiques de Kleinlogel, formes 1 et 99 (formules closes : dilatation, charge
+  ponctuelle, charge répartie reproduite par le poids de la traverse) ;
+- problème 6 sans regroupement des modes (31 modes, un spectre par direction) ;
+- problème 4 (circuit primaire à deux boucles, 30 modes, valeurs propres quasi
+  doubles) ;
+- NUREG/CR-1677 vol. 2, problèmes 1a, 2a, 3a (spectre enveloppe) ;
+- problème 3 du volume 1 (fréquences seulement : le rapport se contredit sur la
+  direction de deux appuis).
+
+Hors de portée aujourd'hui : regroupement des modes voisins à 10 % (problème
+6b ; le problème 2 montre son effet sur une composante secondaire), mouvements
+d'appuis indépendants (volume 2, variantes b et c), étendue entre deux cas
+d'exploitation (ASME B31.3, annexe S, exemple 3), charges réparties et profilés
+(cas de Timoshenko).
+
+### 13 bis. Inertie de rotation des masses — à décider
+
+Les masses sont concentrées aux nœuds en translation seulement, sans inertie
+de rotation (pratique des logiciels de tuyauterie ; THEORIE § 6.1). Sur le cas
+SSLL106, les modes de flexion et de traction concordent avec la référence,
+mais le mode de torsion du tuyau (157 Hz) n'existe pas. Pour une tuyauterie,
+l'inertie de torsion du tube est faible et ces modes sont hors de la bande
+sismique ; elle compte davantage pour les robinets à gros actionneur décalé de
+l'axe, aujourd'hui représentés par une masse ponctuelle.
+
+- **Question** : ajouter l'inertie de rotation (tube, et robinets avec
+  excentricité de l'actionneur) ?
+- **Enjeu** : les fréquences et réponses sismiques de tous les modèles
+  bougeraient un peu ; à faire en option, ou avec comparaison sur les exemples.
+
+# B. Choix faits, révisables
+
+## Calcul sismique
+
+### 2. Module d'élasticité : modal et séisme — option du projet, à froid par défaut
+
+Le module à chaud est traité chargement par chargement.
+
+| Chargement | Module utilisé | État |
+|---|---|---|
+| Dilatation thermique | à chaud par défaut, option du projet pour revenir à froid ; contraintes ramenées à l'équivalent froid selon le code | **réglé** (PR #43) |
+| Poids propre | à froid | peu d'enjeu : la répartition des efforts dépend très peu du module ; seules les flèches augmenteraient de E_c/E_h |
+| Analyse modale, séisme | à froid par défaut, option du projet pour passer à chaud | **réglé** (option « Module d'Young des modes propres et du séisme ») |
+
+- **Enjeu** : il porte sur les fréquences propres, pas sur les contraintes de
+  dilatation. À 300 °C elles sont environ 5 % plus basses au module à chaud
+  (½·(1 − E_h/E_c)), ce qui déplace les modes sur le spectre.
+- **Règle de PIPESTRESS** (aide en ligne, carte FREQ, champ RF) : le modal est
+  calculé au module du cas de référence désigné par la carte FREQ, et au module
+  à froid si ce champ est omis.
+- **Constat** : dans le fichier d'entrée du cas test collecteur, la carte FREQ
+  désigne le cas 1 (`RF=1`), dont les conditions (`OPER CA=1`) sont à 20 °C. Le
+  modal de comparaison était donc calculé avec le module à 20 °C, c'est-à-dire à
+  froid, comme celui de l'application.
+- **Indice** : sur le cas test collecteur DN200 (300 °C, E_h/E_c = 0,906), les
+  modes 1 à 9 concordent à moins de 1 % avec le calcul de comparaison alors que
+  l'application calcule le modal à froid. Un modal de référence au module à
+  chaud donnerait des fréquences environ 5 % plus basses : cohérent avec le
+  constat ci-dessus.
+- **Décision** : option du projet « Module d'Young des modes propres et du
+  séisme », à froid par défaut (les cas validés ne bougent pas). À chaud, la
+  raideur des analyses dynamiques (modes propres, séisme spectral, statique
+  équivalent, base modale du solveur temporel) prend le module Eh à la
+  température de chaque tube ; les masses ne changent pas (THEORIE § 6.1).
+- **Effet mesuré sur les exemples** : première fréquence 2 à 5 % plus basse
+  (8,14 → 7,78 Hz sur la ligne DN150) ; efforts sismiques aux supports de −4 %
+  à +7 %, selon la position des modes sur le spectre. Les cas de validation à
+  température ambiante ne changent pas.
+- **À faire** : comparaison avec PIPESTRESS au module à chaud, en désignant
+  sur la carte FREQ (champ RF) un cas de référence à la température de service
+  (voir § 3 quater).
+
+### 3 bis. Solveur temporel : choix faits
+
+Troisième solveur, au choix dans l'onglet Projet (THEORIE § 8). Poids et
+dilatation par états comme le solveur non linéaire ; séisme intégré dans le
+temps sous des accélérogrammes compatibles avec les spectres du cas, supports à
+contact avec leur loi réelle, sans frottement. Les solveurs linéaire et non
+linéaire ne sont pas modifiés.
+
+| Sujet | Choix retenu | Alternative ou réserve |
+|---|---|---|
+| Critères de compatibilité des accélérogrammes | USNRC SRP 3.7.1 rév. 4, option 1, approche 2, relus sur le texte : jamais plus de 10 % sous le spectre, au plus 9 fréquences de suite en dessous (100 par décade), dépassement de 30 % au plus sur la bande utile, de 0,1 à 50 Hz ; comparaison point par point en THEORIE § 8.1 | EN 1998-1 (moins exigeant) |
+| Nombre de jeux et dépouillement | 5 jeux par défaut (SRP : plus de 4 en non linéaire), avertissement sous 4 (linéaire) ou 5 (supports à contact) ; valeur la plus défavorable sous sept jeux, moyenne à partir de sept (EN 1998-1, SRP) | 7 jeux : plus près du calcul spectral, calcul plus long |
+| Option 2 du SRP (plusieurs jeux) | à partir de 4 jeux, critères de spectre et densité spectrale jugés sur la moyenne des jeux ; les signaux générés tiennent en plus le minimum et les 9 fréquences signal par signal | densité tenue signal par signal (point ouvert, partie A) |
+| Accélérogrammes et tuyauterie | les signaux ne dépendent que du cas sismique (bande déduite du spectre seul), préparés en fond dès la saisie ; le dépassement est jugé de nouveau au calcul à partir de la moitié de la première fréquence propre (EN 1998-1) | bande fixée par la tuyauterie (ancien fonctionnement) |
+| Amortissement de l'ajustement | champ « spectres saisis donnés à un autre amortissement » : signaux ajustés à cette valeur, modes à l'amortissement du cas ; par défaut, spectre supposé donné à l'amortissement du cas | — |
+| Ajustement des signaux | itérations sur les amplitudes de Fourier, puis ondelettes dans le temps (Al Atik et Abrahamson) sur une bande admise de 1,04 à 1,2 fois la cible ; dérive corrigée en fin de génération | une seule valeur visée : plus serré, mais creusait la densité (ligne BM3) et a été abandonnée |
+| Spectre que les signaux ne peuvent pas suivre | avertissement dès la saisie, d'après les jeux préparés en fond (dépassement de plus de 30 % sur la bande utile), et de nouveau au calcul ; l'import de l'accélération de plancher est conseillé | critère a priori sur la forme du spectre (rapport pic / accélération à période nulle de Levy) : écarté, il se trompait sur les exemples |
+| Signaux importés | fichiers texte ou CSV, un ou plusieurs jeux, contrôlés comme les signaux générés ; export des signaux générés au même format | — |
+
+Temps de calcul : de quelques secondes à une minute sur les exemples, les jeux
+étant calculés en parallèle et les accélérogrammes générés en fond dès la saisie
+du séisme.
+
+## Codes de vérification
+
+### 4. CODETI : module d'élasticité de l'étendue M_C — décidé
+
+La section C3 du CODETI 2006 ne précise pas le module du calcul de M_C.
+
+- **Choix retenu** : comme PIPESTRESS. Son aide en ligne (carte LCAS) indique
+  qu'avec l'option module à chaud, les efforts des cas de dilatation sont
+  multipliés par E_froid/E_chaud pour tous les codes sauf, notamment, l'EN
+  13480-3 et le CODETI à partir de l'édition 2013. Pour le CODETI 2006, M_C est
+  donc ramené au module à froid, et f_a porte toujours E_chaud/E_froid.
+- **Alternative non retenue** : le traitement de l'EN 13480-3, où M_C reste au
+  module à chaud ; critère moins sévère d'un facteur E_froid/E_chaud (environ
+  10 % à 300 °C).
+
+### 5. CODETI : torsion de la méthode alternative — décidé
+
+Le texte imprime σ_T = M_T/Z dans σ = √(σ_b² + 4σ_T²). La valeur M_T/(2Z) est
+retenue : c'est la seule qui redonne la méthode directe sur un tube droit
+(décision de l'utilisateur). Reste à faire : tracer cette hypothèse dans la note
+de calcul quand la méthode alternative est choisie.
+
+## Supports
+
+### 12. Supports non linéaires — choix alignés sur PIPESTRESS
 
 Second solveur, expérimental et au choix dans le projet ; le solveur linéaire
 reste le défaut. Principes consignés au § 7 de [THEORIE.md](THEORIE.md), alignés
@@ -371,7 +460,7 @@ sur le calcul statique non linéaire de PIPESTRESS (aide en ligne).
   réaction axiale d'un ancrage), alors que le cumul quadratique sans masse
   manquante du cas « NL-JEUX-SEISME » concorde à 0,1 %. L'amortissement du
   cumul CQC n'est pas donné dans le jeu de données (champ `BT` de `SPEC`).
-  Suivi au point 3 ter.
+  Suivi au point 3 ter (partie A).
 - **Écarts de modélisation relevés, sans modification pour le moment** :
   robinet = tube de même rayon moyen et d'épaisseur × `TH` dans PIPESTRESS
   (inertie de flexion × 11,9 à 14,3 pour `TH=10`), raideur × 10 uniforme dans
@@ -382,28 +471,6 @@ sur le calcul statique non linéaire de PIPESTRESS (aide en ligne).
   frottement compté depuis la position de montage dans chaque état, sans retour
   à froid ; séisme sans frottement ; fins de course des supports à ressort
   ignorées en séisme (point 12 ter).
-
-### 12 bis. Poids en configuration de service : équations concernées — à décider
-
-Avec le solveur non linéaire, quand le supportage change entre l'état froid et
-le service, toutes les équations où le poids intervient sont vérifiées deux
-fois : avec le poids à froid (lignes `W+P…`) et avec le poids recalculé dans la
-configuration de service (lignes `W(T1)+P…`). La synthèse montre donc deux
-lignes pour l'équation des charges permanentes, mais aussi pour chaque niveau
-de l'équation du séisme (RCC-M : éq. (6) et (10B), (10C), (10D)) et pour le
-cumul permanentes + dilatation (éq. (8)), ce qui surprend à la lecture.
-
-Options :
-
-1. garder les deux lignes pour chaque équation (état actuel) ;
-2. une seule ligne par équation dans la synthèse, celle de la configuration la
-   plus sévère, le détail des deux configurations restant dans les tableaux ;
-3. limiter la configuration de service à l'équation des charges permanentes
-   (éq. (6) du RCC-M et ses équivalents). C'est le périmètre de l'exemple 2 de
-   l'annexe S de l'ASME B31.3, qui ne traite que S_L ; le séisme est par
-   ailleurs calculé en linéaire, tous supports actifs. **Option recommandée.**
-
-Sans modification tant que le choix n'est pas fait.
 
 ### 12 ter. Support à ressort en butée sous séisme — traité par le solveur temporel
 
@@ -429,53 +496,16 @@ calculs spectraux, support libre puis bloqué — ne sont pas mises en œuvre :
 à reprendre seulement si le temps de calcul du solveur temporel se révélait
 gênant.
 
-## Validation
+# C. Résolus
 
-### 13. Cas de la littérature à ajouter — évolution
+### 6. RCC-M : renfort des tés de fabrication — résolu
 
-NUREG/CR-1677 problèmes 3, 5 et 7.
+La note (5) de la figure C 3680.1 donne h = 4,05·t_n/r quand l'épaisseur de
+renforcement dépasse 1,5·t_n. C'est la valeur appliquée.
 
-Fait : cas Code_Aster SSLL106 (tuyau droit oblique encastré, V3.01.106), en
-validation interne (`tests/aster-ssll106.test.mjs`) : six efforts en bout,
-pesanteur, dilatation libre et fréquences propres, à 10⁻⁴ près des formules
-pour les déplacements et à 0,3 % pour les fréquences. Le mode de torsion du
-document (157 Hz) n'existe pas dans l'application : voir § 13 bis.
+### 7. RCC-M : réductions — résolu
 
-Le manuel de vérification de ROHR2 (rév. 1.7) reprend plusieurs de ces cas avec
-leurs fichiers de données. Faits : problèmes 2 (structure à quatre pieds) et 5
-(ligne à deux robinets) du volume 1. Pour le problème 5, trois données ne se
-lisent pas dans le modèle ROHR2 et ont été fixées en comparant les fréquences à
-celles du rapport : l'affectation des deux modules d'élasticité, les directions
-des deux appuis raides et le module des robinets. Le texte du rapport
-(description du problème 5 et listing des données) permettrait de les
-confirmer. Faisables avec l'application actuelle, par ordre d'intérêt :
-
-- portiques de Kleinlogel, formes 1 et 99 (formules closes : dilatation, charge
-  ponctuelle, charge répartie reproduite par le poids de la traverse) ;
-- problème 6 sans regroupement des modes (31 modes, un spectre par direction) ;
-- problème 4 (circuit primaire à deux boucles, 30 modes, valeurs propres quasi
-  doubles) ;
-- NUREG/CR-1677 vol. 2, problèmes 1a, 2a, 3a (spectre enveloppe) ;
-- problème 3 du volume 1 (fréquences seulement : le rapport se contredit sur la
-  direction de deux appuis).
-
-Hors de portée aujourd'hui : regroupement des modes voisins à 10 % (problème
-6b ; le problème 2 montre son effet sur une composante secondaire), mouvements
-d'appuis indépendants (volume 2, variantes b et c), étendue entre deux cas
-d'exploitation (ASME B31.3, annexe S, exemple 3), charges réparties et profilés
-(cas de Timoshenko).
-### 13 bis. Inertie de rotation des masses — à décider
-
-Les masses sont concentrées aux nœuds en translation seulement, sans inertie
-de rotation (pratique des logiciels de tuyauterie ; THEORIE § 6.1). Sur le cas
-SSLL106, les modes de flexion et de traction concordent avec la référence,
-mais le mode de torsion du tuyau (157 Hz) n'existe pas. Pour une tuyauterie,
-l'inertie de torsion du tube est faible et ces modes sont hors de la bande
-sismique ; elle compte davantage pour les robinets à gros actionneur décalé de
-l'axe, aujourd'hui représentés par une masse ponctuelle.
-
-- **Question** : ajouter l'inertie de rotation (tube, et robinets avec
-  excentricité de l'actionneur) ?
-- **Enjeu** : les fréquences et réponses sismiques de tous les modèles
-  bougeraient un peu ; à faire en option, ou avec comparaison sur les exemples.
-
+Les notes (2) et (7) de la figure C 3680.1 confirment les hypothèses : i au
+moins égal à 1, formule valable pour une réduction concentrique avec α ≤ 60° et
+D/t ≤ 100 aux deux bouts, 2,0 au plus. L'épaisseur du corps de la réduction
+(condition c de la note 7) n'est pas contrôlée.
