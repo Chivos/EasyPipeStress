@@ -12,8 +12,9 @@ import { EXAMPLES } from './core/examples.js';
 import { openExportDialog } from './ui/export.js';
 import { buildMesh } from './core/mesher.js';
 import { runAnalysis } from './analysis.js';
-import { runSets, prepareSignals } from './ui/pool.js';
-import { signalPlan } from './transient.js';
+import { runSets, prepareSignals, fetchSignals } from './ui/pool.js';
+import { signalPlan, planSet } from './transient.js';
+import { recordsToText } from './core/records.js';
 import { SeismicPlayer } from './ui/player.js';
 import { codes } from './codes/index.js';
 import { eqName } from './codes/common.js';
@@ -97,7 +98,34 @@ const app = {
   },
   toast,
   run,
+  exportSignals,
 };
+
+/**
+ * Export des accélérogrammes générés d'un cas sismique (solveur temporel), au format d'import :
+ * t;X1;Y1;Z1;X2… en g. Les signaux sont ceux du séisme tel qu'il est saisi (mêmes que le calcul tant
+ * qu'il n'est pas modifié) ; demandés aux tâches de fond, ou générés sur la page à défaut.
+ */
+async function exportSignals(id) {
+  const m = state.model;
+  const lc = m.loadCases.find((x) => x.id === id && x.type === 'seismic');
+  if (!lc) return toast(`Séisme « ${id} » introuvable.`);
+  let plan;
+  try {
+    plan = signalPlan(lc, { vertical: m.settings.vertical ?? 'Z', settings: m.settings });
+  } catch (err) {
+    return toast(err.message);
+  }
+  toast(`Accélérogrammes du séisme « ${lc.label || lc.id} » : préparation de l’export (${plan.count} jeux)…`);
+  let sets;
+  try {
+    sets = await fetchSignals(plan);
+  } catch {
+    sets = Array.from({ length: plan.count }, (_, s) => planSet(plan, s));
+  }
+  const title = `EasyPipeStress — accélérogrammes du séisme « ${lc.label || lc.id} » (${m.meta?.title ?? ''})\n${plan.count} jeux générés, compatibles avec les spectres du cas${plan.fit ? ` donnés à ${plan.fit} % d’amortissement` : ''} ; directions du repère global ; ré-importables tels quels`;
+  download(`accelerogrammes-${lc.id}.csv`, recordsToText(sets, title), 'text/csv');
+}
 
 function persist() {
   try {

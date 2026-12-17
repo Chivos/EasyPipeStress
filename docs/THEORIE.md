@@ -1074,169 +1074,265 @@ décolle et retombe, jeu qui se ferme et se rouvre, support à ressort qui
 atteint sa fin de course. Le frottement n'agit pas sous séisme, comme dans les
 deux autres solveurs. Code : `src/transient.js` (organisation),
 `src/fem/accelerogram.js` (accélérogrammes), `src/fem/transient.js` (base
-réduite, intégration).
+réduite, intégration). Organisation du code, parcours des données et
+vérification d'une modification : [ARCHITECTURE-TEMPOREL.md](ARCHITECTURE-TEMPOREL.md).
 
-### 8.1 Accélérogrammes artificiels
+### 8.1 Accélérogrammes
 
-La donnée reste le spectre de réponse du cas. Le solveur en tire des
-accélérogrammes artificiels compatibles [15] :
+Le séisme reste donné par les spectres de réponse du cas. Le solveur applique
+à la tuyauterie des jeux d'accélérogrammes : un **jeu** comprend un
+accélérogramme par direction excitée, appliqués ensemble (les directions ne
+sont pas cumulées après coup).
 
-- signal de 20 s, somme d'harmoniques à phases aléatoires (transformée de
-  Fourier inverse), modulé par une enveloppe : montée en t² sur 2 s, palier de
-  10 s, décroissance exponentielle ; correction de ligne de base ;
+#### 8.1.1 La chaîne en bref
+
+1. **Source des signaux** (champ « Accélérogrammes » du cas) : générés à
+   partir des spectres (défaut), ou importés de fichiers.
+2. **Plan des signaux** (`signalPlan`, `src/transient.js`) : spectres cibles,
+   bande de fréquences, pas de temps, durée, nombre de jeux. Il ne dépend que
+   du cas sismique, jamais de la tuyauterie, comme dans la pratique
+   industrielle où les accélérogrammes sont une donnée d'entrée produite en
+   amont. Sa clé décide si les signaux en mémoire sont réutilisés.
+3. **Signaux d'un jeu** (`planSet`) : générés (§ 8.1.3) ou lus, puis contrôlés
+   par rapport aux spectres (§ 8.1.4 à 8.1.6). Les jeux générés sont préparés
+   en tâche de fond dès la saisie du séisme, et une modification de la
+   tuyauterie ne les change pas.
+4. **Calcul** (§ 8.2 à 8.4) : chaque jeu est intégré depuis chaque état
+   statique de départ.
+5. **Dépouillement** : valeur la plus défavorable des jeux, ou moyenne à
+   partir de sept (§ 8.1.7) ; contrôles des signaux affichés et avertissements
+   (§ 8.6).
+
+#### 8.1.2 Seuils et provenance
+
+Chaque seuil vient soit d'un texte, soit d'un choix propre à l'application
+(« choix EasyPipeStress »), réglé sur les exemples. Les constantes sont dans
+`src/fem/accelerogram.js` (`MATCH`, `PSD`, `SRP`) et `src/transient.js`
+(`TRANSIENT`).
+
+| Grandeur | Valeur | Provenance | Constante |
+|---|---|---|---|
+| Durée d'un signal généré | 20 s | SRP 3.7.1 [20] : 20 s au moins | `TRANSIENT.duration` |
+| Enveloppe : montée, palier, décroissance | 2 s en t², 10 s, exponentielle | choix EasyPipeStress (type SIMQKE [15]) | `intensityEnvelope` |
+| Pas de temps | dixième de la période de coupure (3 ms au plus) | choix EasyPipeStress ; SRP : Nyquist ≥ 50 Hz | `TRANSIENT.stepsPerPeriod` |
+| Fréquences de contrôle | 100 par décade | SRP 3.7.1 | `MATCH.perDecade` |
+| Bande d'ajustement et de contrôle | plus basse fréquence des spectres (0,1 Hz au moins) à 50 Hz | SRP 3.7.1 (0,1 à 50 Hz) | `SRP.fTop` |
+| Minimum du spectre obtenu | 90 % du spectre demandé | SRP 3.7.1 ; aussi EN 1998-1 [17] | `MATCH.minRatio` |
+| Fréquences de suite sous le spectre | 9 au plus | SRP 3.7.1 | `MATCH.window` |
+| Moyenne des rapports sur la bande utile | 1 au moins | choix EasyPipeStress (l'EN 1998-1 et l'ASCE 4 [8] limitent la moyenne, cités de mémoire) | `MATCH.meanRatio` |
+| Dépassement sur la bande utile | 30 % au plus, visé | SRP 3.7.1 (exigé) | `MATCH.maxRatio` |
+| Second tirage | si le dépassement passe 30 % et reste sous 50 % | choix EasyPipeStress | `MATCH.retryBelow`, `MATCH.attempts` |
+| Début de la bande utile | règle du facteur 1/3 et de la pente f² (§ 8.1.4) | choix EasyPipeStress (aucun texte ne donne de critère) | `usefulBandStart` |
+| Dépassement jugé à partir de | la moitié de la première fréquence propre | EN 1998-1 § 3.2.3.1.2 (jusqu'à 2 T₁) | `pipingFrom` |
+| Écrêtage des pics | 1,1 fois l'accélération à période nulle | choix EasyPipeStress | `clip` |
+| Corrélation entre composantes | 0,16 au plus | SRP 3.7.1 ; Levy et Wilkinson [21] | `MATCH.maxCorrelation` |
+| Densité spectrale : seuil | 70 % de la densité cible, moyennée sur ±20 % | SRP 3.7.1 annexe B | `PSD.ratio`, `PSD.halfBand` |
+| Densité spectrale : bande | 0,3 à 24 Hz, limitée à la zone amplifiée du spectre | SRP annexe B (0,3 à 24 Hz) ; limite à 1,3 fois l'accélération à période nulle : choix EasyPipeStress | `PSD.lowest`, `PSD.highest` |
+| Densité : retirage des phases | bandes sous 80 % de la cible | choix EasyPipeStress | `PSD.redraw` |
+| Densité cible fiable | spectre reproduit à 20 % près | choix EasyPipeStress | `PSD.fitTolerance` |
+| Phase forte (5 à 75 % d'Arias) | 6 s au moins | SRP 3.7.1 | `SRP.minStrong` |
+| Durée totale, Nyquist (signaux importés) | 20 s, 50 Hz au moins | SRP 3.7.1 | `SRP.minDuration`, `SRP.minNyquist` |
+| Sol immobile après un signal importé | 3 s | choix EasyPipeStress | `TRANSIENT.tail` |
+| Nombre de jeux | 5 par défaut, 3 au moins | EN 1998-1 (3) ; SRP (4 en linéaire, plus en non linéaire) | `TRANSIENT.count`, `minCount`, `advised` |
+| Moyenne des maxima | à partir de 7 jeux | EN 1998-1 § 4.3.3.4.3 ; SRP 3.7.1 | `TRANSIENT.meanFrom` |
+| Spectre moyen des jeux jugé | à partir de 4 jeux | SRP 3.7.1, option 2 | `averageCheck` |
+
+Les réglages purement numériques du générateur (20 itérations, 40 avec la
+densité ; arrêt quand le maximum passe sous 1,15 et la moyenne sous 1,01 ;
+harmoniques dès 0,75 fois la plus basse fréquence) n'ont pas de source : ils
+ne changent que la vitesse de convergence et le tirage obtenu.
+
+#### 8.1.3 Génération
+
+Méthode de Gasparini et Vanmarcke [15], celle aussi de Levy et Wilkinson [21] :
+
+- signal somme d'harmoniques à phases aléatoires (transformée de Fourier
+  inverse), modulé par l'enveloppe, puis corrigé de sa dérive (vitesse et
+  déplacement nuls en fin de signal) ;
 - spectre de réponse du signal calculé par intégration exacte de l'oscillateur
-  sous une excitation linéaire par morceaux [16], à l'amortissement du cas ;
-- amplitudes de Fourier corrigées par itérations jusqu'à ce que ce spectre
-  enveloppe le spectre demandé, puis écrêtage des pics isolés d'accélération.
+  sous une excitation linéaire par morceaux [16], à l'amortissement des
+  spectres (§ 8.1.8) ;
+- amplitudes de Fourier corrigées par le rapport spectre demandé / spectre
+  obtenu, interpolé en fréquence et borné à un facteur 3 par itération ;
+- la correction n'étant pas monotone, le meilleur signal rencontré est gardé :
+  d'abord le plus petit dépassement au-delà de 30 %, puis le plus petit manque
+  de densité (§ 8.1.6), puis le spectre le plus près du spectre demandé en
+  moyenne ;
+- mise à l'échelle pour tenir le minimum de 90 %, les 9 fréquences de suite et
+  la moyenne ; écrêtage des pics isolés (ils fixent seuls l'accélération
+  maximale, donc le spectre aux hautes fréquences), puis nouvelle mise à
+  l'échelle ;
+- second tirage si le dépassement passe 30 % alors qu'il paraît évitable
+  (troisième avec le contrôle de densité) ; le meilleur est gardé.
 
-Les accélérogrammes ne dépendent que du cas sismique (spectres, interpolation,
-amortissement, coupure) et du nombre de jeux, jamais de la tuyauterie, comme
-dans la pratique industrielle où ils sont une donnée d'entrée produite en amont.
-Les mêmes signaux servent tant que le séisme n'est pas modifié : ils sont
-préparés en tâche de fond dès la saisie du séisme (solveur temporel choisi), et
-une modification de la tuyauterie ne les change pas.
+Le code suit ces étapes (`drawAccelerogram` : `harmonicGrid`, `fitSpectrum`,
+`clipPeaks`, `finalCheck`). Les tirages sont à graine fixe : un même cas
+sismique redonne les mêmes signaux. Les composantes d'un jeu sont tirées
+indépendamment, et leur corrélation est contrôlée.
 
-Critères, contrôlés sur 100 fréquences par décade entre la plus basse
-fréquence des spectres (0,1 Hz au moins) et la coupure (33 Hz au moins) :
-
-- le spectre obtenu n'est jamais inférieur à 90 % du spectre demandé ;
-- il ne reste jamais sous le spectre demandé sur plus de 9 fréquences de suite
-  (±12 % en fréquence) : pas de plage déficitaire, même si le signal dépasse le
-  spectre ailleurs ;
-- la moyenne des rapports vaut au moins 1 sur la bande utile ;
-- sur la bande utile, le dépassement visé est de 30 % au plus. Parmi les
-  itérations, le signal gardé est celui dont le spectre est en moyenne le plus
-  près du spectre demandé ; si le dépassement passe 30 % et paraît évitable, un
-  second tirage est fait et le meilleur des deux est gardé.
-
-La **bande utile** est déduite de la forme du spectre seul, direction par
-direction. Un signal qui atteint le spectre à une fréquence g donne, à une
-fréquence f bien plus basse, une réponse quasi statique (déplacement du sol)
-de l'ordre de S(g)·(f/g)²/3 au moins : un spectre qui décroît plus vite que f²
-vers les basses fréquences ne peut pas y être suivi. Une fréquence f est hors
-de la bande utile si S(f) < (1/3)·f²·max S(g)/g² pour g ≥ 2f et si le spectre y
-est plus raide que f² (pente log-log supérieure à 2) ; la bande utile commence
-au-dessus de la plus haute de ces fréquences. Cette règle (facteur 1/3, pente 2)
-est propre à l'application, calée sur les spectres des exemples : les textes
-(SRP 3.7.1, R4.05.05 de Code_Aster, Nie et al. [22]) reconnaissent qu'un spectre
-peut ne pas être suivable aux très basses ou très hautes fréquences, sans
-donner de critère. En dessous, les deux premiers
-critères restent contrôlés, mais le dépassement n'est pas compté. Sans cette
-distinction, l'excès inévitable aux basses fréquences suffisait à satisfaire
-la moyenne pendant que la bande des modes restait quelques pour-cent sous le
-spectre. Sur les exemples, la bande utile commence à la première fréquence du
-spectre, sauf pour un spectre qui chute en f³ sous 2 Hz (à partir de 0,6 Hz)
-et un spectre à pic étroit (à partir de 2 Hz).
-
-Au calcul, où la tuyauterie est connue, le dépassement est jugé à partir de la
-moitié de sa première fréquence propre (EN 1998-1 § 3.2.3.1.2 [17] : jusqu'à
-deux fois la première période) : en dessous, il est sans effet sur la
-tuyauterie et n'est pas signalé. Les signaux n'ont pas de contenu sous la plus
-basse fréquence des spectres : quand la moitié de la première fréquence propre
-y est inférieure (plage de l'EN 1998-1 non couverte), un avertissement demande
-de prolonger les spectres vers les basses fréquences.
-
-Le dépassement de 30 % n'est pas toujours tenable : palier très au-dessus de
-l'accélération à période nulle (le signal qui atteint le palier a une
-accélération maximale plus forte), front raide du spectre, amortissement faible
-(1 à 2 %). Le calcul est alors majoré aux fréquences concernées ; un
-avertissement donne le rapport et sa fréquence.
-
-Origine des critères : le guide de l'autorité de sûreté américaine, USNRC
-SRP 3.7.1 révision 4 [20], § II.1.B, option 1, approche 2, relu sur le texte.
-Le minimum de 90 % et la moyenne figurent aussi dans l'EN 1998-1 § 3.2.3.1.2
-[17] et l'ASCE 4 [8]. Comparaison point par point :
-
-| SRP 3.7.1 rév. 4 | Application |
-|---|---|
-| Durée d'au moins 20 s, pas de 0,01 s au plus | 20 s, pas d'un dixième de la période de coupure (3 ms au plus) |
-| Spectre calculé sur 100 fréquences par décade, de 0,1 à 50 Hz ou sur la bande d'intérêt | 100 par décade, de la plus basse fréquence des spectres (0,1 Hz au moins) à la coupure ; bande indépendante de la tuyauterie |
-| Spectre à 5 % d'amortissement | à l'amortissement du cas, qui est aussi celui des modes |
-| Jamais plus de 10 % sous le spectre ; au plus 9 fréquences de suite en dessous | identique, garanti |
-| Jamais plus de 30 % au-dessus, sur la bande d'intérêt | visé sur la bande utile ; signalé quand le spectre ne peut pas être suivi |
-| En plus : densité spectrale de puissance sans creux (au moins 70 % d'une densité cible, moyennée sur ±20 %, annexe B) | contrôlée, de 0,3 Hz (ou du début de la bande utile) à 24 Hz au plus, sur la moyenne des jeux (option 2) ; visée signal par signal par le générateur, signalée si elle n'est pas tenue (voir ci-dessous) |
-| Composantes indépendantes : corrélation de 0,16 au plus | identique |
-| Phase forte (5 à 75 % de l'intensité d'Arias) d'au moins 6 s | 8 à 10 s |
-| Pas de dérive du déplacement | vitesse et déplacement finaux nuls ; dérive possible en cours de signal (§ 8.7) |
-| Plusieurs jeux : 4 au moins en linéaire, davantage en non linéaire | 5 par défaut ; 3 au moins (EN 1998-1), avertissement sous 4 (linéaire) ou 5 (supports à contact) |
-| Plusieurs jeux : critères d'enveloppe (c) et (d), absence de creux d'énergie compris, vérifiables sur la moyenne des jeux | enveloppe tenue par chaque signal (plus sévère) ; densité jugée sur la moyenne des jeux |
-| Non linéaire : valeur la plus défavorable avec moins de 7 calculs, moyenne à partir de 7 ; linéaire : moyenne permise | règle des 7 calculs pour tous les modèles : identique en non linéaire, plus sévère en linéaire |
-| Avec plusieurs jeux, les critères d'enveloppe peuvent porter sur la moyenne des jeux | tenus par chaque signal : plus sévère |
-
-Les écarts restants et les améliorations prévues sont listés dans
-`docs/validation/pistes-solveur-temporel.md`, § 3.8.
-
-La méthode elle-même (somme d'harmoniques rapprochées, enveloppe, amplitudes
-corrigées par le rapport spectre demandé / spectre obtenu, pics écrêtés,
-correction de dérive) est celle de Levy et Wilkinson [21], qui donnent aussi
-l'origine de la limite de 0,16 (corrélation moyenne de 104 enregistrements
-réels) et un repère d'admissibilité : un spectre dont l'accélération à période
-nulle est inférieure au quart environ de son maximum n'a pas de signal qui le
-suive. Le modèle de signal (phases aléatoires, transformée de Fourier inverse,
-enveloppe trapézoïdale d'une dizaine de secondes de phase forte) est aussi
-celui que l'USNRC emploie pour établir ses densités spectrales cibles [22].
-
-En pratique, sur les exemples à 5 % d'amortissement : moyenne de 1,03 à 1,10,
-maximum de 1,22 à 1,29, accélération maximale du signal égale à 1,1 fois
-l'accélération à période nulle. Ces rapports sont affichés avec les résultats.
 Le spectre du signal est lu aux pas de temps seulement : il est sous-estimé de
 0,5 % au plus vers les hautes fréquences (recoupé par une intégration de
 Newmark à pas fin), dans le sens de la sécurité.
 
-Un **jeu** comprend trois accélérogrammes, un par direction, tirés
-indépendamment (coefficient de corrélation limité à 0,16) et appliqués
-ensemble : les directions ne sont plus cumulées après coup. Le tirage est
-reproductible : un même cas sismique redonne les mêmes signaux.
+#### 8.1.4 Bandes de fréquences
 
-Le nombre de jeux est choisi par l'utilisateur : 5 par défaut, 3 au minimum
-(EN 1998-1). L'USNRC SRP 3.7.1 en demande 4 au moins pour un calcul linéaire et
-plus de 4 pour un calcul non linéaire : en dessous (4 sans support à contact,
-5 avec), un avertissement le signale, dès la saisie dans l'onglet Projet et
-avec les résultats, et rappelle la règle de dépouillement (EN 1998-1
-§ 4.3.3.4.3, SRP 3.7.1) : avec moins de sept jeux, la valeur la plus
-défavorable ; à partir de sept, la moyenne des maxima.
+Trois bandes interviennent ; aucune ne dépend de la tuyauterie, sauf la
+dernière, qui ne sert qu'aux avertissements.
 
-**Densité spectrale de puissance** (SRP 3.7.1 rév. 4, annexe B [20] ; Nie, Xu
-et Braverman [22]). Contrôle secondaire, qui détecte un manque d'énergie sur
-une bande de fréquences que les critères sur le spectre de réponse laisseraient
-passer.
+- **Bande d'ajustement et de contrôle** : de la plus basse fréquence des
+  spectres (0,1 Hz au moins) jusqu'à 50 Hz, même quand la coupure est plus
+  basse. Contrôlé seulement jusqu'à la coupure, le spectre des signaux passait
+  un peu sous la cible juste au-dessus (33 à 40 Hz), plus de 9 fréquences de
+  suite. Le pas d'intégration reste fixé par la coupure (sa fréquence de
+  Nyquist, 5 fois la coupure, dépasse 50 Hz).
+- **Bande utile**, par direction, déduite de la forme du spectre seul. Un
+  signal qui atteint le spectre à une fréquence g donne, à une fréquence f bien
+  plus basse, une réponse quasi statique de l'ordre de S(g)·(f/g)²/3 au moins :
+  un spectre qui décroît plus vite que f² vers les basses fréquences ne peut
+  pas y être suivi. Une fréquence f est hors de la bande utile si
+  S(f) < (1/3)·f²·max S(g)/g² pour g ≥ 2f et si le spectre y est plus raide
+  que f² (pente log-log supérieure à 2) ; la bande utile commence au-dessus de
+  la plus haute de ces fréquences. En dessous, le minimum et les 9 fréquences
+  de suite restent contrôlés, mais ni la moyenne ni le dépassement ne sont
+  comptés : sans cette distinction, l'excès inévitable aux basses fréquences
+  suffisait à tenir la moyenne pendant que la bande des modes restait quelques
+  pour-cent sous le spectre. Cette règle est un choix EasyPipeStress : les
+  textes (SRP 3.7.1, R4.05.05 de Code_Aster, Nie et al. [22]) reconnaissent
+  qu'un spectre peut ne pas être suivable, sans donner de critère. Sur les
+  exemples, la bande utile commence à la première fréquence du spectre, sauf
+  pour un spectre qui chute en f³ sous 2 Hz (à partir de 0,6 Hz) et un spectre
+  à pic étroit (à partir de 2 Hz).
+- **Bande où la tuyauterie répond**, connue seulement au calcul : à partir de
+  la moitié de la première fréquence propre (EN 1998-1 § 3.2.3.1.2 : jusqu'à
+  deux fois la première période). Le dépassement n'est signalé que là. Les
+  signaux n'ont pas de contenu sous la plus basse fréquence des spectres :
+  quand la moitié de la première fréquence propre y est inférieure, un
+  avertissement demande de prolonger les spectres vers les basses fréquences.
+
+#### 8.1.5 Compatibilité avec les spectres
+
+Origine des critères : le guide de l'autorité de sûreté américaine, USNRC
+SRP 3.7.1 révision 4 [20], § II.1.B, option 1, approche 2 (un jeu), et
+option 2 (plusieurs jeux), relu sur le texte.
+
+| SRP 3.7.1 rév. 4 | Application |
+|---|---|
+| Durée d'au moins 20 s, Nyquist ≥ 50 Hz | signaux générés : 20 s, pas de 3 ms au plus ; signaux importés : durée et Nyquist contrôlés, avertissement en dessous |
+| Spectre calculé sur 100 fréquences par décade, de 0,1 à 50 Hz ou sur la bande d'intérêt | identique (§ 8.1.4) |
+| Spectre à 5 % d'amortissement | à l'amortissement du cas, ou à celui auquel les spectres sont donnés (§ 8.1.8) |
+| Jamais plus de 10 % sous le spectre ; au plus 9 fréquences de suite en dessous | identique |
+| Jamais plus de 30 % au-dessus, sur la bande d'intérêt | visé sur la bande utile ; signalé quand le spectre ne peut pas être suivi |
+| Densité spectrale sans creux (annexe B) | contrôlée (§ 8.1.6) |
+| Composantes indépendantes : corrélation de 0,16 au plus | identique |
+| Phase forte d'au moins 6 s | 8 à 10 s pour les signaux générés ; affichée, avertissement sous 6 s |
+| Rapports V/A et AD/V² cohérents avec les séismes de contrôle (RG 1.208, annexe D) | calculés et affichés ; comparaison laissée à l'utilisateur, les valeurs dépendant du site |
+| Pas de dérive du déplacement | vitesse et déplacement finaux nuls ; maxima affichés ; dérive possible en cours de signal (§ 8.7) |
+| Option 2 (plusieurs jeux) : critères d'enveloppe et densité vérifiables sur la moyenne des jeux | spectre moyen des jeux affiché ; à partir de 4 jeux, minimum, 9 fréquences de suite et dépassement jugés sur lui, signal par signal en dessous ; densité jugée sur la moyenne des jeux. Les signaux générés tiennent en plus le minimum et les 9 fréquences signal par signal |
+| Signaux enregistrés ou artificiels fournis | importés, contrôlés comme les signaux générés (§ 8.1.9) |
+
+Le dépassement de 30 % n'est pas toujours tenable : palier très au-dessus de
+l'accélération à période nulle (le signal qui atteint le palier a une
+accélération maximale plus forte), front raide du spectre, amortissement faible
+(1 à 2 %). Levy et Wilkinson [21] donnent un repère : un spectre dont
+l'accélération à période nulle est inférieure au quart environ de son maximum
+n'a pas de signal qui le suive. Le calcul est alors majoré aux fréquences
+concernées ; un avertissement donne le rapport et sa fréquence.
+
+**Caractéristiques des signaux.** Pour chaque signal : vitesse et déplacement
+maximaux du sol (intégration par trapèzes), rapports V/A et AD/V², phase forte
+de 5 à 75 % de l'intensité d'Arias, durée totale et fréquence de Nyquist. Le
+calcul n'utilise que l'accélération : vitesse et déplacement sont des contrôles.
+
+#### 8.1.6 Densité spectrale de puissance
+
+SRP 3.7.1 rév. 4, annexe B [20] ; Nie, Xu et Braverman [22]. Contrôle
+secondaire, qui détecte un manque d'énergie sur une bande de fréquences que
+les critères sur le spectre de réponse laisseraient passer.
 
 - *Densité cible*, compatible avec chaque spectre, par la procédure de l'annexe
   B : des signaux stationnaires sont tirés de la densité courante (phases
   aléatoires, 4096 points au pas de 5 ms), modulés par l'enveloppe de l'annexe
   (montée 1,4 s, phase forte 10,24 s, décroissance 7 s), et la densité est
   corrigée par (spectre cible / spectre moyen)², sur dix itérations de 10 à 100
-  signaux, à l'amortissement du cas. Elle ne dépend que du spectre : calculée
-  une fois par spectre, en tâche de fond.
+  signaux, à l'amortissement des spectres. Elle ne dépend que du spectre :
+  calculée une fois par spectre, en tâche de fond.
 - *Densité d'un signal* : unilatérale, S₀ = 2|F|²/(2π·T_D) sur la phase forte
   (5 à 75 % de l'intensité d'Arias, extrémités adoucies), moyennée sur ±20 %
   autour de chaque fréquence.
 - *Critère* : la moyenne des densités des jeux, pour chaque direction, atteint
-  au moins 70 % de la densité cible. Avec plusieurs jeux (option 2), le SRP
-  3.7.1 admet de vérifier les critères (c) et (d) de l'approche 2 sur la
-  moyenne des jeux ; le pire signal est affiché pour information. Bande : de
-  0,3 Hz (ou du début de la bande utile) à 24 Hz au plus (borne de l'annexe
-  A), sans dépasser la fin de
-  la zone amplifiée du spectre (où il retombe à 1,3 fois l'accélération à
-  période nulle : la réponse n'y dépend plus que de l'accélération maximale),
-  la moyenne sur ±20 % restant dans la bande des signaux.
+  au moins 70 % de la densité cible (option 2) ; le pire signal est affiché
+  pour information. Bande : de 0,3 Hz (ou du début de la bande utile) à 24 Hz
+  au plus, sans dépasser la fin de la zone amplifiée du spectre (où il retombe
+  à 1,3 fois l'accélération à période nulle : la réponse n'y dépend plus que de
+  l'accélération maximale), la moyenne sur ±20 % restant dans la bande des
+  signaux.
 - *Génération* : un creux de densité vient du tirage des phases (énergie qui
   tombe hors de la phase forte), pas des amplitudes, réglées sur le spectre de
   réponse. Pendant l'ajustement, les phases des raies d'une bande sous 80 % de
-  la densité cible sont tirées à nouveau (40 itérations au plus, 3 tirages).
-  Le spectre de réponse reste le critère principal : entre deux signaux, le
-  moins dépassé l'emporte, la densité départage ensuite.
+  la densité cible sont tirées à nouveau. Le spectre de réponse reste le
+  critère principal (§ 8.1.3).
 - *Densité cible non établie* : quand les signaux tirés de la densité cible ne
   reproduisent pas le spectre à 20 % près dans la bande contrôlée (spectre non
   physique, marche brutale), le contrôle n'est pas fait pour cette direction ;
   le tableau de compatibilité l'indique par un tiret.
 
-Sur les exemples (5 jeux), la moyenne des jeux atteint 0,78 à 1,24 fois la
-densité cible pour neuf cas sur dix où le contrôle s'applique ; le pire signal
-descend à 0,65. Seule la ligne BM3, spectre de plancher très pointu à 1 %
-d'amortissement que les signaux ne peuvent pas suivre, reste en dessous (0,61) ;
-un avertissement le signale. Sans le retirage des phases dans le générateur,
-la moyenne des jeux descendrait à 0,47 sur certains exemples : il reste utile.
+#### 8.1.7 Nombre de jeux et dépouillement
+
+Le nombre de jeux est choisi dans l'onglet Projet : 5 par défaut, 3 au minimum
+(EN 1998-1). L'USNRC SRP 3.7.1 en demande 4 au moins pour un calcul linéaire et
+plus de 4 pour un calcul non linéaire : en dessous (4 sans support à contact,
+5 avec), un avertissement le signale, dès la saisie et avec les résultats, et
+rappelle la règle de dépouillement (EN 1998-1 § 4.3.3.4.3, SRP 3.7.1) : avec
+moins de sept jeux, la valeur la plus défavorable ; à partir de sept, la
+moyenne des maxima. Cette règle s'applique à tous les modèles : identique au
+SRP en non linéaire, plus sévère en linéaire, où le SRP permet la moyenne.
+
+#### 8.1.8 Amortissement des spectres
+
+Par défaut, les spectres saisis sont supposés donnés à l'amortissement du cas,
+qui est aussi celui des modes. Le SRP ajuste les signaux au spectre à 5 % puis
+calcule la structure avec son propre amortissement : champ du cas « Spectres
+saisis donnés à un autre amortissement ». Rempli, les signaux sont ajustés et
+contrôlés à cette valeur, et chaque mode est calculé avec l'amortissement du
+cas.
+
+#### 8.1.9 Signaux importés et export
+
+Pratique industrielle : les signaux sont souvent une donnée d'entrée, fournie
+par le génie civil (signaux de plancher, signaux recalés sur des
+enregistrements). Choix du cas « Accélérogrammes : importés » : fichiers texte
+ou CSV, une colonne de temps à pas constant puis une colonne par direction
+(repère global), un ou plusieurs jeux par fichier (en-tête t;X1;Y1;Z1;X2…),
+accélérations en g, m/s², cm/s² ou mm/s² (converties en g). Lecture :
+`src/core/records.js`.
+
+- Les jeux sont rangés dans le fichier de projet ; leur nombre remplace celui
+  du projet (règle des 7 calculs inchangée).
+- Les signaux sont appliqués tels quels, multipliés par le coefficient du
+  niveau ; le calcul dure jusqu'à la fin du plus long signal, plus 3 s de sol
+  immobile (oscillations libres).
+- Ils sont contrôlés comme les signaux générés : spectre par signal et moyen,
+  densité, phase forte, durée, Nyquist, corrélation entre composantes. Une
+  direction sans spectre n'est pas contrôlée (avertissement).
+- Les signaux générés s'exportent au même format (bouton de la carte du calcul
+  temporel) et se réimportent tels quels : export puis import donnent le même
+  calcul (efforts à 1 % près, seules les 3 s d'oscillations libres diffèrent ;
+  `tests/records.test.mjs`).
+
+#### 8.1.10 Résultats sur les exemples
+
+À 5 % d'amortissement, sur la bande utile : moyenne des rapports de 1,03 à
+1,10, maximum de 1,22 à 1,29, accélération maximale du signal égale à 1,1 fois
+l'accélération à période nulle. Avec 5 jeux, la moyenne des jeux atteint 0,78
+à 1,24 fois la densité cible pour neuf cas sur dix où le contrôle s'applique ;
+le pire signal descend à 0,65. Seule la ligne BM3, spectre de plancher très
+pointu à 1 % d'amortissement que les signaux ne peuvent pas suivre, reste en
+dessous (0,61) ; un avertissement le signale. Sans le retirage des phases dans
+le générateur, la moyenne des jeux descendrait à 0,47 sur certains exemples.
+
+Les écarts restants avec le SRP et les améliorations prévues sont listés dans
+`docs/validation/pistes-solveur-temporel.md`, § 3.8. L'organisation du code
+est décrite dans `docs/ARCHITECTURE-TEMPOREL.md`.
 
 ### 8.2 Modèle dynamique réduit
 
@@ -1415,9 +1511,14 @@ Tests automatiques (`tests/transient.test.mjs`) :
   autre logiciel : seuls les recoupements ci-dessus le valident. Il reste
   expérimental. Les pistes sont dans
   `docs/validation/pistes-solveur-temporel.md`.
-- Les accélérogrammes sont artificiels ; des accélérogrammes réels ou imposés
-  ne peuvent pas être fournis. Le générateur n'a été comparé à aucun autre :
-  seuls ses critères sont contrôlés.
+- Le générateur d'accélérogrammes n'a été comparé à aucun autre : seuls ses
+  critères sont contrôlés. Des accélérogrammes fournis peuvent être importés
+  (§ 8.1) : c'est la voie d'une comparaison avec un autre logiciel sur les
+  mêmes signaux. Format texte ou CSV à pas constant seulement (pas de lecture
+  directe des formats d'enregistrements, PEER AT2 par exemple) ; les jeux
+  importés alourdissent le fichier de projet (environ 0,2 Mo par jeu de 20 s
+  au pas de 5 ms) et peuvent dépasser la mémoire du navigateur réservée à la
+  sauvegarde automatique : enregistrer le projet en fichier.
 - Densité spectrale de puissance (§ 8.1) : jugée sur la moyenne des jeux (ce
   que le SRP 3.7.1 admet avec plusieurs jeux) ; un signal isolé peut descendre
   sous 70 %. Non garantie pour un spectre que les signaux ne peuvent pas suivre ;
@@ -1450,8 +1551,12 @@ Tests automatiques (`tests/transient.test.mjs`) :
   quelques pour-cent sur les maxima. C'est la raison d'être des jeux multiples.
 - L'effort de choc dépend de la raideur du contact et de la finesse du
   maillage près du contact ; aucun amortissement propre au choc n'est ajouté.
-- Le spectre du cas est supposé donné à l'amortissement du cas ; avec la loi
-  d'amortissement variable, l'accélérogramme est ajusté à cette loi.
+- Le spectre du cas est supposé donné à l'amortissement du cas, sauf si un
+  autre amortissement est indiqué pour les spectres (§ 8.1) ; avec la loi
+  d'amortissement variable et sans cette indication, l'accélérogramme est
+  ajusté à cette loi.
+- Rapports V/A et AD/V² : calculés, non jugés (les valeurs caractéristiques
+  dépendent des séismes de contrôle du site, RG 1.208 annexe D).
 - Mouvements différentiels d'ancrages et frottement sous séisme : non traités.
 - Le résultat, sans signe, se cumule au poids comme une réponse spectrale : la
   variation de l'effort de dilatation quand un contact s'ouvre sous séisme y

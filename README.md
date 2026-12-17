@@ -83,9 +83,17 @@ combined spectrally:
   not on the piping, and are prepared in the background as soon as the
   earthquake is entered; power spectral density checked against a target
   density compatible with the spectrum (SRP 3.7.1 Appendix B, at least 70 %
-  for the average of the sets);
+  for the average of the sets); fitted and checked from 0.1 Hz up to 50 Hz;
+  with four sets or more, the spectrum criteria are judged on the average
+  spectrum of the sets (SRP option 2); strong-motion duration, V/A, AD/V²,
+  peak velocity and displacement, total duration and Nyquist frequency are
+  reported and checked against the SRP minima; input spectra may be given
+  at another damping than the piping damping;
   five sets by default (warning below the SRP minimum), worst value below
   seven sets, mean from seven sets (EN 1998-1);
+- recorded or externally generated accelerograms can be imported (CSV/text
+  files, one set per file or several sets per file) and checked against the
+  spectra in the same way; generated accelerograms can be exported to CSV;
 - each contact support keeps its real behaviour during the earthquake
   (lift-off, impacts on gaps, travel stops), starting from each static state;
 - reduced model: modes, static correction and Ritz vectors per contact;
@@ -121,7 +129,7 @@ Hovgaard problem (Code_Aster SSLL101 and SDLX02), NUREG/CR-1677 problems 1, 2
 and 5, NUREG/CR-6645 BM3 line, ASME B31.3 Appendix S example 2, thin elbow
 modes (SDLL14).
 
-`npm test` runs 193 automated tests:
+`npm test` runs 201 automated tests:
 
 - **Linear solver** against analytical solutions (cantilever, restrained
   thermal force, free expansion, natural frequencies, flat-spectrum
@@ -173,6 +181,11 @@ src/
 tests/                    analytical validation and non-regression
 docs/                     theory, RCC-M compliance, open questions, validation datasets
 ```
+
+The time-history solver and the accelerograms have their own code map
+(in French): [docs/ARCHITECTURE-TEMPOREL.md](docs/ARCHITECTURE-TEMPOREL.md),
+with the data flow, the invariants and how to check that a change leaves the
+results unchanged (`docs/validation/empreinte-temporel.mjs`).
 
 The calculation core (`core`, `fem`, `loads`, `codes`, `analysis.js`) does not
 depend on the browser: it is tested under Node and could run in a server.
@@ -269,9 +282,18 @@ d'être cumulée spectralement :
   et sont préparés en tâche de fond dès la saisie du séisme ; densité
   spectrale de puissance contrôlée par rapport à une densité cible compatible
   avec le spectre (SRP 3.7.1 annexe B, 70 % au moins pour la moyenne des
-  jeux) ; cinq jeux par défaut
+  jeux) ; ajustement et contrôle de 0,1 Hz jusqu'à 50 Hz ; à partir de
+  quatre jeux, les critères de spectre portent sur le spectre moyen des jeux
+  (option 2 du SRP) ; durée de phase forte, V/A, AD/V², vitesse et
+  déplacement maximaux, durée totale et fréquence de Nyquist affichés et
+  comparés aux minima du SRP ; spectres saisis possiblement donnés à un autre
+  amortissement que celui de la tuyauterie ; cinq jeux par défaut
   (avertissement sous le minimum du SRP), valeur la plus défavorable sous sept jeux,
   moyenne à partir de sept (EN 1998-1) ;
+- accélérogrammes enregistrés ou produits par un autre outil importables
+  (fichiers CSV ou texte, un ou plusieurs jeux par fichier), contrôlés de la
+  même façon par rapport aux spectres ; accélérogrammes générés exportables
+  en CSV ;
 - chaque support à contact garde son comportement réel pendant le séisme
   (décollement, chocs sur les jeux, fins de course), depuis chaque état
   statique ;
@@ -310,7 +332,7 @@ auto-bloquants) et cas de validation publiés : problème de Hovgaard
 du NUREG/CR-6645, exemple 2 de l'annexe S de l'ASME B31.3, modes d'un coude
 mince (SDLL14).
 
-`npm test` exécute 193 tests automatiques :
+`npm test` exécute 201 tests automatiques :
 
 - **Solveur linéaire** : solutions analytiques (console, effort thermique
   bridé, dilatation libre, fréquences propres, oscillateur sous spectre plat,
@@ -363,6 +385,12 @@ src/
 tests/                    validation analytique et non-régression
 docs/                     théorie, conformité RCC-M, questions ouvertes, jeux de validation
 ```
+
+Le solveur temporel et les accélérogrammes ont leur propre fiche :
+[docs/ARCHITECTURE-TEMPOREL.md](docs/ARCHITECTURE-TEMPOREL.md) (fichiers,
+parcours des données, ce qui doit rester vrai, et comment vérifier qu'une
+modification ne change pas les résultats avec
+`docs/validation/empreinte-temporel.mjs`).
 
 Le cœur de calcul (`core`, `fem`, `loads`, `codes`, `analysis.js`) ne dépend
 pas du navigateur : il est testé sous Node et pourrait tourner sur un serveur.

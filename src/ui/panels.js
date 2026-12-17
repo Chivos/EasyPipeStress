@@ -13,6 +13,7 @@ import { codeLevels } from '../codes/common.js';
 import { newId } from '../core/model.js';
 import { DEFAULT_SPECTRUM } from '../core/model.js';
 import { seismicAxes, seismicLevels, defaultLevels, LEVELS } from '../loads/seismic.js';
+import { parseRecords, recordsFromFile } from '../core/records.js';
 import { COMPONENTS } from '../loads/forces.js';
 import { PIPE_SIZES, schedulesOf } from '../core/pipeCatalog.js';
 import { fmt } from '../core/units.js';
@@ -851,7 +852,7 @@ function loadsPanel(app) {
         h('button', { class: 'icon danger', title: 'Supprimer le cas', onclick: () => app.update((mm) => mm.loadCases.splice(li, 1)) }, '✕'),
       ),
       type?.description ? help(type.description) : null,
-      type ? fieldForm(type.fields.filter((f) => (!f.show || f.show(lc, m)) && !(lc.type === 'seismic' && lc.method === 'static' && ['damping', 'dampingLaw', 'dampLow', 'fLow', 'dampHigh', 'fHigh', 'cutoff', 'maxModes', 'modal', 'missingMass', 'rigid'].includes(f.key))).map((f) => (f.transient && m.settings.solver === 'transient' ? { ...f, ...f.transient } : f)), lc, set, { model: m, focusPrefix: `lc${li}` }) : null,
+      type ? fieldForm(type.fields.filter((f) => (!f.show || f.show(lc, m)) && !(lc.type === 'seismic' && lc.method === 'static' && ['damping', 'dampingLaw', 'dampLow', 'fLow', 'dampHigh', 'fHigh', 'cutoff', 'maxModes', 'modal', 'missingMass', 'rigid', 'signals', 'fitDamping'].includes(f.key))).map((f) => (f.transient && m.settings.solver === 'transient' ? { ...f, ...f.transient } : f)), lc, set, { model: m, focusPrefix: `lc${li}` }) : null,
       lc.type === 'seismic' ? seismicEditor(app, lc, li) : null,
       lc.type === 'forces' ? forcesEditor(app, lc, li) : null,
     );
@@ -910,7 +911,69 @@ function defaultSeismic() {
 }
 
 function seismicEditor(app, lc, li) {
-  return h('div', {}, levelsEditor(app, lc, li), seismicInputEditor(app, lc, li));
+  const imported = app.state.model.settings.solver === 'transient' && lc.method !== 'static' && lc.signals === 'imported';
+  return h('div', {}, levelsEditor(app, lc, li), seismicInputEditor(app, lc, li), imported ? recordsEditor(app, lc, li) : null);
+}
+
+/**
+ * Accélérogrammes importés d'un cas sismique (solveur temporel) : fichiers texte ou CSV, un ou
+ * plusieurs jeux par fichier (format : core/records.js). Les jeux sont rangés dans le cas (fichier
+ * de projet) ; leur nombre remplace le nombre de jeux du projet.
+ */
+function recordsEditor(app, lc, li) {
+  const list = lc.records ?? [];
+  const unit = lc.recordUnit ?? 'g';
+  const units = { g: 'g', 'm/s2': 'm/s²', 'cm/s2': 'cm/s²', 'mm/s2': 'mm/s²' };
+  const read = async (files) => {
+    const added = [];
+    for (const file of files) {
+      try {
+        added.push(...recordsFromFile(parseRecords(await file.text(), { unit }), file.name));
+      } catch (err) {
+        return app.toast(`${file.name} : ${err.message}`);
+      }
+    }
+    if (added.length) {
+      app.update((mm) => (mm.loadCases[li].records = [...(mm.loadCases[li].records ?? []), ...added]));
+      app.toast(`${added.length} jeu(x) importé(s).`);
+    }
+  };
+  const input = h('input', { type: 'file', accept: '.csv,.txt,.dat,.acc,text/plain,text/csv', multiple: true, style: 'display:none', onchange: (e) => read([...e.target.files]) });
+  const rows = list.map((r, k) => {
+    const dirs = ['X', 'Y', 'Z'].filter((d) => r[d]?.length);
+    const n = Math.max(...dirs.map((d) => r[d].length));
+    const pga = dirs.map((d) => `${d} ${round(Math.max(...r[d].map(Math.abs)), 3)}`).join(' · ');
+    return h(
+      'tr',
+      {},
+      h('td', {}, String(k + 1)),
+      h('td', {}, r.name ?? ''),
+      h('td', {}, `${round(1000 * r.dt, 3)} ms`),
+      h('td', {}, `${round((n - 1) * r.dt, 1)} s`),
+      h('td', {}, pga),
+      h('td', {}, h('button', { class: 'icon danger', title: 'Retirer ce jeu', onclick: () => app.update((mm) => mm.loadCases[li].records.splice(k, 1)) }, '✕')),
+    );
+  });
+  return h(
+    'div',
+    {},
+    h('h4', {}, 'Accélérogrammes importés'),
+    help(
+      'Un fichier texte ou CSV par jeu, ou plusieurs jeux par fichier : une colonne de temps à pas constant, puis une colonne par direction (repère global du projet). En-tête facultatif : t;X;Y;Z pour un jeu, t;X1;Y1;Z1;X2;… pour plusieurs (format de l’export des accélérogrammes générés). ' +
+        'Les signaux sont appliqués tels quels, multipliés par le coefficient de chaque niveau ; ils sont contrôlés par rapport aux spectres du cas (USNRC SRP 3.7.1). Le nombre de jeux importés remplace celui du projet.',
+    ),
+    h(
+      'div',
+      { class: 'toolbar' },
+      h('label', {}, 'Unité des fichiers ', h('select', { onchange: (e) => app.update((mm) => (mm.loadCases[li].recordUnit = e.target.value)) }, Object.entries(units).map(([v, t]) => h('option', { value: v, selected: v === unit }, t)))),
+      input,
+      h('button', { onclick: () => input.click() }, '＋ importer des fichiers'),
+      list.length ? h('button', { class: 'danger', onclick: () => app.update((mm) => (mm.loadCases[li].records = [])) }, 'Tout retirer') : null,
+    ),
+    list.length
+      ? h('table', { class: 'grid compact' }, h('thead', {}, h('tr', {}, ['Jeu', 'Fichier', 'Pas', 'Durée', 'Accélération max. (g)', ''].map((x) => h('th', {}, x)))), h('tbody', {}, rows))
+      : h('p', { class: 'muted' }, 'Aucun jeu importé : le calcul temporel demande au moins un jeu.'),
+  );
 }
 
 /** Niveaux de critère vérifiés (éq. 10B, 10C, 10D) : coefficient sur le spectre par niveau. */

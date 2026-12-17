@@ -246,7 +246,7 @@ export function renderResultsPanel(app) {
   );
   if (!r) return h('div', {}, out);
   if (r.nonlinear) out.push(contactCard(r));
-  for (const c of r.cases) if (c.info?.method === 'timeHistory') out.push(timeHistoryCard(r, c));
+  for (const c of r.cases) if (c.info?.method === 'timeHistory') out.push(timeHistoryCard(r, c, app));
   if (r.check) {
     const s = r.check.summary;
     out.push(
@@ -620,8 +620,13 @@ export function timeHistorySummary(r, c) {
   const name = (k) => `${r.mesh.supports[k].label} (${r.mesh.nodes[r.mesh.supports[k].node].label})`;
   const n = i.accelerograms;
   const states = i.states.flat();
+  const imported = i.source === 'imported';
+  const origin = imported
+    ? `${n} jeu(x) d’accélérogrammes importés (${(i.names ?? []).join(' ; ')}), composantes appliquées ensemble (corrélation ≤ ${fmt(i.correlation, 2)})${i.factor !== 1 ? `, multipliés par ${fmt(i.factor, 3)}` : ''}, calcul sur ${fmt(i.duration, 1)} s (le plus long signal suivi de quelques secondes de sol immobile). `
+    : `${n} jeux d’accélérogrammes artificiels de ${fmt(i.duration, 0)} s, à trois composantes indépendantes appliquées ensemble (corrélation ≤ ${fmt(i.correlation, 2)}), compatibles avec les spectres du cas${i.factor !== 1 ? ` multipliés par ${fmt(i.factor, 3)}` : ''}. `;
+  const fit = i.fitDamping ? `Spectres donnés à ${fmt(i.fitDamping, 1)} % d’amortissement : signaux ${imported ? 'contrôlés' : 'ajustés et contrôlés'} à cet amortissement, modes calculés avec celui du cas. ` : '';
   const text =
-    `Expérimental. ${n} jeux d’accélérogrammes artificiels de ${fmt(i.duration, 0)} s, à trois composantes indépendantes appliquées ensemble (corrélation ≤ ${fmt(i.correlation, 2)}), compatibles avec les spectres du cas${i.factor !== 1 ? ` multipliés par ${fmt(i.factor, 3)}` : ''}. ` +
+    `Expérimental. ${origin}${fit}` +
     `Résultat : ${i.rule === 'mean' ? `moyenne des maxima des ${n} jeux` : `valeur la plus défavorable des ${n} jeux`}` +
     (states.length > 1 ? `, enveloppe des séismes partant de chaque état statique (${states.join(', ')})` : '') +
     '. C’est la variation maximale autour de l’état de départ, sans signe : elle se cumule au poids comme une réponse spectrale. Sans frottement.';
@@ -632,14 +637,32 @@ export function timeHistorySummary(r, c) {
     (i.contacts.some((s) => s.rigid) ? ` Support à contact rigide (sans raideur saisie) : raideur de contact de ${fmt(Math.max(...i.contacts.filter((s) => s.rigid).map((s) => s.stiffness)), 0)} N/mm sous séisme.` : '');
   // rapport maximal : sa fréquence est donnée quand il dépasse la valeur visée
   const hz = (f) => `${fmt(f, f < 10 ? 1 : 0)} Hz`;
-  const directions = Object.entries(i.directions).map(([d, v]) => [
-    d,
-    `${fmt(100 * v.captured, 0)} %`,
-    fmt(v.zpa, 3),
-    fmt(v.pga, 3),
-    `${fmt(v.ratioMin, 2)} / ${fmt(v.ratioMean, 2)} / ${fmt(v.ratioMax, 2)}${v.ratioMax > MATCH.maxRatio + 0.005 && v.ratioAt ? ` (vers ${hz(v.ratioAt)})` : ''}`,
-    v.psdMean != null ? `${fmt(v.psdMean, 2)}${v.psdMean < PSD.ratio ? ` (vers ${hz(v.psdMeanAt)})` : ''} — pire signal ${fmt(v.psdMin, 2)}` : '—',
-  ]);
+  const directions = Object.entries(i.directions).map(([d, v]) =>
+    v.checked === false
+      ? [d, `${fmt(100 * v.captured, 0)} %`, '—', fmt(v.pga, 3), 'non contrôlé (pas de spectre)', '—', '—']
+      : [
+          d,
+          `${fmt(100 * v.captured, 0)} %`,
+          fmt(v.zpa, 3),
+          fmt(v.pga, 3),
+          `${fmt(v.ratioMin, 2)} / ${fmt(v.ratioMean, 2)} / ${fmt(v.ratioMax, 2)}${v.ratioMax > MATCH.maxRatio + 0.005 && v.ratioAt ? ` (vers ${hz(v.ratioAt)})` : ''}`,
+          v.average ? `${fmt(v.average.min, 2)} / ${fmt(v.average.max, 2)}${v.average.run > MATCH.window - 1 ? ` (${v.average.run} fréq. de suite sous le spectre)` : ''}` : '—',
+          v.psdMean != null ? `${fmt(v.psdMean, 2)}${v.psdMean < PSD.ratio ? ` (vers ${hz(v.psdMeanAt)})` : ''} — pire signal ${fmt(v.psdMin, 2)}` : '—',
+        ],
+  );
+  // caractéristiques des signaux (SRP 3.7.1) : phase forte, rapports V/A et AD/V², vitesse et déplacement
+  const range = (x, dec) => (x ? (Math.abs(x[1] - x[0]) < 0.5 * 10 ** -dec ? fmt(x[0], dec) : `${fmt(x[0], dec)} à ${fmt(x[1], dec)}`) : '—');
+  const motions = Object.entries(i.directions)
+    .filter(([, v]) => v.strongMin != null)
+    .map(([d, v]) => [
+      d,
+      range([v.strongMin, v.strongMax], 1),
+      range(v.va && [100 * v.va[0], 100 * v.va[1]], 0),
+      range(v.adv2, 1),
+      fmt(100 * v.pgv * i.factor, 1),
+      fmt(100 * v.pgd * i.factor, 1),
+      `${fmt(v.totalMin, 1)} s / ${fmt(v.nyquistMin, 0)} Hz`,
+    ]);
   // sous la bande utile (déduite de la forme du spectre), le spectre demandé peut être très dépassé :
   // il y décroît plus vite qu'un signal ne peut le suivre ; signalé à part
   const byDir = i.usefulByDir ?? Object.fromEntries(Object.keys(i.directions).map((d) => [d, (i.useful ?? i.band)[0]]));
@@ -657,10 +680,18 @@ export function timeHistorySummary(r, c) {
     title: `Séisme ${c.id} — calcul temporel`,
     text,
     base,
-    directionHead: ['Dir.', 'Masse modale', 'ZPA (g)', 'Max. (g)', 'Spectre obtenu / demandé', 'Densité / cible (min., moyenne des jeux)'],
+    directionHead: ['Dir.', 'Masse modale', 'ZPA (g)', 'Max. (g)', 'Spectre obtenu / demandé, par signal', 'Spectre moyen des jeux / demandé (min. / max.)', 'Densité / cible (min., moyenne des jeux)'],
+    motionHead: ['Dir.', 'Phase forte (s)', 'V/A (cm/s par g)', 'AD/V²', 'Vitesse max. (cm/s)', 'Déplacement max. (cm)', 'Durée / Nyquist (min.)'],
+    motions,
+    motionNote:
+      'Caractéristiques des signaux (USNRC SRP 3.7.1) : phase forte, de 5 à 75 % de l’intensité d’Arias (6 s au moins) ; rapports V/A et AD/V² (A, V, D : accélération, vitesse et déplacement maximaux du sol), à comparer aux valeurs caractéristiques des séismes de contrôle (RG 1.208, annexe D) ; ' +
+      'durée totale (20 s au moins) et fréquence de Nyquist (50 Hz au moins) des signaux. Le calcul n’utilise que l’accélération : vitesse et déplacement sont donnés pour contrôle.',
     directionNote:
       `ZPA : accélération à période nulle du spectre demandé. Max. : plus grande accélération des signaux. Spectre obtenu / demandé : spectre de réponse des signaux rapporté au spectre demandé (minimum / moyenne / maximum), contrôlé sur 100 fréquences par décade ; ` +
-      `le spectre des signaux n’est jamais plus de 10 % sous le spectre demandé, ni sous lui sur plus de ${MATCH.window - 1} fréquences de suite.${bandNote}` +
+      (imported
+        ? `critères : jamais plus de 10 % sous le spectre demandé, ni sous lui sur plus de ${MATCH.window - 1} fréquences de suite, au plus ${Math.round(100 * (MATCH.maxRatio - 1))} % au-dessus.${bandNote}`
+        : `le spectre des signaux n’est jamais plus de 10 % sous le spectre demandé, ni sous lui sur plus de ${MATCH.window - 1} fréquences de suite.${bandNote}`) +
+      ` Spectre moyen des jeux : moyenne, fréquence par fréquence, des spectres des signaux ; avec quatre jeux ou plus, ces critères peuvent porter sur lui (USNRC SRP 3.7.1, option 2) ; maximum compté là où la tuyauterie répond.` +
       ` Densité / cible : plus petit rapport de la densité spectrale de puissance des signaux (phase forte, moyenne sur ±20 % en fréquence) à une densité cible compatible avec le spectre, de ${psdBandText(i)}, pour la moyenne des jeux ; ${Math.round(100 * PSD.ratio)} % au moins demandés (USNRC SRP 3.7.1, annexe B ; avec plusieurs jeux, le critère porte sur leur moyenne, option 2). Le pire signal est donné pour information.`,
     directions,
     contactHead: ['Support', 'Contact', 'Au départ', 'Changements d’état', 'Effort max. (statique + séisme)'],
@@ -678,7 +709,7 @@ function psdBandText(i) {
 const STATUS_TEXT = { contact: 'en contact', lifted: 'décollé', open: 'ouvert', closedPlus: 'fermé côté +', closedMinus: 'fermé côté −', free: 'hors butée', stopHigh: 'en butée haute', stopLow: 'en butée basse', held: 'actif' };
 
 /** Carte d'un cas sismique du solveur temporel. */
-function timeHistoryCard(r, c) {
+function timeHistoryCard(r, c, app) {
   const s = timeHistorySummary(r, c);
   const grid = (head, rows) => h('table', { class: 'grid compact' }, h('thead', {}, h('tr', {}, head.map((x) => th(x)))), h('tbody', {}, rows.map((row) => h('tr', {}, row.map((v) => h('td', {}, v))))));
   return h(
@@ -688,6 +719,9 @@ function timeHistoryCard(r, c) {
     h('p', { class: 'help' }, s.text),
     grid(s.directionHead, s.directions),
     h('p', { class: 'help' }, s.directionNote),
+    s.motions.length ? grid(s.motionHead, s.motions) : null,
+    s.motions.length ? h('p', { class: 'help' }, s.motionNote) : null,
+    app && c.info.source !== 'imported' ? h('div', { class: 'toolbar' }, h('button', { onclick: () => app.exportSignals?.(c.base) }, '⇩ exporter les accélérogrammes (CSV)')) : null,
     h('p', { class: 'help' }, s.base),
     s.contacts.length ? grid(s.contactHead, s.contacts) : h('p', { class: 'muted' }, 'Aucun support à contact : réponse linéaire, à comparer au calcul spectral du solveur linéaire.'),
   );

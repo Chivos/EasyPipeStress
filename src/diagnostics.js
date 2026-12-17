@@ -4,7 +4,7 @@
 
 import { spectrumAt, zpa } from './fem/spectral.js';
 import { spectrumFor } from './loads/seismic.js';
-import { MATCH, PSD } from './fem/accelerogram.js';
+import { MATCH, PSD, SRP } from './fem/accelerogram.js';
 import { lowCountWarning } from './transient.js';
 
 const DIRS = ['X', 'Y', 'Z'];
@@ -51,16 +51,46 @@ export function seismicDiagnostics(lc, r, mesh) {
           'Les signaux manquent d’énergie dans cette bande, bien que leur spectre de réponse soit conforme : la réponse des modes voisins peut être sous-estimée.',
       );
     }
+    // critères de l'USNRC SRP 3.7.1 (c) : pas plus de 10 % sous le spectre demandé, pas plus de 9
+    // fréquences de suite sous lui. Avec quatre jeux ou plus (option 2), sur le spectre moyen des jeux.
+    // (Les signaux générés les tiennent par construction ; utile surtout pour les signaux importés.)
+    const dirs = Object.entries(r.info.directions ?? {});
+    const suite = r.info.accelerograms >= 4;
+    const low = dirs
+      .filter(([, v]) => v.checked !== false)
+      .map(([d, v]) => [d, suite && v.average ? v.average : { min: v.ratioMin, run: v.ratioRun }])
+      .filter(([, c]) => c.min < MATCH.minRatio - 0.005 || c.run > MATCH.window - 1)
+      .map(([d, c]) => `${d} : minimum ${round(c.min, 2)}, ${c.run} fréquence(s) de suite sous le spectre`);
+    if (low.length) {
+      out.push(
+        `${name} : ${suite ? 'le spectre moyen des jeux d’accélérogrammes' : 'le spectre d’au moins un accélérogramme'} passe sous le spectre demandé au-delà des tolérances de l’USNRC SRP 3.7.1 (10 % au plus, ${MATCH.window - 1} fréquences de suite au plus ; ${low.join(' ; ')}). ` +
+          'La réponse des modes de ces fréquences peut être sous-estimée.',
+      );
+    }
+    const unchecked = dirs.filter(([, v]) => v.checked === false).map(([d]) => d);
+    if (unchecked.length) out.push(`${name} : accélérogrammes non contrôlés en ${unchecked.join(', ')} (pas de spectre dans cette direction).`);
+    // phase forte (5 à 75 % de l'intensité d'Arias) : 6 s au moins ; durée totale 20 s au moins ;
+    // fréquence de Nyquist 50 Hz au moins (SRP 3.7.1)
+    const short = dirs.filter(([, v]) => v.strongMin != null && v.strongMin < SRP.minStrong - 0.05).map(([d, v]) => `${d} : ${round(v.strongMin, 1)} s`);
+    if (short.length) out.push(`${name} : phase forte des accélérogrammes (5 à 75 % de l’intensité d’Arias) plus courte que les ${SRP.minStrong} s de l’USNRC SRP 3.7.1 (${short.join(' ; ')}).`);
+    const brief = dirs.filter(([, v]) => v.totalMin != null && v.totalMin < SRP.minDuration - 0.05).map(([d, v]) => `${d} : ${round(v.totalMin, 1)} s`);
+    if (brief.length) out.push(`${name} : durée totale des accélérogrammes inférieure aux ${SRP.minDuration} s de l’USNRC SRP 3.7.1 (${brief.join(' ; ')}).`);
+    const coarse = dirs.filter(([, v]) => v.nyquistMin != null && v.nyquistMin < SRP.minNyquist - 0.05).map(([d, v]) => `${d} : ${round(v.nyquistMin, 0)} Hz`);
+    if (coarse.length) out.push(`${name} : pas de temps des accélérogrammes trop grand (fréquence de Nyquist sous ${SRP.minNyquist} Hz, USNRC SRP 3.7.1 ; ${coarse.join(' ; ')}).`);
+    if (r.info.source === 'imported' && r.info.correlation > MATCH.maxCorrelation + 0.005) {
+      out.push(`${name} : corrélation entre composantes des accélérogrammes importés de ${round(r.info.correlation, 2)}, au-delà de ${MATCH.maxCorrelation} (composantes à considérer comme dépendantes).`);
+    }
     // spectre des signaux nettement au-dessus du spectre demandé dans la bande utile : résultats majorés
     // jugé à partir de la moitié de la première fréquence propre (en dessous, sans effet sur la tuyauterie) ;
     // les signaux ne dépendent pas de la tuyauterie : ce tri se fait ici
-    const peak = (v) => (v.ratioMaxPiping != null ? [v.ratioMaxPiping, v.ratioAtPiping] : [v.ratioMax, v.ratioAt]);
+    // avec quatre jeux ou plus (SRP 3.7.1, option 2) : dépassement du spectre moyen des jeux
+    const peak = (v) => (suite && v.average?.fAtMax != null ? [v.average.max, v.average.fAtMax] : v.ratioMaxPiping != null ? [v.ratioMaxPiping, v.ratioAtPiping] : [v.ratioMax, v.ratioAt]);
     const high = Object.entries(r.info.directions ?? {})
-      .filter(([, v]) => peak(v)[0] > MATCH.maxRatio + 0.005)
+      .filter(([, v]) => v.checked !== false && peak(v)[0] > MATCH.maxRatio + 0.005)
       .map(([d, v]) => `${d} : × ${round(peak(v)[0], 2)} vers ${round(peak(v)[1], peak(v)[1] < 10 ? 1 : 0)} Hz`);
     if (high.length) {
       out.push(
-        `${name} : le spectre des accélérogrammes dépasse le spectre demandé de plus de ${Math.round(100 * (MATCH.maxRatio - 1))} % (${high.join(' ; ')}). ` +
+        `${name} : le spectre ${suite ? 'moyen des jeux d’accélérogrammes' : 'des accélérogrammes'} dépasse le spectre demandé de plus de ${Math.round(100 * (MATCH.maxRatio - 1))} % (${high.join(' ; ')}). ` +
           'Le spectre demandé ne peut pas être suivi de plus près à ces fréquences (accélération maximale du signal, front raide du spectre ou amortissement faible) ; les résultats des modes voisins sont majorés d’autant.',
       );
     }
