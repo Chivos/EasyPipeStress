@@ -97,6 +97,10 @@ export function buildReport(state, snapshot) {
         parts.push(`<p class="meta">${esc(th.text)}</p>`);
         parts.push(table(th.directionHead, th.directions));
         parts.push(`<p class="meta">${esc(th.directionNote)}</p>`);
+        if (th.motions.length) {
+          parts.push(table(th.motionHead, th.motions));
+          parts.push(`<p class="meta">${esc(th.motionNote)}</p>`);
+        }
         parts.push(`<p class="meta">${esc(th.base)}</p>`);
         if (th.contacts.length) parts.push(table(th.contactHead, th.contacts));
       }

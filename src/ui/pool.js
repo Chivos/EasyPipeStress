@@ -19,7 +19,7 @@ export function closePool() {
   prepared.clear(); // la mémoire des tâches de fond est perdue avec elles
 }
 
-function call(slot, shared, set, plan = null) {
+function call(slot, shared, set, plan = null, fetch = false) {
   return new Promise((resolve, reject) => {
     const id = ++nextId;
     const stop = () => {
@@ -40,7 +40,7 @@ function call(slot, shared, set, plan = null) {
     slot.worker.addEventListener('message', done);
     slot.worker.addEventListener('error', fail);
     slot.worker.addEventListener('messageerror', fail);
-    slot.worker.postMessage(plan ? { id, plan, set } : { id, shared, set });
+    slot.worker.postMessage(plan ? { id, plan, set, fetch } : { id, shared, set });
   });
 }
 
@@ -87,6 +87,23 @@ export function prepareSignals(plans, onChange) {
       })
       .catch(() => {});
   }
+}
+
+/**
+ * Accélérogrammes d'un plan (export) : chaque jeu est demandé à la tâche de fond qui le prépare (et
+ * le garde en mémoire), après ce qu'elle a déjà en cours. Rejette si les tâches de fond manquent.
+ * @returns jeux [{ X: { a, dt }, … }]
+ */
+export async function fetchSignals(plan) {
+  const pool = open();
+  const jobs = [];
+  for (let s = 0; s < plan.count; s++) {
+    const slot = pool[s % pool.length];
+    const job = slot.tail.catch(() => {}).then(() => call(slot, null, s, plan, true));
+    slot.tail = job;
+    jobs.push(job);
+  }
+  return Promise.all(jobs);
 }
 
 /** Avancement de la dernière préparation : { done, total }. */
