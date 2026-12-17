@@ -1,20 +1,140 @@
-# RCC-M : suivi de conformité au texte
+# RCC-M, volume C (niveau 2) — vérification des contraintes
 
-Texte de référence : **RCC-M édition 2012, modificatif 2015**, volume C
-(matériels de niveau 2), tuyauteries.
+| | |
+|---|---|
+| Texte suivi | **RCC-M édition 2012, modificatif 2015**, volume C (matériels de niveau 2), tuyauteries : C 3640 (épaisseurs), C 3650 (critères), C 3672, C 3673, C 3680 |
+| Module | [`src/codes/rccm-c.js`](../../src/codes/rccm-c.js) |
+| Relecture | C 3641, C 3642, C 3651 à C 3658, C 3672, C 3673 et C 3680 relus sur le texte, paragraphe par paragraphe (§ 4 ci-dessous) ; C 3643, C 3659 et l'annexe Z I à relire (§ 5) |
+| Particularités | Code par défaut des nouveaux projets ; seul code à situation d'essai (11) et à critères de niveau D (10′), (10″) |
 
-Ce fichier suit, paragraphe par paragraphe, ce que le texte demande et ce que
-fait l'application (module [`src/codes/rccm-c.js`](../src/codes/rccm-c.js)).
-Il ne reproduit pas le code : seules les formules et le sens des exigences sont
-repris. Les paragraphes non encore relus sur le texte sont listés à la fin ;
-tant qu'ils ne le sont pas, l'application y suit la formulation historique de
-la classe 2 (proche de l'ASME III NC-3650).
+Fiche au modèle commun des codes ([README](README.md)) : équations
+appliquées, précisions, choix de l'application, suivi de conformité au texte,
+paragraphes à relire. Elle ne reproduit pas le code : seules les formules et le
+sens des exigences sont repris. Tant qu'un paragraphe n'est pas relu,
+l'application y suit la formulation historique de la classe 2 (proche de
+l'ASME III NC-3650).
 
-États : **conforme** (relu, appliqué tel quel), **hypothèse** (appliqué avec un
-choix à connaître), **non traité** (exigence absente de l'application),
-**à relire** (texte non vu).
+## 1. Équations appliquées
 
-## Paragraphes relus
+Notations du code : D_o diamètre extérieur, t_n épaisseur nominale, Z module
+d'inertie de la section, i indice de contrainte (C 3680), M moment résultant
+√(Mx² + My² + Mz²) à chaque extrémité d'élément, S contrainte admissible du
+matériau (annexe Z I), S_c à la température ambiante et S_h à chaud, P pression
+de calcul. Les contraintes sont calculées avec l'épaisseur nominale ; la
+tolérance de fabrication et la surépaisseur (option du projet) n'interviennent
+que dans la vérification d'épaisseur minimale. Pour rester simple, chaque tube
+porte une seule température T et une seule pression P, utilisées à la fois pour
+la dilatation et comme conditions de calcul du code : P_max de l'inéquation
+(10) est cette même pression.
+
+| Réf. | Niveau | Critère | Formule |
+|---|---|---|---|
+| C 3641.1 (1) | — | Épaisseur minimale d'un tuyau droit (tenue à la pression seule, option du projet désactivée par défaut) | t_m = P·D_o / [2(S + y·P)] + A ≤ t_n·(1 − tol) ; y = 0,4, ou d/(d + D_o) si D_o/t_m < 6 ; A surépaisseur (ici : corrosion) |
+| C 3642 | — | Épaisseur minimale à l'intrados des cintres et coudes | t_m × (K − 0,5)/(K − 1) ≤ t_n·(1 − tol), K = R/rᵢ, rᵢ rayon intérieur du tuyau |
+| (6), C 3652 | 0 | Pression de calcul, poids et autres charges permanentes | S_SL = P·D_o/(4t_n) + 0,75i·M_A/Z ≤ S_h |
+| (7), C 3653.2 a | A | Amplitude de variation des contraintes de dilatation | S_E = i·M_c/Z ≤ S_A = f·(1,25·S_c + 0,25·S_h) |
+| (8), C 3653.2 b | A | Règle alternative à (7) | S_TE = P·D_o/(4t_n) + 0,75i·M_A/Z + i·M_c/Z ≤ S_h + S_A |
+| (10), C 3654 | B | Pression, poids et charges occasionnelles (séisme) | S_a = P_max·D_o/(4t_n) + 0,75i·(M_A + M_B)/Z ≤ 1,2·S_h |
+| (10), C 3655 | C | idem | même inéquation, limite 1,8·S_h |
+| (10), C 3656 | D | idem | même inéquation, limite 2,4·S_h |
+| (10′), C 3656 | D | Moments seuls, si P_max·D_o/(2t_n) ≤ S_h | 0,75i·(M_A + M_B)/Z ≤ 1,9·S_h |
+| (10″), C 3656 | D | Contrainte de pression | P_max·D_o/(2t_n) ≤ 2·S_h |
+| (11), C 3657 | essai | Situation d'essai, si la pression d'essai P_e est saisie | P_e·D_o/(2t_n) ≤ 0,95·S_y, S_y à la température de référence |
+
+## 2. Précisions
+
+0,75i est pris au moins égal à 1 (C 3652). L'inéquation (8) n'est évaluée
+qu'aux points où (7) n'est pas satisfaite : un point est admis si (7) ou (8)
+l'est.
+
+**Non traités.** Inéquation (9) du déplacement d'ancrage non répétitif
+(tassement prévisible des bâtiments) : i·M_D/Z ≤ 3·S_c (C 3653.2 c). Terme de
+pression alternatif P·d²/(D_o² − d²) admis à la place de P·D_o/(4t_n) dans (6),
+(8) et (10) (C 3651 d). Déplacements d'ancrage d'origine sismique, à compter
+dans (7) et (8) s'ils ne le sont pas dans (10). Amincissement garanti des
+cintres, à déduire de t_n (C 3652). Réduction facultative de M_B à sa part
+primaire, τ = √(0,1·ξ) pour un amortissement ξ de 2 à 5 % (C 3654) : M_B est
+pris égal au moment calculé, ce que le code permet et qui est conservatif.
+
+**Moments et module Z (C 3658).** Moment résultant √(Mx² + My² + Mz²) à
+l'extrémité de chaque élément (pour un té, séparément pour chaque branche, au
+nœud de jonction). Module Z = π·r²·t_n (r rayon moyen, t_n épaisseur nominale)
+pour les parties droites, cintrées, coudes, tés et piquages égaux ; pour le
+tronçon réduit d'un té ou d'un piquage réduit, Z = π·r′ₘ²·tₛ avec
+tₛ = min(Tᵣ, i·T_b) (Tᵣ épaisseur du collecteur, T_b du piquage, i indice du
+té). La faculté de prendre le moment du piquage à la surface du collecteur
+quand r′ₘ/r < 0,5 n'est pas utilisée (moment à la jonction, conservatif).
+Coudes : vérification à tous les nœuds du coude, ou aux seules extrémités A et
+B (option de l'onglet Projet).
+
+En niveau 2, seul l'indice de contrainte i intervient ; les indices de
+contraintes primaires B₁, B₂ relèvent du niveau 1 (volume B) et ne sont pas
+utilisés.
+
+**Niveaux sismiques.** Un cas séisme est calculé une fois avec son spectre
+d'entrée ; chaque niveau de critère vérifié (B, C, D) lui applique son propre
+coefficient (réponse linéaire vis-à-vis du spectre) et est vérifié avec ses
+propres admissibles. M_B est la part inertielle du séisme en simple amplitude
+(enveloppe de la réponse spectrale) ; les moments de dilatation n'y entrent
+pas (C 3654).
+
+**Cumul des chargements.** (6) : moment résultant du poids propre M_A et
+pression P ; (7) : amplitude de variation de la dilatation M_c seule, depuis
+l'état froid (déplacements imposés compris) ; (8) : contraintes de (6) et de
+(7) additionnées ; (10) : M_A + M_B, somme des moments résultants, avec M_B
+enveloppe sismique (combinaisons modale et directionnelle) × coefficient du
+niveau. Le volet « Cumul des chargements » de l'onglet Code détaille ces
+cumuls à partir des cas actifs.
+
+Les coefficients d'admissible (S_h pour (6) ; 1,2 / 1,8 / 2,4·S_h pour (10)
+aux niveaux B / C / D ; 1,9 et 2·S_h pour (10′) et (10″) ; 0,95·S_y pour (11))
+sont fixés par le code et ne sont pas paramétrables.
+
+**Niveau D.** Outre (10), le C 3656 demande (10′) quand la contrainte de
+pression est faible et (10″) dans tous les cas. (10′) borne les moments plus
+bas que (10) dès que le terme de pression de (10) est inférieur à 0,5·S_h ; la
+ligne la plus chargée des deux dépend du rapport entre moment et pression.
+S_A ne comporte pas de report de marge f·(S_h − S_L) : cette majoration relève
+de l'ASME B31.1 / B31.3, pas du RCC-M.
+
+Facteur correctif f selon le nombre de cycles équivalents N (tableau du
+C 3653.3) : 1 (N ≤ 7 000), 0,9 (≤ 14 000), 0,8 (≤ 22 000), 0,7 (≤ 45 000),
+0,6 (≤ 100 000), 0,5 au-delà. Quand les amplitudes de température diffèrent,
+N = N_E + Σ rᵢ⁵·Nᵢ avec rᵢ = ΔTᵢ/ΔT_E (C 3653.3 c) : ce cumul est à faire par
+l'utilisateur, qui saisit N. Le code précise que f vaut pour des conditions
+non corrosives ou des matériaux résistant à la corrosion.
+
+M_A est le moment résultant du poids propre, M_B celui du séisme (enveloppe),
+M_c celui de l'amplitude de variation de la dilatation (état froid → état
+chaud, déplacements imposés compris). La somme M_A + M_B des moments résultants
+est conservative.
+
+Les propriétés des matériaux fournies dans la bibliothèque sont indicatives :
+elles sont à remplacer par celles de l'annexe Z I.
+
+## 3. Points vérifiés lors de l'audit de l'implémentation
+
+Points vérifiés et corrigés lors de l'audit :
+
+- formulation par le seul indice i (P·D_o/4t_n, 0,75i ≥ 1, i·M_c/Z) ;
+  pas d'indices B₁/B₂ (classe 1) ;
+- une seule pression P et une seule température T par tube, communes aux
+  équations (6), (7), (8), (10) et à l'épaisseur minimale ;
+- S_A = f(1,25 S_c + 0,25 S_h), sans report de marge (S_h − S_L), propre aux
+  codes B31 ;
+- coefficients des admissibles fixes : S_h (6), 1,2 / 1,8 / 2,4·S_h (10) aux
+  niveaux B / C / D ;
+- SIF des tés calculé avec les dimensions du collecteur et appliqué aux trois
+  branches ; coudes : h, k, i avec l'épaisseur propre du coude ;
+- moments résultants aux extrémités d'élément ; M_A + M_B en somme de
+  résultants (conservatif) ; M_c calculé avec E à froid.
+
+## 4. Suivi de conformité, paragraphe par paragraphe
+
+États (communs aux fiches des codes) : **conforme** (relu, appliqué tel
+quel), **hypothèse** (appliqué avec un choix à connaître), **non traité**
+(exigence absente de l'application), **à relire** (texte non vu).
+
 
 ### C 3641.1 — Tuyau droit sous pression interne
 
@@ -185,7 +305,7 @@ Domaine de la figure : D_o/t_n ≤ 100 (l'application signale les points au-del�
 | (9) Les coudes moulés peuvent être bien plus épais que les tubes ; négliger cette surépaisseur peut fausser le calcul | Une épaisseur propre au coude peut être saisie (h, k, i, raideur et Z) | conforme |
 | Correction de pression de k et i des coudes | Absente de la figure ; proposée en option dans l'application (formule des codes ASME), décochée par défaut | hors code |
 
-## Paragraphes à relire
+## 5. Paragraphes à relire
 
 | Paragraphe | Ce qu'il doit confirmer |
 |---|---|
@@ -193,7 +313,7 @@ Domaine de la figure : D_o/t_n ≤ 100 (l'application signale les points au-del�
 | C 3659 | Liaisons à brides |
 | Annexe Z I | S (tableaux Z I 1.x), coefficient de dilatation (Z I 7.0), E (Z I 8.0), limites d'élasticité des nuances de la bibliothèque |
 
-## Évolutions qui découlent du texte
+## 6. Évolutions qui découlent du texte
 
 Par ordre de priorité proposé :
 
@@ -216,7 +336,7 @@ Par ordre de priorité proposé :
    τ = √(0,1·ξ), pour un amortissement de 2 à 5 % (C 3654).
 8. **P_max** distincte de la pression de calcul pour l'inéquation (10).
 9. **Déplacements d'ancrage sismiques** (voir aussi le point 3 de
-   [QUESTIONS.md](QUESTIONS.md)).
+   [QUESTIONS.md](../QUESTIONS.md)).
 10. **Cycles équivalents** : aide au calcul de N à partir de plusieurs
     amplitudes de température.
 11. **Réactions à froid après relaxation** (C 3673.4, formule (12)) et

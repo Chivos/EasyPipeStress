@@ -1,5 +1,6 @@
 // CODETI 2006 (SNCT), Division 1, partie C, section C3 « Analyse et critères
 // d'acceptation » (devenue C10 dans l'édition 2013).
+// Fiche du code (équations, choix, conformité) : docs/codes/CODETI.md.
 //
 //  C3.3.2    charges permanentes        σ₁ = p·D_o/(4e_f) + 0,75i·M_A/Z ≤ f_chaud
 //  C3.3.3    charges occasionnelles ou exceptionnelles

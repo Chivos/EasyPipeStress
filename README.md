@@ -37,10 +37,10 @@ stresses and its load combinations.
 
 For every code, an optional check of the minimum wall thickness under pressure
 can be enabled in the *Project* tab. New projects start with RCC-M class 2;
-the choice can be changed at any time without re-entering the model. The
-compliance of the RCC-M implementation with the code text is tracked in
-[docs/RCC-M.md](docs/RCC-M.md). The interface and the calculation report are in
-French.
+the choice can be changed at any time without re-entering the model. Each code has
+its own sheet in [docs/codes](docs/codes/README.md) (in French): equations
+applied, choices made and compliance with the code text, paragraph by
+paragraph. The interface and the calculation report are in French.
 
 ### Analyses
 
@@ -181,7 +181,7 @@ src/
   transient.js            time-history seismic analysis (+ background worker)
   ui/                     3D canvas view, panels, results, report, Excel export
 tests/                    analytical validation and non-regression
-docs/                     theory, RCC-M compliance, open questions, validation datasets
+docs/                     theory, code sheets (docs/codes), open questions, validation datasets
 ```
 
 The time-history solver and the accelerograms have their own code map
@@ -239,9 +239,9 @@ ses contraintes admissibles et ses cumuls de chargements.
 
 Pour chaque code, une vérification de l'épaisseur minimale sous pression peut
 être activée dans l'onglet *Projet*. Les nouveaux projets partent du RCC-M
-classe 2 ; le choix se change à tout moment sans ressaisir le modèle. La
-conformité de l'implémentation du RCC-M au texte est suivie dans
-[docs/RCC-M.md](docs/RCC-M.md).
+classe 2 ; le choix se change à tout moment sans ressaisir le modèle. Chaque
+code a sa fiche dans [docs/codes](docs/codes/README.md) : équations appliquées,
+choix faits et conformité au texte du code, paragraphe par paragraphe.
 
 ### Analyses
 
@@ -388,7 +388,7 @@ src/
   transient.js            séisme temporel (+ tâche de fond)
   ui/                     vue 3D canvas, panneaux, résultats, note de calcul, export Excel
 tests/                    validation analytique et non-régression
-docs/                     théorie, conformité RCC-M, questions ouvertes, jeux de validation
+docs/                     théorie, fiches des codes (docs/codes), questions ouvertes, jeux de validation
 ```
 
 Le solveur temporel et les accélérogrammes ont leur propre fiche :
