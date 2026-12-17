@@ -156,7 +156,7 @@ adapté est disponible :
 
 Le texte de référence est fixé : RCC-M édition 2012, modificatif 2015. Les
 paragraphes relus, ceux qui restent à relire et les exigences non traitées sont
-suivis dans [RCC-M.md](RCC-M.md). Restent à décider, une fois les pages
+suivis dans [codes/RCC-M.md](codes/RCC-M.md). Restent à décider, une fois les pages
 manquantes lues :
 
 - inéquation (9), déplacement d'ancrage non répétitif (i·M_D/Z ≤ 3·S_c) : cas
@@ -192,7 +192,7 @@ règle d'épaisseur du code (les cas comparés à PIPESTRESS changeraient).
 Les tés sont forgés, renforcés ou non renforcés. La ligne « Piquages » de la
 figure C 3680.1 (géométrie de la figure C 3680.2) donne des indices distincts
 pour la tuyauterie principale et la tuyauterie raccordée ; les formules sont
-relevées dans [RCC-M.md](RCC-M.md). Type à ajouter.
+relevées dans [codes/RCC-M.md](codes/RCC-M.md). Type à ajouter.
 
 La variante « piquage » du cas « NL-COLLECTEUR » (`BRAN TE=0`, purge DN80 sur
 collecteur DN200) donne les indices retenus par PIPESTRESS : i = 1,5 pour le
@@ -229,7 +229,7 @@ sont utilisées telles quelles. Pistes : une colonne par code, ou un calcul de f
   CODETI.
 - Brides aux extrémités des coudes, coudes à secteurs, tés extrudés, piquages
   forgés : les trois codes (pour le RCC-M, formules relevées dans
-  [RCC-M.md](RCC-M.md)).
+  [codes/RCC-M.md](codes/RCC-M.md)).
 - Épaisseur minimale du CODETI (section C2, texte non disponible).
 - EN 13480-3 : amendements postérieurs à la version 1 (A4:2021, édition 2024) ;
   ASME B31.3 : éditions 2020 et suivantes (facteurs B31J).

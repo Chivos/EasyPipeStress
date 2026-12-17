@@ -1,6 +1,6 @@
 // RCC-M, volume C (matériels de niveau 2) — tuyauteries, C 3650.
 // Texte suivi : édition 2012, modificatif 2015 (C 3641, C 3642, C 3651 à C 3658, C 3672,
-// C 3673 et C 3680 relus sur le texte ; suivi paragraphe par paragraphe dans docs/RCC-M.md). Notations du code :
+// C 3673 et C 3680 relus sur le texte ; suivi paragraphe par paragraphe dans docs/codes/RCC-M.md). Notations du code :
 // D_o diamètre extérieur, t_n épaisseur nominale, i indice de contrainte (C 3680).
 //
 // Inéquations implémentées (coefficients des admissibles fixés par le code) :

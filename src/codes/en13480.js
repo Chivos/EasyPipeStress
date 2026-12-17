@@ -2,6 +2,7 @@
 // des pages « Version 1 (2017-06) ») — « Tuyauteries industrielles métalliques,
 // Partie 3 : conception et calcul », article 12 (analyse et critères
 // d'acceptation) et annexe H. Module contrôlé sur le texte de la norme.
+// Fiche du code (équations, choix, conformité) : docs/codes/EN-13480-3.md.
 //
 //  (12.3.2-1)  charges permanentes        σ₁ = p_c·d_o/(4e_n) + 0,75i·M_A/Z ≤ f_f
 //  (12.3.3-1)  charges occasionnelles ou exceptionnelles

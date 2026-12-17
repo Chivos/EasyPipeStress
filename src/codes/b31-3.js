@@ -3,6 +3,7 @@
 // §302.3.6, §304.1.2, §304.2.1, §319.2.2 (b)(4), §319.4.4, §320 et Appendix D
 // (tableau D300). Les éditions 2020 et suivantes, qui renvoient à l'ASME B31J
 // pour les facteurs, ne sont pas reprises.
+// Fiche du code (équations, choix, conformité) : docs/codes/ASME-B31.3.md.
 //
 //  Charges permanentes (§320.2, éq. 23a à 23d), épaisseur nominale diminuée des
 //  surépaisseurs c (corrosion) si l'option du projet est cochée :
