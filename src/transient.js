@@ -2,8 +2,8 @@
 //
 // Le poids et la dilatation sont calculés par états, comme dans le solveur non linéaire
 // (nonlinear.js). Le séisme, lui, n'est plus une analyse spectrale : la réponse est intégrée
-// dans le temps sous des accélérogrammes artificiels compatibles avec les spectres saisis
-// (fem/accelerogram.js), les supports à contact gardant leur loi réelle — appui simple qui
+// dans le temps sous des jeux d'accélérogrammes, artificiels compatibles avec les spectres saisis
+// (fem/accelerogram.js) ou importés (core/records.js), les supports à contact gardant leur loi réelle — appui simple qui
 // décolle, jeu qui se ferme et se rouvre, support à ressort qui atteint sa fin de course.
 // Sans frottement : comme dans les deux autres solveurs, le frottement n'agit pas en séisme.
 //
@@ -22,15 +22,21 @@
 // Le résultat est la variation maximale de chaque grandeur autour de l'état de départ, sans
 // signe : il se cumule au poids dans les équations du code comme la réponse spectrale.
 //
-// Organisation : prepareTimeHistory construit le modèle réduit (données simples, transmissibles),
-// runSet calcule un jeu d'accélérogrammes (génération, intégration depuis chaque état de départ,
-// maxima), finish dépouille les jeux. Les jeux sont indépendants : l'application les confie à des
-// tâches de fond (ui/pool.js) pour ne pas figer la page ; hors navigateur, ils s'enchaînent.
+// Organisation (détail : docs/ARCHITECTURE-TEMPOREL.md) :
+//  - signalPlan / planSet : accélérogrammes d'un cas sismique, indépendants de la tuyauterie ;
+//  - prepareTimeHistory : modèle réduit (splitSupports, startingGroups, reduceConfiguration,
+//    timeSteps, sharedData), données simples transmissibles à une tâche de fond ;
+//  - runSet : calcul d'un jeu (signaux, intégration depuis chaque état de départ, maxima) ;
+//  - finishTimeHistory : dépouillement des jeux (directionSummary, signedExtremes,
+//    recordedHistory, timeHistoryInfo).
+// Les jeux sont indépendants : l'application les confie à des tâches de fond (ui/pool.js) pour ne
+// pas figer la page ; hors navigateur, ils s'enchaînent.
 
 import { FeSystem } from './fem/system.js';
 import { buildContacts, branch, contactForce, contactStatus, zoneOf } from './fem/contact.js';
 import { reducedBasis, integrate } from './fem/transient.js';
-import { accelerogramSets, usefulBandStart, targetPsd, logFrequencies, PSD } from './fem/accelerogram.js';
+import { accelerogramSets, usefulBandStart, targetPsd, logFrequencies, PSD, recordCheck, groundMotion, averageCheck, correlation, SRP } from './fem/accelerogram.js';
+import { recordsHash } from './core/records.js';
 import { spectrumAt, zpa } from './fem/spectral.js';
 import { spectrumFor, dampingOf, dynamicMesh } from './loads/seismic.js';
 import { pack, unpack } from './loads/common.js';
@@ -45,6 +51,7 @@ export const TRANSIENT = {
   advised: { linear: 4, contacts: 5 }, // en dessous : avertissement
   meanFrom: 7, // à partir de ce nombre de jeux : moyenne des maxima
   duration: 20, // durée d'un accélérogramme (s), dont la moitié de phase forte
+  tail: 3, // accélérogrammes importés : secondes de sol immobile ajoutées après le plus long signal
   stepsPerPeriod: 10, // pas de temps = période de coupure / 10
   contactSteps: 20, // pas fin pendant les chocs = période de contact / 20…
   maxSubsteps: 256, // … sans dépasser ce nombre de pas fins par pas courant
@@ -85,6 +92,8 @@ function resample(acc, steps, dt, scale) {
   const last = acc.a.length - 1;
   for (let i = 0; i <= steps; i++) {
     const x = i * r;
+    // au-delà de la fin du signal (accélérogramme importé plus court que le calcul) : sol immobile
+    if (x > last) break;
     const k = Math.min(last - 1, Math.floor(x));
     const w = Math.min(1, x - k);
     out[i] = ((1 - w) * acc.a[k] + w * acc.a[k + 1]) * scale;
@@ -173,7 +182,7 @@ export function responseExtremes(hist, steps, nr, data, unique, lo, hi) {
  * @returns {{ psdMean, psdMeanAt, psdMin, psdAt, psdSets }} rapports à la densité cible ; null si non contrôlée
  */
 function psdSummary(checks) {
-  const list = checks.filter((c) => c.psd?.ratios);
+  const list = checks.filter((c) => c?.psd?.ratios);
   if (!list.length) return { psdMean: null, psdMeanAt: null, psdMin: null, psdAt: null, psdSets: 0 };
   const { freqs } = list[0].psd;
   let mean = Infinity, at = null;
@@ -183,6 +192,27 @@ function psdSummary(checks) {
   }
   const worst = list.reduce((a, c) => (!a || c.psd.min < a.min ? c.psd : a), null);
   return { psdMean: mean, psdMeanAt: at, psdMin: worst.min, psdAt: worst.fAtMin, psdSets: list.length };
+}
+
+/**
+ * Caractéristiques des signaux d'une direction (SRP 3.7.1) : phase forte la plus courte, plages des
+ * rapports V/A (m/s par g) et AD/V², plus grand déplacement en fin de signal (dérive), durée totale
+ * et fréquence de Nyquist les plus faibles.
+ */
+function motionSummary(motions) {
+  if (!motions.length) return {};
+  const lo = (k) => Math.min(...motions.map((m) => m[k])), hi = (k) => Math.max(...motions.map((m) => m[k]));
+  return {
+    strongMin: lo('strong'),
+    strongMax: hi('strong'),
+    va: [lo('va'), hi('va')],
+    adv2: [lo('adv2'), hi('adv2')],
+    pgv: hi('pgv'),
+    pgd: hi('pgd'),
+    drift: Math.max(...motions.map((m) => Math.abs(m.dEnd))),
+    totalMin: lo('duration'),
+    nyquistMin: lo('nyquist'),
+  };
 }
 
 /** Spectre cible (g) d'une direction, à partir de ses données : (f) → accélération. */
@@ -207,17 +237,30 @@ export function signalPlan(lc, { vertical = 'Z', settings = {}, count = null } =
     if (!sp || !k || !sp.points?.length) continue;
     spectra[d] = { factor: k, points: sp.points.map((q) => [+q[0], +q[1]]) };
   }
-  const dirs = DIRS.filter((d) => spectra[d]);
+  // accélérogrammes importés : directions excitées données par les jeux, spectres servant au contrôle
+  const records = importedRecords(lc);
+  const withSpectrum = DIRS.filter((d) => spectra[d]);
+  const dirs = records ? DIRS.filter((d) => records.some((r) => r[d])) : withSpectrum;
+  if (records && !records.length) throw new Error(`Séisme « ${lc.label} » : aucun accélérogramme importé.`);
   if (!dirs.length) throw new Error(`Séisme « ${lc.label} » : aucun spectre défini.`);
   const cutoff = +lc.cutoff > 0 ? +lc.cutoff : 33;
   const first = (d) => Math.min(...spectra[d].points.map((q) => q[0]).filter((f) => f > 0));
-  const lastF = Math.max(...dirs.map((d) => Math.max(...spectra[d].points.map((q) => q[0]))));
-  const fMin = Math.max(0.1, Math.min(...dirs.map(first)));
+  const lastF = withSpectrum.length ? Math.max(...withSpectrum.map((d) => Math.max(...spectra[d].points.map((q) => q[0])))) : cutoff;
+  const fMin = Math.max(0.1, withSpectrum.length ? Math.min(...withSpectrum.map(first)) : 0.1);
   const fMax = Math.max(cutoff, Math.min(33, lastF));
-  const fKeep = Object.fromEntries(dirs.map((d) => [d, usefulBandStart(targetOf(spectra[d], lc.interp), fMin, fMax)]));
-  const dtGen = TRANSIENT.duration / Math.ceil(TRANSIENT.duration * TRANSIENT.stepsPerPeriod * fMax);
+  const fKeep = Object.fromEntries(withSpectrum.map((d) => [d, usefulBandStart(targetOf(spectra[d], lc.interp), fMin, fMax)]));
+  // bande d'ajustement et de contrôle des signaux : jusqu'à 50 Hz au moins (SRP 3.7.1 (b)), au-delà
+  // de la coupure ; le pas d'intégration reste fixé par la coupure
+  const fFit = Math.max(fMax, SRP.fTop);
+  // durée du calcul : celle des signaux générés, ou du plus long signal importé suivi de quelques
+  // secondes de sol immobile (oscillations libres)
+  const duration = records ? Math.max(...records.map(recordLength)) + TRANSIENT.tail : TRANSIENT.duration;
+  const dtGen = duration / Math.ceil(duration * TRANSIENT.stepsPerPeriod * fMax);
   const damping = { dampingLaw: lc.dampingLaw, damping: lc.damping, dampLow: lc.dampLow, dampHigh: lc.dampHigh, fLow: lc.fLow, fHigh: lc.fHigh };
-  const n = count ?? accelerogramCount(settings);
+  // amortissement auquel les spectres sont donnés, s'il diffère de celui de la tuyauterie (SRP 3.7.1 :
+  // signaux ajustés au spectre à 5 %, structure calculée avec son propre amortissement)
+  const fit = +lc.fitDamping > 0 ? +lc.fitDamping : null;
+  const n = records ? records.length : count ?? accelerogramCount(settings);
   // contrôle de densité spectrale (SRP 3.7.1, annexe B) : de 0,3 Hz (ou du début de la bande utile) à 40 Hz au plus
   // (la moyenne sur ±20 % ne doit pas sortir de la bande des signaux : bornes resserrées d'autant ; au-delà
   // de la zone amplifiée, où le spectre retombe à 1,3 fois l'accélération à période nulle, la réponse ne
@@ -232,17 +275,37 @@ export function signalPlan(lc, { vertical = 'Z', settings = {}, count = null } =
     return fMax;
   };
   const psdBand = Object.fromEntries(
-    dirs.map((d) => [d, [Math.max(PSD.lowest, fKeep[d]) * (1 + PSD.halfBand), Math.min(fMax / (1 + PSD.halfBand), PSD.highest, rigidFrom(d))]]).filter(([, b]) => b[1] > 1.5 * b[0]),
+    withSpectrum.map((d) => [d, [Math.max(PSD.lowest, fKeep[d]) * (1 + PSD.halfBand), Math.min(fMax / (1 + PSD.halfBand), PSD.highest, rigidFrom(d))]]).filter(([, b]) => b[1] > 1.5 * b[0]),
   );
-  return { spectra, dirs, interp: lc.interp, damping, fMin, fMax, fKeep, psdBand, duration: TRANSIENT.duration, dtGen, count: n, key: JSON.stringify([spectra, lc.interp ?? null, damping, fMin, fMax, fKeep, psdBand, dtGen, n]) };
+  // clé : inchangée pour des signaux générés sans amortissement d'ajustement (mêmes signaux qu'avant)
+  const key = JSON.stringify([spectra, lc.interp ?? null, damping, fMin, fMax, fFit, fKeep, psdBand, dtGen, n, ...(fit ? [fit] : []), ...(records ? ['importés', recordsHash(records)] : [])]);
+  return { spectra, dirs, interp: lc.interp, damping, fit, fMin, fMax, fFit, fKeep, psdBand, duration, dtGen, count: n, records, source: records ? 'imported' : 'generated', key };
+}
+
+/** Durée d'un jeu importé (s) : celle de sa plus longue composante. */
+const recordLength = (r) => Math.max(...DIRS.map((d) => (r[d]?.length ?? 1) - 1)) * r.dt;
+
+/** Jeux importés d'un cas sismique (`lc.records`) quand il les utilise, sinon null. */
+export function importedRecords(lc) {
+  if (lc.signals !== 'imported') return null;
+  return (lc.records ?? []).filter((r) => r && +r.dt > 0 && DIRS.some((d) => r[d]?.length > 1));
+}
+
+/** Amortissement auquel les spectres sont comparés : celui d'ajustement s'il est donné, sinon celui du cas. */
+function spectrumDamping(plan) {
+  if (plan.fit) return plan.fit / 100;
+  const damping = plan.damping;
+  return damping.dampingLaw === 'variable' ? (f) => dampingOf(damping, f) : dampingOf(damping, 1);
 }
 
 /** Accélérogrammes du jeu s d'un plan (signalPlan ou données partagées d'un calcul) : mis en mémoire. */
 export function planSet(plan, s) {
   const { spectra, interp, damping, fMin, fMax, fKeep, psdBand = {}, duration, dtGen } = plan;
+  const fFit = plan.fFit ?? fMax;
   const targets = Object.fromEntries(Object.entries(spectra).map(([d, sp]) => [d, targetOf(sp, interp)]));
-  // les spectres sont définis à l'amortissement du cas : les accélérogrammes y sont comparés au même
-  const xiSpec = damping.dampingLaw === 'variable' ? (f) => dampingOf(damping, f) : dampingOf(damping, 1);
+  // les spectres sont définis à l'amortissement du cas (ou à l'amortissement d'ajustement, s'il est
+  // donné) : les accélérogrammes y sont comparés au même
+  const xiSpec = spectrumDamping(plan);
   // densité cible compatible avec chaque spectre (gardée en mémoire : calculée une fois par spectre)
   // (densité cible non établie, spectre non physique : contrôle non fait pour cette direction)
   const psd = Object.fromEntries(
@@ -250,11 +313,42 @@ export function planSet(plan, s) {
       .map(([d, [fLo, fHi]]) => [d, { target: targetPsd(targets[d], { fMin, fMax, xi: xiSpec, key: JSON.stringify([spectra[d], interp ?? null, damping, fMin, fMax]) }), fLo, fHi }])
       .filter(([, p]) => p.target.reliable(p.fLo, p.fHi)),
   );
-  return accelerogramSets({ spectra: targets, count: s + 1, first: s, fMin, fMax, fKeep, xi: xiSpec, duration, dt: dtGen, key: [spectra, interp ?? null, damping], psd })[0];
+  if (plan.records) return recordSet(plan, s, targets, xiSpec, psd);
+  return accelerogramSets({ spectra: targets, count: s + 1, first: s, fMin, fMax: fFit, fKeep, xi: xiSpec, duration, dt: dtGen, key: [spectra, interp ?? null, damping, ...(plan.fit ? [plan.fit] : [])], psd })[0];
+}
+
+/** Jeu importé s : composantes contrôlées par rapport aux spectres du cas (s'ils sont donnés). */
+function recordSet(plan, s, targets, xi, psd) {
+  const r = plan.records[s];
+  const set = {};
+  const present = [];
+  for (const d of plan.dirs) {
+    if (!r[d]?.length) {
+      set[d] = null;
+      continue;
+    }
+    const a = Float64Array.from(r[d]);
+    present.push(d);
+    set[d] = targets[d]
+      ? recordCheck(a, r.dt, { target: targets[d], fMin: plan.fMin, fMax: plan.fFit ?? plan.fMax, fKeep: plan.fKeep[d] ?? plan.fMin, xi, psd: psd[d] ?? null })
+      : { a, dt: r.dt, duration: (a.length - 1) * r.dt, pga: Math.max(...a.map(Math.abs)), check: null, motion: groundMotion(a, r.dt) };
+  }
+  let rho = 0;
+  for (let i = 0; i < present.length; i++) for (let j = i + 1; j < present.length; j++) rho = Math.max(rho, Math.abs(correlation(set[present[i]].a, set[present[j]].a)));
+  set.correlation = rho;
+  set.name = r.name ?? `jeu ${s + 1}`;
+  return set;
 }
 
 /**
- * Modèle réduit d'un cas sismique temporel.
+ * Modèle réduit d'un cas sismique temporel, en cinq étapes :
+ *  1. accélérogrammes (signalPlan) : ne dépendent que du cas sismique ;
+ *  2. supports (splitSupports) : linéaires d'un côté, contacts et leur loi sous séisme de l'autre ;
+ *  3. états de départ (startingGroups) : regroupés par configuration des contacts ;
+ *  4. modèle réduit de chaque configuration (reduceConfiguration) : modes, vecteurs de correction,
+ *     réponses unitaires ;
+ *  5. pas de temps (timeSteps), puis données d'un jeu (sharedData), transmissibles à une tâche de fond.
+ * Le dépouillement des jeux calculés est fait par `finish` (finishTimeHistory).
  * @param ctx       { model, mesh, sys } du calcul en cours
  * @param lc        cas de charge sismique (spectres, coupure, amortissement)
  * @param nonlinear résultat de runNonlinearStatics : contacts et états statiques de départ
@@ -266,165 +360,225 @@ export function planSet(plan, s) {
  */
 export function prepareTimeHistory(ctx, lc, { nonlinear = null, factor = 1, options = {}, record = false } = {}) {
   const { mesh, model } = ctx;
-  // modes de la base réduite au module à froid (défaut) ou à chaud (réglage modalModulus)
-  const dynMesh = dynamicMesh(model, mesh);
-  const shear = ctx.sys.shear;
-  const vertical = DIRS[mesh.up.indexOf(1)];
   const cutoff = +lc.cutoff > 0 ? +lc.cutoff : 33;
-  const maxModes = Math.max(1, +lc.maxModes || 60);
-  const count = options.count ?? accelerogramCount(model.settings);
-  // options.basisCutoff (essais) : modes retenus au-delà de la coupure, sans changer le chargement
-  const basisCutoff = options.basisCutoff ?? cutoff;
+  // 1. spectres cibles (g), directions excitées et accélérogrammes : propres au cas, pas à la tuyauterie ;
+  //    nombre de jeux : celui du projet (ou de l'essai), ou celui des jeux importés
+  const plan = signalPlan(lc, { vertical: DIRS[mesh.up.indexOf(1)], count: options.count ?? accelerogramCount(model.settings) });
+  // 2. supports
+  const sup = splitSupports(mesh);
+  // 3. états statiques de départ
+  const groups = startingGroups(sup, nonlinear);
+  // 4. modèle réduit de chaque configuration de départ. Modes au module à froid (défaut) ou à chaud
+  //    (réglage modalModulus) ; options.basisCutoff (essais) : modes retenus au-delà de la coupure,
+  //    sans changer le chargement
+  const setup = {
+    mesh,
+    dynMesh: dynamicMesh(model, mesh),
+    shear: ctx.sys.shear,
+    dirs: plan.dirs,
+    lc,
+    cutoff,
+    maxModes: Math.max(1, +lc.maxModes || 60),
+    basisCutoff: options.basisCutoff ?? cutoff,
+    options,
+  };
+  const bases = groups.map((g) => reduceConfiguration(setup, sup, g));
+  // système de référence (première configuration) : sert à rendre les grandeurs suivies lisibles
+  const sysRef = bases[0].sys;
+  const L = bases[bases.length - 1].L;
+  // 5. pas de temps, puis données d'un jeu
+  const time = timeSteps(plan, options, bases, sup.contacts);
+  const shared = sharedData({ plan, time, bases, groups, laws: sup.laws, factor, alpha: options.alpha, record, L });
+  const finish = (results) => finishTimeHistory({ results, plan, sup, groups, bases, time, sysRef, L, nonlinear, factor, cutoff });
+  return { key: `${lc.id}|${factor}`, count: plan.count, shared, finish };
+}
 
-  // --- spectres cibles (g), directions excitées et accélérogrammes : propres au cas, pas à la tuyauterie
-  const plan = signalPlan(lc, { vertical, count });
-  const { spectra, dirs } = plan;
-
-  // --- supports : linéaires et dispositifs auto-bloquants d'un côté, contacts de l'autre
+/**
+ * Supports d'un modèle, vus par le solveur temporel :
+ *  - ressorts linéaires (baseSprings), blocages bilatéraux frottants (fixed : contact « fixe » en
+ *    statique, ressort ordinaire ici) et dispositifs auto-bloquants (snubbers) : linéaires ;
+ *  - contacts (appui qui décolle, jeu, fin de course) : loi réelle sous séisme (laws). Un support
+ *    « rigide » est une pénalité numérique (≥ 10¹⁰ N/mm) : un choc y durerait quelques
+ *    microsecondes. Il reçoit la raideur usuelle d'un support rigide (TRANSIENT.contactStiffness).
+ * @returns {{ baseSprings, fixed, snubbers, idx, contacts, stiff, laws, startOf }}
+ *          idx : rang de chaque contact parmi ceux de buildContacts ; startOf(k, d) : point de départ
+ *          du contact k sur sa loi sous séisme, pour un déplacement statique d
+ */
+function splitSupports(mesh) {
   const { contacts: all, baseSprings } = buildContacts(mesh);
-  // un blocage bilatéral frottant est un contact « fixe » en statique : ressort ordinaire ici
   const fixed = all.filter((c) => c.kind === 'fixed').map((c) => ({ node: c.node, rot: false, dir: c.dir, k: c.k[0], support: c.support }));
   const snubbers = mesh.springs.filter((s) => s.dynamicOnly && !s.gapped && !s.bearing && !s.rot);
   const idx = all.map((c, i) => (c.kind === 'fixed' ? -1 : i)).filter((i) => i >= 0);
   const contacts = idx.map((i) => all[i]);
-  const nc = contacts.length;
-  // loi de chaque contact sous séisme. Un support « rigide » est une pénalité numérique (≥ 10¹⁰ N/mm) :
-  // un choc y durerait quelques microsecondes. Il reçoit la raideur usuelle d'un support rigide.
   const stiff = contacts.map((c) => c.k.some((k) => k >= RIGID_T));
   const laws = contacts.map((c) => ({ d1: c.d1, d2: c.d2, k: c.k.map((k) => (k >= RIGID_T ? TRANSIENT.contactStiffness : k)) }));
-  // point de départ sur cette loi : même effort que dans l'état statique (même déplacement si le contact est libre)
+  // point de départ sur la loi sous séisme : même effort que dans l'état statique (même déplacement si le contact est libre)
   const startOf = (k, d) => {
     const z = zoneOf(contacts[k], d);
     const br = branch(laws[k], z);
     return br.k > 0 && br.k !== branch(contacts[k], z).k ? (contactForce(contacts[k], d) - br.f0) / br.k : d;
   };
+  return { baseSprings, fixed, snubbers, idx, contacts, stiff, laws, startOf };
+}
 
-  // --- états statiques de départ : déplacement de chaque contact (l'effort suit de sa loi). Ils
-  // sont regroupés par configuration : mêmes contacts actifs, donc même système de base.
+/**
+ * États statiques de départ (à froid, en service… du solveur non linéaire ; un seul état sans
+ * contact), décrits par le déplacement de chaque contact. Ils sont regroupés par configuration
+ * (mêmes contacts actifs, donc même système de base) ; deux états qui laissent chaque contact au
+ * même point donnent le même calcul et n'en font qu'un.
+ * @returns {Array<{ k0: Float64Array, starts: Array<{ names, d0, state }> }>} k0 : raideur de départ de chaque contact
+ */
+function startingGroups({ contacts, idx, laws, startOf }, nonlinear) {
+  const nc = contacts.length;
   const groups = [];
   const states = nonlinear && nc ? nonlinear.states.map((st, j) => ({ name: st.name, index: j, d0: Float64Array.from(idx, (i, k) => startOf(k, st.contacts[i].d)) })) : [{ name: null, index: 0, d0: new Float64Array(nc) }];
   for (const st of states) {
     const k0 = Float64Array.from(laws, (c, k) => branch(c, zoneOf(c, st.d0[k])).k);
     let g = groups.find((o) => o.k0.every((v, k) => v === k0[k]));
     if (!g) groups.push((g = { k0, starts: [] }));
-    // deux états qui laissent chaque contact au même point donnent le même calcul
     const twin = g.starts.find((o) => o.d0.every((d, k) => Math.abs(d - st.d0[k]) <= 1e-9 * Math.max(1, Math.abs(d))));
     if (twin) twin.names.push(st.name);
     else g.starts.push({ names: st.name ? [st.name] : (nonlinear?.states.map((x) => x.name) ?? []), d0: st.d0, state: st.index });
   }
+  return groups;
+}
 
-  let L = 0;
-  let sysRef = null;
-  const along = (c, v) => v[c.node * 6] * c.dir[0] + v[c.node * 6 + 1] * c.dir[1] + v[c.node * 6 + 2] * c.dir[2];
-  /** Modèle réduit d'une configuration de départ : système de base, base réduite, réponses unitaires. */
-  const reduce = (g) => {
-    // système de base : supports linéaires, auto-bloquants, et contacts dans leur état de départ.
-    // C'est le système réel avant séisme : ses modes portent l'amortissement modal du cas, et tant
-    // qu'aucun contact ne change d'état le calcul est exactement linéaire.
-    const closed = contacts.map((c, k) => ({ node: c.node, rot: false, dir: c.dir, k: g.k0[k], support: c.support })).filter((sp) => sp.k > 0);
-    let sysB;
-    try {
-      sysB = new FeSystem({ ...dynMesh, springs: [...baseSprings, ...fixed, ...snubbers, ...closed] }, { shear, dynamic: true });
-    } catch (err) {
-      throw new Error(`Solveur temporel : la tuyauterie n'est pas retenue dans son état de départ (${g.starts.flatMap((st) => st.names).join(', ') || 'montage'}). ${err.message}`);
-    }
-    sysRef ??= sysB;
-    const modalB = sysB.modal({ maxModes: options.basisModes ?? maxModes, fmax: basisCutoff });
-    const used = modalB.modes.filter((md) => md.freq <= basisCutoff);
-    const mass = modalB.mass;
-    const n = sysB.n;
-    // vecteurs de correction : une charge par direction d'excitation (M·r), une par contact (force unité)
-    const loads = [];
-    for (const d of dirs) {
-      const b = new Float64Array(n);
-      const di = DIRS.indexOf(d);
-      for (let node = 0; node < mesh.nodes.length; node++) b[node * 6 + di] = mass[node * 6 + di];
-      loads.push(b);
-    }
-    for (const c of contacts) {
-      const b = new Float64Array(n);
-      for (let a = 0; a < 3; a++) b[c.node * 6 + a] = c.dir[a];
-      loads.push(b);
-    }
-    // contacts : suite de vecteurs de Ritz, pour représenter la réponse locale aux chocs. Un choc
-    // sur un contact raide est bien plus bref que la période de coupure : la suite est allongée
-    // jusqu'à ce que la base restitue la masse du nœud de contact (limite des hautes fréquences).
-    const nodeMass = contacts.map((c) => c.dir.reduce((sum, x, a) => sum + x * x * mass[c.node * 6 + a], 0));
-    const depths = contacts.map(() => options.depth ?? 1);
-    let basis, psi, periods, completeness;
-    for (;;) {
-      basis = reducedBasis(sysB, used, loads, (k) => (k < dirs.length ? 1 : depths[k - dirs.length]));
-      psi = contacts.map((c) => Float64Array.from(basis.vectors, (v) => along(c, v)));
-      // période de contact : raideur du contact sur la masse qu'il met en jeu dans la base
-      const s2 = psi.map((p) => p.reduce((sum, x) => sum + x * x, 0));
-      periods = laws.map((c, k) => (Math.max(...c.k) > 0 && s2[k] > 0 ? (2 * Math.PI) / Math.sqrt(Math.max(...c.k) * s2[k]) : Infinity));
-      completeness = contacts.map((c, k) => (nodeMass[k] > 0 ? nodeMass[k] * s2[k] : 1));
-      if (options.depth) break;
-      let grown = false;
-      contacts.forEach((c, k) => {
-        if (depths[k] >= TRANSIENT.maxContactVectors || completeness[k] >= TRANSIENT.completeness || 1 / periods[k] <= basisCutoff) return;
-        depths[k]++;
-        grown = true;
-      });
-      if (!grown) break;
-    }
-    const m = basis.vectors.length;
-    const xi = Float64Array.from(basis.omega, (w) => dampingOf(lc, w / (2 * Math.PI)));
-    const gamma = DIRS.map((d, di) => {
-      if (!spectra[d]) return null;
-      return Float64Array.from(basis.vectors, (v) => {
-        let sum = 0;
-        for (let node = 0; node < mesh.nodes.length; node++) sum += mass[node * 6 + di] * v[node * 6 + di];
-        return sum;
-      });
+/** Composante d'un vecteur de déplacement au nœud d'un contact, dans la direction du contact. */
+const along = (c, v) => v[c.node * 6] * c.dir[0] + v[c.node * 6 + 1] * c.dir[1] + v[c.node * 6 + 2] * c.dir[2];
+
+/**
+ * Modèle réduit d'une configuration de départ.
+ *  - système de base : supports linéaires, auto-bloquants, et contacts dans leur état de départ.
+ *    C'est le système réel avant séisme : ses modes portent l'amortissement modal du cas, et tant
+ *    qu'aucun contact ne change d'état le calcul est exactement linéaire ;
+ *  - base réduite : modes jusqu'à la coupure, vecteurs de correction statique (une charge M·r par
+ *    direction excitée, une force unité par contact), et pour chaque contact une suite de vecteurs
+ *    de Ritz allongée jusqu'à restituer la masse du nœud de contact (un choc sur un contact raide
+ *    est bien plus bref que la période de coupure) ;
+ *  - réponses unitaires de chaque vecteur et de l'écart d'effort de chaque contact, compressées.
+ * @param setup { mesh, dynMesh, shear, dirs, lc, cutoff, maxModes, basisCutoff, options }
+ * @param sup   supports (splitSupports)
+ * @param g     configuration de départ (startingGroups)
+ */
+function reduceConfiguration({ mesh, dynMesh, shear, dirs, lc, cutoff, maxModes, basisCutoff, options }, { baseSprings, fixed, snubbers, contacts, laws }, g) {
+  const closed = contacts.map((c, k) => ({ node: c.node, rot: false, dir: c.dir, k: g.k0[k], support: c.support })).filter((sp) => sp.k > 0);
+  let sysB;
+  try {
+    sysB = new FeSystem({ ...dynMesh, springs: [...baseSprings, ...fixed, ...snubbers, ...closed] }, { shear, dynamic: true });
+  } catch (err) {
+    throw new Error(`Solveur temporel : la tuyauterie n'est pas retenue dans son état de départ (${g.starts.flatMap((st) => st.names).join(', ') || 'montage'}). ${err.message}`);
+  }
+  const modalB = sysB.modal({ maxModes: options.basisModes ?? maxModes, fmax: basisCutoff });
+  const used = modalB.modes.filter((md) => md.freq <= basisCutoff);
+  const mass = modalB.mass;
+  const n = sysB.n;
+  // charges des vecteurs de correction : une par direction d'excitation (M·r), une par contact (force unité)
+  const loads = [];
+  for (const d of dirs) {
+    const b = new Float64Array(n);
+    const di = DIRS.indexOf(d);
+    for (let node = 0; node < mesh.nodes.length; node++) b[node * 6 + di] = mass[node * 6 + di];
+    loads.push(b);
+  }
+  for (const c of contacts) {
+    const b = new Float64Array(n);
+    for (let a = 0; a < 3; a++) b[c.node * 6 + a] = c.dir[a];
+    loads.push(b);
+  }
+  // suite de Ritz de chaque contact, allongée tant que la période de contact reste sous la coupure,
+  // que la masse du nœud n'est pas restituée et que le nombre maximal de vecteurs n'est pas atteint
+  const nodeMass = contacts.map((c) => c.dir.reduce((sum, x, a) => sum + x * x * mass[c.node * 6 + a], 0));
+  const depths = contacts.map(() => options.depth ?? 1);
+  let basis, psi, periods, completeness;
+  for (;;) {
+    basis = reducedBasis(sysB, used, loads, (k) => (k < dirs.length ? 1 : depths[k - dirs.length]));
+    psi = contacts.map((c) => Float64Array.from(basis.vectors, (v) => along(c, v)));
+    // période de contact : raideur du contact sur la masse qu'il met en jeu dans la base
+    const s2 = psi.map((p) => p.reduce((sum, x) => sum + x * x, 0));
+    periods = laws.map((c, k) => (Math.max(...c.k) > 0 && s2[k] > 0 ? (2 * Math.PI) / Math.sqrt(Math.max(...c.k) * s2[k]) : Infinity));
+    completeness = contacts.map((c, k) => (nodeMass[k] > 0 ? nodeMass[k] * s2[k] : 1));
+    if (options.depth) break;
+    let grown = false;
+    contacts.forEach((c, k) => {
+      if (depths[k] >= TRANSIENT.maxContactVectors || completeness[k] >= TRANSIENT.completeness || 1 / periods[k] <= basisCutoff) return;
+      depths[k]++;
+      grown = true;
     });
-    // réponses unitaires : de chaque vecteur de la base (déplacements, efforts d'éléments, efforts
-    // sur supports, repères locaux), puis de l'écart d'effort de chaque contact sur son support
-    const zeros = sysB.responses(new Float64Array(n));
-    const rows = basis.vectors.map((v) => pack({ u: v, ...sysB.responses(v) }, sysB));
-    for (const c of contacts) {
-      const supportLoads = new Float64Array(zeros.supportLoads.length);
-      for (let a = 0; a < 3; a++) supportLoads[c.support * 6 + a] = c.dir[a];
-      rows.push(pack({ u: new Float64Array(n), elemForces: zeros.elemForces, supportLoads }, sysB));
-    }
-    L = rows[0].length;
-    const resp = compressResponses(rows, L);
-    const total = modalB.totalMass;
-    const captured = Object.fromEntries(dirs.map((d) => [d, total[DIRS.indexOf(d)] > 0 ? used.reduce((sum, md) => sum + md.effMass[DIRS.indexOf(d)], 0) / total[DIRS.indexOf(d)] : 0]));
-    return { modes: used.length, computed: modalB.modes.length, corrections: m - used.length, f1: used[0]?.freq ?? cutoff, captured, periods, depths, completeness, omega: basis.omega, xi, gamma, psi, resp, vectors: basis.vectors, modal: modalB };
-  };
-  const bases = groups.map(reduce);
+    if (!grown) break;
+  }
+  const m = basis.vectors.length;
+  const xi = Float64Array.from(basis.omega, (w) => dampingOf(lc, w / (2 * Math.PI)));
+  // facteurs de participation de chaque vecteur, par direction excitée
+  const gamma = DIRS.map((d, di) => {
+    if (!dirs.includes(d)) return null;
+    return Float64Array.from(basis.vectors, (v) => {
+      let sum = 0;
+      for (let node = 0; node < mesh.nodes.length; node++) sum += mass[node * 6 + di] * v[node * 6 + di];
+      return sum;
+    });
+  });
+  // réponses unitaires : de chaque vecteur de la base (déplacements, efforts d'éléments, efforts
+  // sur supports, repères locaux), puis de l'écart d'effort de chaque contact sur son support
+  const zeros = sysB.responses(new Float64Array(n));
+  const rows = basis.vectors.map((v) => pack({ u: v, ...sysB.responses(v) }, sysB));
+  for (const c of contacts) {
+    const supportLoads = new Float64Array(zeros.supportLoads.length);
+    for (let a = 0; a < 3; a++) supportLoads[c.support * 6 + a] = c.dir[a];
+    rows.push(pack({ u: new Float64Array(n), elemForces: zeros.elemForces, supportLoads }, sysB));
+  }
+  const L = rows[0].length;
+  const resp = compressResponses(rows, L);
+  const total = modalB.totalMass;
+  const captured = Object.fromEntries(dirs.map((d) => [d, total[DIRS.indexOf(d)] > 0 ? used.reduce((sum, md) => sum + md.effMass[DIRS.indexOf(d)], 0) / total[DIRS.indexOf(d)] : 0]));
+  return { sys: sysB, L, modes: used.length, computed: modalB.modes.length, corrections: m - used.length, f1: used[0]?.freq ?? cutoff, captured, periods, depths, completeness, omega: basis.omega, xi, gamma, psi, resp, vectors: basis.vectors, modal: modalB };
+}
 
-  // --- accélérogrammes (signalPlan) : bande et pas de temps fixés par le cas sismique seul
-  const { fMin, fMax, fKeep, dtGen } = plan;
-  // pas d'intégration : celui des accélérogrammes, ou plus fin (étude de convergence)
-  const steps = Math.round(TRANSIENT.duration / dtGen) * Math.max(1, Math.round((options.stepsPerPeriod ?? TRANSIENT.stepsPerPeriod) / TRANSIENT.stepsPerPeriod));
-  const dt = TRANSIENT.duration / steps;
-  // pas fin des chocs : vingt pas par période de contact, dans la limite de maxSubsteps
+/**
+ * Pas de temps : celui des accélérogrammes (un dixième de la période de coupure), ou plus fin
+ * (options.stepsPerPeriod, étude de convergence) ; pas fin des chocs : vingt pas par période de
+ * contact, dans la limite de TRANSIENT.maxSubsteps.
+ * @returns {{ steps, dt, periods, wanted, substeps }} wanted : pas fins nécessaires (> substeps : chocs mal résolus)
+ */
+function timeSteps(plan, options, bases, contacts) {
+  const steps = Math.round(plan.duration / plan.dtGen) * Math.max(1, Math.round((options.stepsPerPeriod ?? TRANSIENT.stepsPerPeriod) / TRANSIENT.stepsPerPeriod));
+  const dt = plan.duration / steps;
   const periods = contacts.map((c, k) => Math.min(...bases.map((b) => b.periods[k])));
   const wanted = Math.max(1, ...periods.map((T) => Math.ceil((TRANSIENT.contactSteps * dt) / T)));
   const substeps = options.substeps ?? Math.min(TRANSIENT.maxSubsteps, wanted);
+  return { steps, dt, periods, wanted, substeps };
+}
 
-  const shared = {
-    spectra,
+/**
+ * Données d'un jeu pour runSet : données simples (nombres, tableaux typés), transmissibles à une
+ * tâche de fond. Elles portent le plan des accélérogrammes (pour les générer ou les lire) et, par
+ * configuration de départ, le modèle réduit et les états qui en partent.
+ */
+function sharedData({ plan, time, bases, groups, laws, factor, alpha, record, L }) {
+  const { dt, steps, substeps } = time;
+  return {
+    spectra: plan.spectra,
     interp: plan.interp,
     damping: plan.damping,
-    fMin,
-    fMax,
-    fKeep,
+    fMin: plan.fMin,
+    fMax: plan.fMax,
+    fKeep: plan.fKeep,
     psdBand: plan.psdBand,
-    duration: TRANSIENT.duration,
-    dtGen,
+    fFit: plan.fFit,
+    fit: plan.fit,
+    records: plan.records,
+    dirs: plan.dirs,
+    source: plan.source,
+    duration: plan.duration,
+    dtGen: plan.dtGen,
     dt,
     steps,
     scale: factor * G_STD,
     substeps,
-    alpha: options.alpha,
+    alpha,
     responses: L,
     // enregistrement du mouvement du premier jeu : une image toutes les 2 ms environ, plus serrées pendant les chocs
     record,
     frameStride: Math.max(1, Math.round(TRANSIENT.frameStep / dt)),
-    // une entrée par configuration de départ : modèle réduit et états qui en partent
     bases: bases.map((b, j) => ({
       omega: b.omega,
       xi: b.xi,
@@ -437,159 +591,190 @@ export function prepareTimeHistory(ctx, lc, { nonlinear = null, factor = 1, opti
       sign: b.resp.sign,
     })),
   };
+}
 
-  /** Dépouillement des jeux : enveloppe, ou moyenne à partir de sept. `results` nul : calcul en attente. */
-  const finish = (results) => {
-    const pending = !results;
-    const list = results ?? [];
-    const rule = count >= TRANSIENT.meanFrom ? 'mean' : 'max';
-    const comb = new Float64Array(L);
-    for (let k = 0; k < L && list.length; k++) {
-      let v = 0;
-      for (const r of list) v = rule === 'mean' ? v + r.worst[k] / list.length : Math.max(v, r.worst[k]);
-      comb[k] = v;
-    }
-    // analyse modale affichée : celle du calcul, un jeu de modes par configuration de départ (la
-    // tuyauterie avec ses contacts dans leur état statique). Les modes « tous contacts actifs » du
-    // calcul spectral n'interviennent pas ici.
-    const modalSets = bases.map((b, j) => ({ states: groups[j].starts.flatMap((st) => st.names), modal: b.modal }));
-    const modal = modalSets[0].modal;
-    const sum = (f) => list.reduce((s, r) => s + f(r), 0);
-    const starts = groups.flatMap((g) => g.starts);
-    const directions = Object.fromEntries(
-      dirs.map((d) => {
-        const checks = list.map((r) => r.checks[d]);
-        const captured = Math.min(...bases.map((b) => b.captured[d]));
-        // plus grand dépassement du spectre demandé : sur la bande utile, et sur toute la bande contrôlée
-        const top = checks.reduce((a, c) => (!a || c.max > a.max ? c : a), null);
-        const topAll = checks.reduce((a, c) => (!a || c.maxAll > a.maxAll ? c : a), null);
-        // dépassement là où la tuyauterie répond : à partir de la moitié de sa première fréquence propre
-        const from = Math.max(fKeep[d] ?? fMin, 0.5 * Math.min(...bases.map((b) => b.f1)));
-        let pipeMax = 0, pipeAt = null;
-        for (const c of checks) {
-          if (!c.ratios) continue;
-          for (let j = 0; j < c.ratios.length; j++) if (c.freqs[j] >= from * (1 - 1e-6) && c.ratios[j] > pipeMax) (pipeMax = c.ratios[j]), (pipeAt = c.freqs[j]);
-        }
-        return [
-          d,
-          {
-            modes: bases[0].modes,
-            captured,
-            missing: Math.max(0, 1 - captured),
-            zpa: spectra[d].factor * factor * zpa(spectra[d].points),
-            pga: Math.max(0, ...checks.map((c) => c.pga)) * factor,
-            ratioMin: Math.min(...checks.map((c) => c.min)),
-            ratioMax: Math.max(...checks.map((c) => c.max)),
-            ratioMean: sum((r) => r.checks[d].mean) / Math.max(1, list.length),
-            ratioAt: top?.fAtMax ?? null,
-            ratioMaxAll: topAll?.maxAll ?? null,
-            ratioAtAll: topAll?.fAtMaxAll ?? null,
-            ratioRun: Math.max(0, ...checks.map((c) => c.run)),
-            // densité spectrale : plus petit rapport à la densité cible, tous jeux confondus (SRP 3.7.1, annexe B)
-            // (critère : moyenne des jeux, que l'USNRC SRP 3.7.1 admet avec plusieurs jeux — option 2 ;
-            // le pire signal est donné pour information)
-            ...psdSummary(checks),
-            psdBand: plan.psdBand[d] ?? null,
-            ratioMaxPiping: pipeAt != null ? pipeMax : null,
-            ratioAtPiping: pipeAt,
-            pipingFrom: from,
-          },
-        ];
-      }),
-    );
-    // variations extrêmes signées depuis chaque état de départ, dépouillées comme les maxima : elles
-    // donnent le minimum et le maximum réels d'une grandeur totale (état statique + séisme)
-    const startList = groups.flatMap((g, j) => g.starts.map((st, i) => ({ st, j, i })));
-    const extremes = list.length
-      ? startList.map(({ st, j, i }) => {
-          const per = list.map((r) => r.extremes.find((e) => e.base === j && e.start === i));
-          const lo = new Float64Array(L), hi = new Float64Array(L);
-          for (let k = 0; k < L; k++) {
-            let a = 0, b = 0;
-            for (const e of per) {
-              a = rule === 'mean' ? a + e.lo[k] / per.length : Math.min(a, e.lo[k]);
-              b = rule === 'mean' ? b + e.hi[k] / per.length : Math.max(b, e.hi[k]);
-            }
-            lo[k] = a;
-            hi[k] = b;
-          }
-          return { names: st.names, lo: unpack(lo, sysRef), hi: unpack(hi, sysRef) };
-        })
-      : null;
-    // mouvement enregistré (premier jeu, chaque état de départ) : coordonnées de la base dans le
-    // temps, vecteurs de la base et déplacements de l'état de départ, pour rejouer le séisme à l'écran
-    const recorded = list[0]?.history;
-    const history = recorded
-      ? {
-          set: 1,
-          duration: TRANSIENT.duration,
-          contacts: contacts.map((c) => ({ support: c.support, kind: c.kind, dir: [...c.dir] })),
-          runs: recorded.map((h) => {
-            const b = bases[h.base], st = groups[h.base].starts[h.start];
-            const m = b.omega.length, n = sysRef.n;
-            const vectors = new Float32Array(m * n);
-            b.vectors.forEach((v, i) => vectors.set(v, i * n));
-            return { names: st.names, frames: h.frames, stride: h.stride, data: h.data, m, vectors, u0: nonlinear?.displacements?.[st.state] ?? new Float64Array(n) };
-          }),
-        }
-      : null;
-    return {
-      signed: false,
-      ...unpack(comb, sysRef),
-      ...(history ? { history } : {}),
-      ...(extremes ? { extremes } : {}),
-      info: {
-        method: 'timeHistory',
-        pending,
-        cutoff,
-        modesUsed: Math.max(...bases.map((b) => b.modes)),
-        modesComputed: Math.max(...bases.map((b) => b.computed)),
-        corrections: Math.max(...bases.map((b) => b.corrections)),
-        bases: bases.map((b, j) => ({ states: groups[j].starts.flatMap((st) => st.names), modes: b.modes, corrections: b.corrections })),
-        directions,
-        accelerograms: count,
-        rule,
-        duration: TRANSIENT.duration,
-        dt,
-        steps,
-        band: [fMin, fMax],
-        useful: [Math.min(...dirs.map((d) => fKeep[d])), fMax],
-        usefulByDir: { ...fKeep },
-        // première fréquence propre (états de départ) : sous la bande des signaux, ce mode est peu excité
-        f1: Math.min(...bases.map((b) => b.f1)),
-        correlation: Math.max(0, ...list.map((r) => r.correlation)),
-        states: starts.map((st) => st.names),
-        contacts: contacts.map((c, k) => ({
-          support: c.support,
-          kind: c.kind,
-          index: idx[k],
-          period: periods[k],
-          stiffness: Math.max(...laws[k].k),
-          rigid: stiff[k],
-          vectors: Math.max(...bases.map((b) => b.depths[k])),
-          completeness: Math.min(...bases.map((b) => b.completeness[k])),
-          status0: starts.map((st) => contactStatus(c, zoneOf(laws[k], st.d0[k]))),
-          changes: sum((r) => r.changes[k]),
-          maxForce: Math.max(0, ...list.map((r) => r.maxForce[k])),
-        })),
-        tracked: Math.max(...bases.map((b) => b.resp.unique)),
-        responses: L,
-        substeps,
-        resolved: wanted <= substeps,
-        refined: sum((r) => r.refined),
-        fineSteps: sum((r) => r.fineSteps),
-        records: sum((r) => r.records),
-        unconverged: sum((r) => r.unconverged),
-        iterations: sum((r) => r.iterations),
-        // temps de calcul cumulé des jeux (ms) ; menés de front, l'attente réelle est moindre
-        timing: { signals: sum((r) => r.ms?.signals ?? 0), integration: sum((r) => r.ms?.integration ?? 0) },
-        factor,
-      },
-      modal,
-      modalSets,
-    };
+/**
+ * Dépouillement des jeux (sortie de runSet) : maxima combinés (valeur la plus défavorable, ou
+ * moyenne à partir de TRANSIENT.meanFrom jeux), contrôles des accélérogrammes par direction,
+ * variations signées depuis chaque état de départ, mouvement enregistré, informations de calcul.
+ * `results` nul : calcul en attente (réponse nulle, marquée info.pending).
+ */
+function finishTimeHistory({ results, plan, sup, groups, bases, time, sysRef, L, nonlinear, factor, cutoff }) {
+  const list = results ?? [];
+  const rule = plan.count >= TRANSIENT.meanFrom ? 'mean' : 'max';
+  const comb = new Float64Array(L);
+  for (let k = 0; k < L && list.length; k++) {
+    let v = 0;
+    for (const r of list) v = rule === 'mean' ? v + r.worst[k] / list.length : Math.max(v, r.worst[k]);
+    comb[k] = v;
+  }
+  // analyse modale affichée : celle du calcul, un jeu de modes par configuration de départ (la
+  // tuyauterie avec ses contacts dans leur état statique). Les modes « tous contacts actifs » du
+  // calcul spectral n'interviennent pas ici.
+  const modalSets = bases.map((b, j) => ({ states: groups[j].starts.flatMap((st) => st.names), modal: b.modal }));
+  const directions = Object.fromEntries(plan.dirs.map((d) => [d, directionSummary(d, { list, plan, bases, factor })]));
+  const extremes = list.length ? signedExtremes(list, groups, rule, L, sysRef) : null;
+  const history = list[0]?.history ? recordedHistory(list[0].history, { plan, contacts: sup.contacts, bases, groups, sysRef, nonlinear }) : null;
+  return {
+    signed: false,
+    ...unpack(comb, sysRef),
+    ...(history ? { history } : {}),
+    ...(extremes ? { extremes } : {}),
+    info: timeHistoryInfo({ pending: !results, list, plan, sup, groups, bases, time, directions, rule, L, factor, cutoff }),
+    modal: modalSets[0].modal,
+    modalSets,
   };
-  return { key: `${lc.id}|${factor}`, count, shared, finish };
+}
+
+/**
+ * Contrôles des accélérogrammes d'une direction, tous jeux : rapports au spectre demandé (signal
+ * par signal, et spectre moyen des jeux), dépassement là où la tuyauterie répond, densité
+ * spectrale, caractéristiques des signaux. Direction sans spectre (jeux importés) : non contrôlée.
+ */
+function directionSummary(d, { list, plan, bases, factor }) {
+  // signaux de la direction (un par jeu ; un jeu importé peut ne pas l'exciter) et leurs contrôles
+  const motions = list.map((r) => r.motions?.[d]).filter(Boolean);
+  const checks = list.map((r) => r.checks[d]).filter(Boolean);
+  const captured = Math.min(...bases.map((b) => b.captured[d]));
+  const ground = motionSummary(motions);
+  if (!checks.length) return { modes: bases[0].modes, captured, missing: Math.max(0, 1 - captured), zpa: null, pga: Math.max(0, ...motions.map((mo) => mo.pga)) * factor, checked: false, ...ground };
+  const sp = plan.spectra[d];
+  // plus grand dépassement du spectre demandé : sur la bande utile, et sur toute la bande contrôlée
+  const top = checks.reduce((a, c) => (!a || c.max > a.max ? c : a), null);
+  const topAll = checks.reduce((a, c) => (!a || c.maxAll > a.maxAll ? c : a), null);
+  // dépassement là où la tuyauterie répond : à partir de la moitié de sa première fréquence propre
+  const from = Math.max(plan.fKeep[d] ?? plan.fMin, 0.5 * Math.min(...bases.map((b) => b.f1)));
+  let pipeMax = 0, pipeAt = null;
+  for (const c of checks) {
+    if (!c.ratios) continue;
+    for (let j = 0; j < c.ratios.length; j++) if (c.freqs[j] >= from * (1 - 1e-6) && c.ratios[j] > pipeMax) (pipeMax = c.ratios[j]), (pipeAt = c.freqs[j]);
+  }
+  return {
+    modes: bases[0].modes,
+    captured,
+    missing: Math.max(0, 1 - captured),
+    checked: true,
+    zpa: sp.factor * factor * zpa(sp.points),
+    pga: Math.max(0, ...checks.map((c) => c.pga)) * factor,
+    ratioMin: Math.min(...checks.map((c) => c.min)),
+    ratioMax: Math.max(...checks.map((c) => c.max)),
+    ratioMean: checks.reduce((s, c) => s + c.mean, 0) / checks.length,
+    ratioAt: top?.fAtMax ?? null,
+    ratioMaxAll: topAll?.maxAll ?? null,
+    ratioAtAll: topAll?.fAtMaxAll ?? null,
+    ratioRun: Math.max(0, ...checks.map((c) => c.run)),
+    // contrôle prolongé jusqu'à 50 Hz (SRP 3.7.1 (b)) : borne haute atteinte
+    fTop: Math.max(0, ...checks.map((c) => c.fTop ?? c.fMax ?? 0)),
+    // spectre moyen des jeux (SRP 3.7.1, option 2 : critères (c) et (d) sur la moyenne)
+    average: averageCheck(checks, from),
+    ...ground,
+    // densité spectrale (SRP 3.7.1, annexe B) : critère sur la moyenne des jeux (option 2), pire signal pour information
+    ...psdSummary(checks),
+    psdBand: plan.psdBand[d] ?? null,
+    ratioMaxPiping: pipeAt != null ? pipeMax : null,
+    ratioAtPiping: pipeAt,
+    pipingFrom: from,
+  };
+}
+
+/**
+ * Variations extrêmes signées depuis chaque état de départ, dépouillées comme les maxima : elles
+ * donnent le minimum et le maximum réels d'une grandeur totale (état statique + séisme).
+ */
+function signedExtremes(list, groups, rule, L, sysRef) {
+  const startList = groups.flatMap((g, j) => g.starts.map((st, i) => ({ st, j, i })));
+  return startList.map(({ st, j, i }) => {
+    const per = list.map((r) => r.extremes.find((e) => e.base === j && e.start === i));
+    const lo = new Float64Array(L), hi = new Float64Array(L);
+    for (let k = 0; k < L; k++) {
+      let a = 0, b = 0;
+      for (const e of per) {
+        a = rule === 'mean' ? a + e.lo[k] / per.length : Math.min(a, e.lo[k]);
+        b = rule === 'mean' ? b + e.hi[k] / per.length : Math.max(b, e.hi[k]);
+      }
+      lo[k] = a;
+      hi[k] = b;
+    }
+    return { names: st.names, lo: unpack(lo, sysRef), hi: unpack(hi, sysRef) };
+  });
+}
+
+/**
+ * Mouvement enregistré (premier jeu, chaque état de départ) : coordonnées de la base dans le temps,
+ * vecteurs de la base et déplacements de l'état de départ, pour rejouer le séisme à l'écran.
+ */
+function recordedHistory(recorded, { plan, contacts, bases, groups, sysRef, nonlinear }) {
+  return {
+    set: 1,
+    duration: plan.duration,
+    contacts: contacts.map((c) => ({ support: c.support, kind: c.kind, dir: [...c.dir] })),
+    runs: recorded.map((h) => {
+      const b = bases[h.base], st = groups[h.base].starts[h.start];
+      const m = b.omega.length, n = sysRef.n;
+      const vectors = new Float32Array(m * n);
+      b.vectors.forEach((v, i) => vectors.set(v, i * n));
+      return { names: st.names, frames: h.frames, stride: h.stride, data: h.data, m, vectors, u0: nonlinear?.displacements?.[st.state] ?? new Float64Array(n) };
+    }),
+  };
+}
+
+/** Informations du calcul temporel (`info` de la réponse) : affichées dans la carte du calcul et la note. */
+function timeHistoryInfo({ pending, list, plan, sup, groups, bases, time, directions, rule, L, factor, cutoff }) {
+  const { contacts, idx, laws, stiff } = sup;
+  const sum = (f) => list.reduce((s, r) => s + f(r), 0);
+  const starts = groups.flatMap((g) => g.starts);
+  const fKeep = plan.fKeep;
+  return {
+    method: 'timeHistory',
+    pending,
+    cutoff,
+    modesUsed: Math.max(...bases.map((b) => b.modes)),
+    modesComputed: Math.max(...bases.map((b) => b.computed)),
+    corrections: Math.max(...bases.map((b) => b.corrections)),
+    bases: bases.map((b, j) => ({ states: groups[j].starts.flatMap((st) => st.names), modes: b.modes, corrections: b.corrections })),
+    directions,
+    accelerograms: plan.count,
+    rule,
+    duration: plan.duration,
+    source: plan.source,
+    names: plan.records ? plan.records.map((r, i) => r.name ?? `jeu ${i + 1}`) : null,
+    fitDamping: plan.fit,
+    dt: time.dt,
+    steps: time.steps,
+    // bande des signaux (ajustement et contrôle, jusqu'à 50 Hz au moins) et bande utile
+    band: [plan.fMin, plan.fFit],
+    useful: [Math.min(...plan.dirs.filter((d) => fKeep[d] != null).map((d) => fKeep[d])), plan.fFit],
+    usefulByDir: { ...fKeep },
+    // première fréquence propre (états de départ) : sous la bande des signaux, ce mode est peu excité
+    f1: Math.min(...bases.map((b) => b.f1)),
+    correlation: Math.max(0, ...list.map((r) => r.correlation)),
+    states: starts.map((st) => st.names),
+    contacts: contacts.map((c, k) => ({
+      support: c.support,
+      kind: c.kind,
+      index: idx[k],
+      period: time.periods[k],
+      stiffness: Math.max(...laws[k].k),
+      rigid: stiff[k],
+      vectors: Math.max(...bases.map((b) => b.depths[k])),
+      completeness: Math.min(...bases.map((b) => b.completeness[k])),
+      status0: starts.map((st) => contactStatus(c, zoneOf(laws[k], st.d0[k]))),
+      changes: sum((r) => r.changes[k]),
+      maxForce: Math.max(0, ...list.map((r) => r.maxForce[k])),
+    })),
+    tracked: Math.max(...bases.map((b) => b.resp.unique)),
+    responses: L,
+    substeps: time.substeps,
+    resolved: time.wanted <= time.substeps,
+    refined: sum((r) => r.refined),
+    fineSteps: sum((r) => r.fineSteps),
+    records: sum((r) => r.records),
+    unconverged: sum((r) => r.unconverged),
+    iterations: sum((r) => r.iterations),
+    // temps de calcul cumulé des jeux (ms) ; menés de front, l'attente réelle est moindre
+    timing: { signals: sum((r) => r.ms?.signals ?? 0), integration: sum((r) => r.ms?.integration ?? 0) },
+    factor,
+  };
 }
 
 /**
@@ -698,11 +883,15 @@ export function runSet(shared, s) {
     });
   });
   out.checks = Object.fromEntries(
-    Object.keys(spectra).map((d) => {
-      const c = set[d].check;
-      return [d, { min: c.min, max: c.max, mean: c.mean, fAtMax: c.fAtMax, maxAll: c.maxAll, fAtMaxAll: c.fAtMaxAll, run: c.run, attempts: c.attempts, pga: set[d].pga, freqs: c.freqs, ratios: c.ratios, psd: c.psd ?? null }];
-    }),
+    Object.keys(spectra)
+      .filter((d) => set[d]?.check)
+      .map((d) => {
+        const c = set[d].check;
+        return [d, { min: c.min, max: c.max, mean: c.mean, fAtMax: c.fAtMax, maxAll: c.maxAll, fAtMaxAll: c.fAtMaxAll, run: c.run, attempts: c.attempts, pga: set[d].pga, freqs: c.freqs, ratios: c.ratios, ext: c.ext ?? null, fTop: c.fTop ?? null, fMax: c.fMax, psd: c.psd ?? null }];
+      }),
   );
+  // caractéristiques des signaux (vitesse, déplacement, phase forte…), contrôlés ou non
+  out.motions = Object.fromEntries(DIRS.filter((d) => set[d]).map((d) => [d, set[d].motion ?? groundMotion(set[d].a, set[d].dt)]));
   out.correlation = set.correlation;
   // temps passé (ms) : accélérogrammes (nul s'ils étaient en mémoire), intégration et dépouillement
   out.ms = { signals: t1 - t0, integration: clock() - t1 };

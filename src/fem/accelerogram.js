@@ -18,6 +18,11 @@
 //    qu'il paraît évitable ;
 //  - composantes d'un même jeu tirées indépendamment, corrélation contrôlée (≤ 0,16).
 // Les tirages sont pseudo-aléatoires à graine fixe : un même modèle redonne les mêmes signaux.
+//
+// Contrôles (USNRC SRP 3.7.1 rév. 4, voir le bloc SRP plus bas) : minimum prolongé jusqu'à 50 Hz
+// (extendCheck), densité spectrale de puissance (targetPsd, psdCheck), caractéristiques des signaux
+// (groundMotion), spectre moyen des jeux (averageCheck) ; un signal importé reçoit les mêmes
+// contrôles (recordCheck). Seuils et provenance : docs/THEORIE.md § 8.1.2.
 
 /** Générateur pseudo-aléatoire à graine (mulberry32) : nombres uniformes sur [0, 1[. */
 export function prng(seed) {
@@ -224,104 +229,140 @@ export function generateAccelerogram(options) {
   return best;
 }
 
-/** Un tirage : phases aléatoires, ajustement des amplitudes, mise à l'échelle, écrêtage. */
+/**
+ * Un tirage, en quatre étapes :
+ *  1. grille (harmonicGrid) : harmoniques de la transformée de Fourier, enveloppe, fréquences de contrôle ;
+ *  2. ajustement (fitSpectrum) : phases aléatoires, amplitudes corrigées par itérations, meilleur signal gardé ;
+ *  3. écrêtage des pics isolés (clipPeaks), puis remise à l'échelle ;
+ *  4. contrôle final (finalCheck) : rapports au spectre, densité, prolongement jusqu'à 50 Hz, caractéristiques.
+ */
 function drawAccelerogram({ target, fMin, fMax, fKeep = fMin, xi = 0.05, duration = 20, dt, seed = 1, psd = null, iterations = psd ? PSD.iterationsWith : 20, clip = 1.1 }) {
+  const g = harmonicGrid({ target, fMin, fMax, fKeep, duration, dt });
+  const rand = prng(seed);
+  for (let k = g.k0; k <= g.k1; k++) g.phase[k] = 2 * Math.PI * rand();
+  const best = fitSpectrum(g, { xi, psd, iterations, rand });
+  const out = best.a;
+  for (let i = 0; i < g.nT; i++) out[i] *= best.q.scale;
+  const { q, got } = clipPeaks(g, out, best.q, best.got, { level: clip * target(g.hi), clip, xi });
+  const check = finalCheck(g, out, q, got, { fMin, iterations: best.it });
+  // contrôle de densité sur le signal final (après écrêtage)
+  if (psd) check.psd = psdCheck(out, dt, psd.target, psd.fLo, psd.fHi);
+  // minimum contrôlé jusqu'à 50 Hz (SRP 3.7.1 (b)), au-delà de la bande d'ajustement ; sans effet sur le signal
+  extendCheck(check, out, dt, target, xi);
+  let pga = 0;
+  for (let i = 0; i < g.nT; i++) if (Math.abs(out[i]) > pga) pga = Math.abs(out[i]);
+  return { a: out, dt, duration, pga, check, motion: groundMotion(out, dt) };
+}
+
+/**
+ * Grille d'un tirage : nT instants, n raies (puissance de 2) de pas df ; harmoniques k0…k1, un peu
+ * en deçà de fMin (elles alimentent la réponse aux premières fréquences contrôlées) et en deçà de la
+ * fréquence de Nyquist ; amplitudes de départ égales à la cible ; enveloppe d'intensité ; fréquences
+ * de contrôle (100 par décade, ajustement et contrôle sur la même grille) et début de la bande utile.
+ */
+function harmonicGrid({ target, fMin, fMax, fKeep, duration, dt }) {
   const nT = Math.round(duration / dt) + 1;
   let n = 1;
   while (n < nT) n <<= 1;
   const df = 1 / (n * dt);
   const hi = Math.min(fMax, 0.4 / dt); // en deçà de la fréquence de Nyquist
-  // harmoniques un peu en deçà de fMin : elles alimentent la réponse aux premières fréquences contrôlées
   const k0 = Math.max(1, Math.ceil((LOW_EDGE * fMin) / df)), k1 = Math.min(n / 2 - 1, Math.floor(hi / df));
-  const rand = prng(seed);
-  const phase = new Float64Array(n / 2);
   const amp = new Float64Array(n / 2);
   for (let k = k0; k <= k1; k++) amp[k] = target(k * df);
   const env = Float64Array.from({ length: nT }, (_, i) => intensityEnvelope(i * dt, duration));
-  // ajustement et contrôle sur la même grille : 100 fréquences par décade
   const ctrl = logFrequencies(fMin, hi, MATCH.perDecade);
   const want = Float64Array.from(ctrl, (f) => target(f));
   const logCtrl = Float64Array.from(ctrl, Math.log);
-  const re = new Float64Array(n), im = new Float64Array(n);
-  const a = new Float64Array(nT);
-  const synth = () => {
-    re.fill(0);
-    im.fill(0);
-    for (let k = k0; k <= k1; k++) {
-      const x = amp[k] * Math.cos(phase[k]), y = amp[k] * Math.sin(phase[k]);
-      re[k] = x;
-      im[k] = y;
-      re[n - k] = x;
-      im[n - k] = -y;
-    }
-    fft(re, im, true);
-    for (let i = 0; i < nT; i++) a[i] = re[i] * env[i];
-    baseline(a, dt);
-  };
-  for (let k = k0; k <= k1; k++) phase[k] = 2 * Math.PI * rand();
   const nc = ctrl.length;
   // bande utile : à partir de fKeep (deux fréquences de contrôle au moins)
   let jKeep = 0;
   while (jKeep < nc - 2 && ctrl[jKeep] < fKeep * (1 - 1e-9)) jKeep++;
-  const ratio = new Float64Array(nc);
-  /**
-   * Rapports spectre du signal / cible, et facteur d'échelle qui fait envelopper la cible : minimum
-   * et fenêtre glissante sur toute la bande, moyenne et maximum sur la bande utile.
-   */
-  const assess = (got) => {
-    let min = Infinity, max = 0, mean = 0, jMax = jKeep, maxAll = 0, jAll = 0;
-    for (let j = 0; j < nc; j++) {
-      const r = got[j] / want[j];
-      ratio[j] = r;
-      if (r < min) min = r;
-      if (r > maxAll) {
-        maxAll = r;
-        jAll = j;
-      }
-      if (j < jKeep) continue;
-      mean += r;
-      if (r > max) {
-        max = r;
-        jMax = j;
-      }
+  return { nT, n, df, dt, hi, k0, k1, amp, phase: new Float64Array(n / 2), env, ctrl, want, logCtrl, nc, jKeep, ratio: new Float64Array(nc), re: new Float64Array(n), im: new Float64Array(n), a: new Float64Array(nT) };
+}
+
+/** Signal de la grille (dans g.a) : somme des harmoniques (transformée inverse), enveloppe, correction de dérive. */
+function synthesize(g) {
+  const { n, nT, k0, k1, amp, phase, re, im, env, a, dt } = g;
+  re.fill(0);
+  im.fill(0);
+  for (let k = k0; k <= k1; k++) {
+    const x = amp[k] * Math.cos(phase[k]), y = amp[k] * Math.sin(phase[k]);
+    re[k] = x;
+    im[k] = y;
+    re[n - k] = x;
+    im[n - k] = -y;
+  }
+  fft(re, im, true);
+  for (let i = 0; i < nT; i++) a[i] = re[i] * env[i];
+  baseline(a, dt);
+}
+
+/**
+ * Rapports spectre du signal / cible (dans g.ratio), et facteur d'échelle qui fait envelopper la
+ * cible : minimum et fenêtre glissante sur toute la bande, moyenne et maximum sur la bande utile.
+ * @returns {{ scale, min, max, mean, fAtMax, maxAll, fAtMaxAll }} rapports une fois l'échelle appliquée
+ */
+function assess(g, got) {
+  const { nc, want, ratio, jKeep, ctrl } = g;
+  let min = Infinity, max = 0, mean = 0, jMax = jKeep, maxAll = 0, jAll = 0;
+  for (let j = 0; j < nc; j++) {
+    const r = got[j] / want[j];
+    ratio[j] = r;
+    if (r < min) min = r;
+    if (r > maxAll) {
+      maxAll = r;
+      jAll = j;
     }
-    mean /= nc - jKeep;
-    // plus petit des maxima pris sur `window` fréquences consécutives : il doit atteindre la cible
-    const W = Math.min(MATCH.window, nc);
-    let low = Infinity;
-    for (let j = 0; j + W <= nc; j++) {
-      let top = 0;
-      for (let k = j; k < j + W; k++) if (ratio[k] > top) top = ratio[k];
-      if (top < low) low = top;
+    if (j < jKeep) continue;
+    mean += r;
+    if (r > max) {
+      max = r;
+      jMax = j;
     }
-    const scale = Math.max(MATCH.meanRatio / mean, MATCH.minRatio / min, (1 + 1e-12) / low);
-    return { scale, min: min * scale, max: max * scale, mean: mean * scale, fAtMax: ctrl[jMax], maxAll: maxAll * scale, fAtMaxAll: ctrl[jAll] };
-  };
-  // la correction itérative n'est pas monotone : le meilleur signal rencontré est gardé. Meilleur :
-  // sous le dépassement visé, celui dont le spectre est en moyenne le plus près de la cible (le moins
-  // majoré une fois les critères de minimum tenus) ; au-dessus, celui qui dépasse le moins
+  }
+  mean /= nc - jKeep;
+  // plus petit des maxima pris sur `window` fréquences consécutives : il doit atteindre la cible
+  const W = Math.min(MATCH.window, nc);
+  let low = Infinity;
+  for (let j = 0; j + W <= nc; j++) {
+    let top = 0;
+    for (let k = j; k < j + W; k++) if (ratio[k] > top) top = ratio[k];
+    if (top < low) low = top;
+  }
+  const scale = Math.max(MATCH.meanRatio / mean, MATCH.minRatio / min, (1 + 1e-12) / low);
+  return { scale, min: min * scale, max: max * scale, mean: mean * scale, fAtMax: ctrl[jMax], maxAll: maxAll * scale, fAtMaxAll: ctrl[jAll] };
+}
+
+/**
+ * Ajustement itératif des amplitudes au spectre cible (et, si `psd`, des phases aux creux de densité).
+ * La correction n'est pas monotone : le meilleur signal rencontré est gardé. Meilleur : d'abord le
+ * plus petit dépassement au-delà de la valeur visée (le spectre de réponse prime), puis le plus
+ * petit manque de densité sous 70 % de la cible (la densité départage), puis le spectre le plus près
+ * de la cible en moyenne (le moins majoré une fois les critères de minimum tenus).
+ * @returns {{ q, a, got, it }} q : rapports (assess) ; a : signal avant mise à l'échelle ; got : son spectre
+ */
+function fitSpectrum(g, { xi, psd, iterations, rand }) {
+  const { ctrl, want, k0, k1, amp, dt, a } = g;
   // contrôle de densité (facultatif) : rapport minimal de la densité du signal à la densité cible,
-  // sur la bande psd.fLo–psd.fHi ; il entre dans le choix du meilleur signal
+  // sur la bande psd.fLo–psd.fHi
   const pFreq = psd ? logFrequencies(psd.fLo, psd.fHi, PSD.perDecade) : null;
-  const pLog = pFreq ? Float64Array.from(pFreq, Math.log) : null;
   let pRatio = null;
   const psdMin = (sig, scale) => {
     pRatio = psdProfile(sig, dt, psd.target, pFreq, scale).ratios;
     return Math.min(...pRatio);
   };
-  // le spectre de réponse prime (critère principal) ; la densité départage ensuite (contrôle secondaire)
   const rsDefect = (x) => Math.max(0, x.max - MATCH.maxRatio);
   const psdDefect = (x) => (psd ? Math.max(0, PSD.ratio - x.psdMin) : 0);
   const better = (x, y) => {
-    const a = rsDefect(x), b = rsDefect(y);
-    if (Math.abs(a - b) > 0.02) return a < b;
+    const p = rsDefect(x), r = rsDefect(y);
+    if (Math.abs(p - r) > 0.02) return p < r;
     const c = psdDefect(x), d = psdDefect(y);
     if (c !== d) return c < d;
-    return a !== b ? a < b : x.mean < y.mean;
+    return p !== r ? p < r : x.mean < y.mean;
   };
   let best = null;
   for (let it = 0; it <= iterations; it++) {
-    synth();
+    synthesize(g);
     const got = responseSpectrum(a, dt, ctrl, xi);
     if (it === 0) {
       // première mise à l'échelle globale
@@ -331,41 +372,55 @@ function drawAccelerogram({ target, fMin, fMax, fKeep = fMin, xi = 0.05, duratio
       for (let k = k0; k <= k1; k++) amp[k] *= s;
       continue;
     }
-    const q = assess(got);
+    const q = assess(g, got);
     if (psd) q.psdMin = psdMin(a, q.scale);
     if (!best || better(q, best.q)) best = { q, a: Float64Array.from(a), got: Float64Array.from(got), it };
     if ((q.max <= MATCH.goodEnough && q.mean <= MATCH.closeEnough && (!psd || q.psdMin >= PSD.ratio + 0.05)) || it === iterations) break;
-    // correction des amplitudes par le rapport cible / obtenu, interpolé en log f, bornée par itération
-    let j = 0;
-    for (let k = k0; k <= k1; k++) {
-      const lf = Math.log(k * df);
-      while (j < ctrl.length - 2 && logCtrl[j + 1] < lf) j++;
-      const w = Math.min(1, Math.max(0, (lf - logCtrl[j]) / (logCtrl[j + 1] - logCtrl[j])));
-      const r = (1 - w) * (want[j] / got[j]) + w * (want[j + 1] / got[j + 1]);
-      amp[k] *= Math.min(3, Math.max(1 / 3, r));
-    }
-    // creux de densité : un creux vient du tirage des phases (énergie qui tombe hors de la phase forte),
-    // pas des amplitudes, réglées sur le spectre de réponse. Les phases des raies de la bande en creux
-    // (±20 % autour de la fréquence) sont donc tirées à nouveau ; les amplitudes ne changent pas.
-    if (psd) {
-      const redo = new Uint8Array(k1 + 1);
-      pRatio.forEach((r, j) => {
-        if (r >= PSD.redraw) return;
-        const a0 = Math.max(k0, Math.ceil(((1 - PSD.halfBand) * pFreq[j]) / df)), a1 = Math.min(k1, Math.floor(((1 + PSD.halfBand) * pFreq[j]) / df));
-        for (let k = a0; k <= a1; k++) redo[k] = 1;
-      });
-      for (let k = k0; k <= k1; k++) if (redo[k]) phase[k] = 2 * Math.PI * rand();
-    }
+    correctAmplitudes(g, got);
+    if (psd) redrawPsdGaps(g, pRatio, pFreq, rand);
   }
-  let { q, got } = best;
-  const out = best.a;
-  for (let i = 0; i < nT; i++) out[i] *= q.scale;
-  // Écrêtage : quelques pics isolés fixent l'accélération maximale du signal, donc son spectre aux
-  // hautes fréquences, où la cible vaut l'accélération à période nulle. Ils sont ramenés à
-  // `clip` fois cette valeur, puis le signal est remis à l'échelle sur les critères d'enveloppe.
-  const zpaTarget = target(hi);
+  return best;
+}
+
+/** Correction des amplitudes par le rapport cible / obtenu, interpolé en log f, bornée à ×3 par itération. */
+function correctAmplitudes(g, got) {
+  const { k0, k1, df, logCtrl, ctrl, want, amp } = g;
+  let j = 0;
+  for (let k = k0; k <= k1; k++) {
+    const lf = Math.log(k * df);
+    while (j < ctrl.length - 2 && logCtrl[j + 1] < lf) j++;
+    const w = Math.min(1, Math.max(0, (lf - logCtrl[j]) / (logCtrl[j + 1] - logCtrl[j])));
+    const r = (1 - w) * (want[j] / got[j]) + w * (want[j + 1] / got[j + 1]);
+    amp[k] *= Math.min(3, Math.max(1 / 3, r));
+  }
+}
+
+/**
+ * Creux de densité : un creux vient du tirage des phases (énergie qui tombe hors de la phase forte),
+ * pas des amplitudes, réglées sur le spectre de réponse. Les phases des raies de la bande en creux
+ * (±20 % autour de la fréquence) sont donc tirées à nouveau ; les amplitudes ne changent pas.
+ */
+function redrawPsdGaps(g, pRatio, pFreq, rand) {
+  const { k0, k1, df, phase } = g;
+  const redo = new Uint8Array(k1 + 1);
+  pRatio.forEach((r, j) => {
+    if (r >= PSD.redraw) return;
+    const a0 = Math.max(k0, Math.ceil(((1 - PSD.halfBand) * pFreq[j]) / df)), a1 = Math.min(k1, Math.floor(((1 + PSD.halfBand) * pFreq[j]) / df));
+    for (let k = a0; k <= a1; k++) redo[k] = 1;
+  });
+  for (let k = k0; k <= k1; k++) if (redo[k]) phase[k] = 2 * Math.PI * rand();
+}
+
+/**
+ * Écrêtage : quelques pics isolés fixent l'accélération maximale du signal, donc son spectre aux
+ * hautes fréquences, où la cible vaut l'accélération à période nulle. Ils sont ramenés à `level`
+ * (`clip` fois cette valeur), puis le signal est remis à l'échelle sur les critères d'enveloppe
+ * (quatre passes au plus). `out` est modifié en place.
+ * @returns {{ q, got }} rapports et spectre après écrêtage (inchangés s'il n'y a rien à écrêter)
+ */
+function clipPeaks(g, out, q, got, { level, clip, xi }) {
+  const { nT, dt, ctrl } = g;
   for (let pass = 0; clip > 0 && pass < 4; pass++) {
-    const level = clip * zpaTarget;
     let cut = 0;
     for (let i = 0; i < nT; i++) {
       if (out[i] > level) {
@@ -378,25 +433,185 @@ function drawAccelerogram({ target, fMin, fMax, fKeep = fMin, xi = 0.05, duratio
     }
     if (!cut) break;
     got = responseSpectrum(out, dt, ctrl, xi);
-    q = assess(got);
+    q = assess(g, got);
     for (let i = 0; i < nT; i++) out[i] *= q.scale;
     for (let j = 0; j < ctrl.length; j++) got[j] *= q.scale;
     q.scale = 1;
   }
-  let pga = 0, below = 0, run = 0, cur = 0;
-  for (let i = 0; i < nT; i++) if (Math.abs(out[i]) > pga) pga = Math.abs(out[i]);
+  return { q, got };
+}
+
+/**
+ * Contrôle du signal final sur la grille d'ajustement : rapports au spectre cible à chaque fréquence
+ * (pour juger le dépassement là où la structure répond), fréquences sous la cible et plus longue
+ * suite de fréquences sous la cible.
+ */
+function finalCheck(g, out, q, got, { fMin, iterations }) {
+  const { nc, want, ctrl, hi, jKeep } = g;
+  let below = 0, run = 0, cur = 0;
   for (let j = 0; j < nc; j++) {
     cur = (got[j] / want[j]) * q.scale < 1 - 1e-9 ? cur + 1 : 0;
     if (cur) below++;
     if (cur > run) run = cur;
   }
-  // rapport à chaque fréquence de contrôle : permet de juger le dépassement là où la structure répond
   const freqs = Float32Array.from(ctrl);
-  const ratios = Float32Array.from(got, (g, j) => (g / want[j]) * q.scale);
-  const check = { min: q.min, max: q.max, mean: q.mean, fAtMax: q.fAtMax, maxAll: q.maxAll, fAtMaxAll: q.fAtMaxAll, below, run, points: nc, fMin, fMax: hi, fKeep: ctrl[jKeep], iterations: best.it, attempts: 1, freqs, ratios };
-  // contrôle de densité sur le signal final (après écrêtage)
-  if (psd) check.psd = psdCheck(out, dt, psd.target, psd.fLo, psd.fHi);
-  return { a: out, dt, duration, pga, check };
+  const ratios = Float32Array.from(got, (v, j) => (v / want[j]) * q.scale);
+  return { min: q.min, max: q.max, mean: q.mean, fAtMax: q.fAtMax, maxAll: q.maxAll, fAtMaxAll: q.fAtMaxAll, below, run, points: nc, fMin, fMax: hi, fKeep: ctrl[jKeep], iterations, attempts: 1, freqs, ratios };
+}
+
+// --------------------------------------------------------------------------------------------
+// Exigences de l'USNRC SRP 3.7.1 rév. 4 (§ II.1.B, option 1 approche 2, et option 2) reprises ici :
+//  (a) fréquence de Nyquist d'au moins 50 Hz, durée totale d'au moins 20 s ;
+//  (b) spectre calculé sur 100 fréquences par décade de 0,1 Hz à 50 Hz ;
+//  (c) jamais plus de 10 % sous la cible, au plus 9 fréquences de suite sous elle ;
+//  (d) au plus 30 % au-dessus dans la bande d'intérêt, et pas de manque d'énergie (densité) ;
+//  phase forte (5 à 75 % de l'intensité d'Arias) de 6 s au moins ; rapports V/A et AD/V² à comparer
+//  aux valeurs caractéristiques des séismes de contrôle (RG 1.208, annexe D) ; pas de dérive de la
+//  ligne de base. Avec plusieurs jeux (option 2), (c) et (d) peuvent porter sur le spectre moyen.
+// --------------------------------------------------------------------------------------------
+export const SRP = { fTop: 50, minNyquist: 50, minDuration: 20, minStrong: 6 };
+
+/** Fréquences prolongeant une grille géométrique (même pas) au-delà de sa dernière fréquence, jusqu'à 50 Hz. */
+export function extensionGrid(grid) {
+  const n = grid.length;
+  if (n < 2) return new Float64Array(0);
+  const r = grid[n - 1] / grid[n - 2];
+  const out = [];
+  for (let f = grid[n - 1] * r; f <= SRP.fTop * (1 + 1e-9); f *= r) out.push(f);
+  return Float64Array.from(out);
+}
+
+/**
+ * Minimum du spectre prolongé jusqu'à 50 Hz (SRP 3.7.1 (b), (c)). Au-delà de la coupure, la
+ * tuyauterie répond de façon quasi statique : le rapport n'y entre que dans le minimum et dans la
+ * plus longue suite de fréquences sous la cible, pas dans le dépassement. check.min, run, below et
+ * points sont mis à jour ; check.ext = { freqs, ratios, min }.
+ */
+export function extendCheck(check, a, dt, target, xi) {
+  const freqs = extensionGrid(check.freqs);
+  if (!freqs.length) return check;
+  const got = responseSpectrum(a, dt, freqs, xi);
+  const ratios = Float32Array.from(got, (g, j) => g / target(freqs[j]));
+  let min = Infinity;
+  for (const r of ratios) min = Math.min(min, r);
+  check.ext = { freqs: Float32Array.from(freqs), ratios, min };
+  check.min = Math.min(check.min, min);
+  // plus longue suite sous la cible, sur la grille complète
+  let run = 0, cur = 0, below = 0;
+  for (const r of [...check.ratios, ...ratios]) {
+    cur = r < 1 - 1e-6 ? cur + 1 : 0;
+    if (cur) below++;
+    if (cur > run) run = cur;
+  }
+  check.run = run;
+  check.below = below;
+  check.points = check.ratios.length + ratios.length;
+  check.fTop = freqs[freqs.length - 1];
+  return check;
+}
+
+/**
+ * Caractéristiques d'un accélérogramme (g) : accélération, vitesse et déplacement maximaux (PGA en g,
+ * PGV en m/s, PGD en m, intégration par trapèzes), rapports V/A (m/s par g) et AD/V² (sans unité),
+ * phase forte de 5 à 75 % de l'intensité d'Arias (début, fin, durée, s), déplacement et vitesse en fin
+ * de signal (dérive de la ligne de base), durée totale et fréquence de Nyquist.
+ */
+export function groundMotion(a, dt) {
+  const g = 9.80665;
+  let v = 0, d = 0, pga = 0, pgv = 0, pgd = 0, ia = 0;
+  const n = a.length;
+  const cum = new Float64Array(n);
+  for (let i = 0; i < n; i++) pga = Math.max(pga, Math.abs(a[i]));
+  for (let i = 1; i < n; i++) {
+    const vn = v + 0.5 * dt * g * (a[i - 1] + a[i]);
+    d += 0.5 * dt * (v + vn);
+    v = vn;
+    if (Math.abs(v) > pgv) pgv = Math.abs(v);
+    if (Math.abs(d) > pgd) pgd = Math.abs(d);
+    ia += 0.5 * dt * (a[i - 1] * a[i - 1] + a[i] * a[i]);
+    cum[i] = ia;
+  }
+  const at = (p) => {
+    const x = p * ia;
+    let i = 1;
+    while (i < n - 1 && cum[i] < x) i++;
+    return (i - 1 + (cum[i] > cum[i - 1] ? (x - cum[i - 1]) / (cum[i] - cum[i - 1]) : 0)) * dt;
+  };
+  const t5 = ia > 0 ? at(0.05) : 0, t75 = ia > 0 ? at(0.75) : 0;
+  return { pga, pgv, pgd, va: pga > 0 ? pgv / pga : 0, adv2: pgv > 0 ? (pga * g * pgd) / (pgv * pgv) : 0, t5, t75, strong: t75 - t5, dEnd: d, vEnd: v, duration: (n - 1) * dt, nyquist: 1 / (2 * dt) };
+}
+
+/**
+ * Contrôle d'un accélérogramme donné (importé) par rapport au spectre cible, sur la même grille que
+ * les signaux générés : 100 fréquences par décade de fMin à fMax, prolongée jusqu'à 50 Hz.
+ * @param a      accélération (g) ; dt pas de temps (s)
+ * @param target fonction f (Hz) → accélération spectrale cible (g) ; xi amortissement (nombre ou fonction)
+ * @param fKeep  début de la bande utile ; psd contrôle de densité { target, fLo, fHi } ou null
+ * @returns même forme que generateAccelerogram : { a, dt, duration, pga, check, motion }
+ */
+export function recordCheck(a, dt, { target, fMin, fMax, fKeep = fMin, xi = 0.05, psd = null }) {
+  const ctrl = logFrequencies(fMin, fMax, MATCH.perDecade);
+  const got = responseSpectrum(a, dt, ctrl, xi);
+  const ratios = Float32Array.from(got, (g, j) => g / target(ctrl[j]));
+  const nc = ctrl.length;
+  let jKeep = 0;
+  while (jKeep < nc - 2 && ctrl[jKeep] < fKeep * (1 - 1e-9)) jKeep++;
+  let min = Infinity, max = 0, mean = 0, jMax = jKeep, maxAll = 0, jAll = 0;
+  for (let j = 0; j < nc; j++) {
+    const r = ratios[j];
+    min = Math.min(min, r);
+    if (r > maxAll) (maxAll = r), (jAll = j);
+    if (j < jKeep) continue;
+    mean += r / (nc - jKeep);
+    if (r > max) (max = r), (jMax = j);
+  }
+  const check = { min, max, mean, fAtMax: ctrl[jMax], maxAll, fAtMaxAll: ctrl[jAll], below: 0, run: 0, points: nc, fMin, fMax, fKeep: ctrl[jKeep], iterations: 0, attempts: 0, freqs: Float32Array.from(ctrl), ratios };
+  extendCheck(check, a, dt, target, xi);
+  if (!check.ext) {
+    let run = 0, cur = 0;
+    for (const r of ratios) {
+      cur = r < 1 - 1e-6 ? cur + 1 : 0;
+      if (cur) check.below++;
+      run = Math.max(run, cur);
+    }
+    check.run = run;
+  }
+  if (psd) check.psd = psdCheck(a, dt, psd.target, psd.fLo, psd.fHi);
+  let pga = 0;
+  for (const x of a) pga = Math.max(pga, Math.abs(x));
+  return { a, dt, duration: (a.length - 1) * dt, pga, check, motion: groundMotion(a, dt) };
+}
+
+/**
+ * Spectre moyen d'un jeu de signaux d'une direction (SRP 3.7.1, option 2 : avec plusieurs jeux, les
+ * critères (c) et (d) peuvent porter sur la moyenne) : rapports moyens fréquence par fréquence.
+ * @param checks contrôles des signaux (même grille) ; from début du dépassement compté (bande utile)
+ * @returns {{ min, run, max, fAtMax, mean, ext }} ou null si les grilles diffèrent
+ */
+export function averageCheck(checks, from = 0) {
+  const list = checks.filter((c) => c?.ratios);
+  if (!list.length) return null;
+  const n = list[0].ratios.length, ne = list[0].ext?.ratios.length ?? 0;
+  if (list.some((c) => c.ratios.length !== n || (c.ext?.ratios.length ?? 0) !== ne)) return null;
+  const avg = new Float64Array(n + ne);
+  for (const c of list) {
+    for (let j = 0; j < n; j++) avg[j] += c.ratios[j] / list.length;
+    for (let j = 0; j < ne; j++) avg[n + j] += c.ext.ratios[j] / list.length;
+  }
+  const freqs = [...list[0].freqs, ...(list[0].ext?.freqs ?? [])];
+  let min = Infinity, run = 0, cur = 0, max = 0, fAtMax = null, mean = 0, nm = 0;
+  for (let j = 0; j < avg.length; j++) {
+    min = Math.min(min, avg[j]);
+    cur = avg[j] < 1 - 1e-6 ? cur + 1 : 0;
+    run = Math.max(run, cur);
+    // dépassement et moyenne : bande utile, jusqu'à la coupure (pas dans le prolongement à 50 Hz)
+    if (j < n && freqs[j] >= from * (1 - 1e-6)) {
+      mean += avg[j];
+      nm++;
+      if (avg[j] > max) (max = avg[j]), (fAtMax = freqs[j]);
+    }
+  }
+  return { min, run, max, fAtMax, mean: nm ? mean / nm : null, sets: list.length };
 }
 
 /** Correction de dérive : terme linéaire retiré pour annuler la vitesse et le déplacement finaux. */

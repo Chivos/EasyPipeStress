@@ -165,7 +165,8 @@ test('accélérogrammes indépendants de la tuyauterie : mêmes signaux quand on
   const m = example('dn150', (mm) => (mm.settings.solver = 'transient'));
   const lc = m.loadCases.find((c) => c.type === 'seismic');
   const plan = signalPlan(lc, { vertical: 'Z', settings: m.settings });
-  assert.deepEqual([plan.fMin, plan.fMax, plan.count], [0.5, 33, 5]);
+  // bande des signaux jusqu'à 50 Hz (SRP 3.7.1 (b)), pas de temps fixé par la coupure (33 Hz)
+  assert.deepEqual([plan.fMin, plan.fMax, plan.fFit, plan.count], [0.5, 33, 50, 5]);
   assert.deepEqual(plan.fKeep, { X: 0.5, Y: 0.5, Z: 0.5 });
   // tuyauterie modifiée : support retiré, tube rallongé — même plan, mêmes signaux
   const m2 = example('dn150', (mm) => {
@@ -179,7 +180,7 @@ test('accélérogrammes indépendants de la tuyauterie : mêmes signaux quand on
   // le calcul utilise exactement ce plan (même bande, même pas, mêmes signaux)
   for (const mm of [m, m2]) {
     const i = runAnalysis(mm).cases.find((c) => c.id === 'S1-C').info;
-    assert.deepEqual(i.band, [plan.fMin, plan.fMax]);
+    assert.deepEqual(i.band, [plan.fMin, plan.fFit]);
     assert.deepEqual(i.usefulByDir, plan.fKeep);
   }
   const a = planSet(plan, 1), b = planSet(plan2, 1);
@@ -352,8 +353,8 @@ test('modèle linéaire : le calcul temporel recoupe le calcul spectral', () => 
   for (const d of ['X', 'Y', 'Z']) assert.ok(i.directions[d].ratioMin >= 0.9 - 1e-9 && i.directions[d].pga >= 0.95 * i.directions[d].zpa);
   // compatibilité : pas de plage sous le spectre ; dépassement limité à 30 % (sans avertissement), jugé sur
   // la bande utile, déduite du spectre seul : ce spectre est suivable dès sa première fréquence
-  assert.deepEqual(i.band, [0.5, 33]);
-  assert.deepEqual(i.useful, [0.5, 33]);
+  assert.deepEqual(i.band, [0.5, 50]);
+  assert.deepEqual(i.useful, [0.5, 50]);
   assert.deepEqual(i.usefulByDir, { X: 0.5, Y: 0.5, Z: 0.5 });
   for (const d of ['X', 'Y', 'Z']) {
     const v = i.directions[d];
