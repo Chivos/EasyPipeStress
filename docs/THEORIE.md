@@ -126,6 +126,38 @@ de ×10, la souplesse du robinet devient négligeable devant celle du reste de l
 ligne). Le corps du robinet n'est pas vérifié au titre du code (il relève de
 la qualification du fabricant) ; les extrémités des tubes raccordés le sont.
 
+**Centre de gravité excentré (réglage avancé).** Un actionneur, un volant ou un
+chapeau décalé de l'axe porte le centre de gravité hors de l'axe du robinet.
+Trois champs, affichés à la demande dans le tableau des robinets :
+
+| Champ | Sens |
+|---|---|
+| Excentr. e (mm) | distance de l'axe du robinet au centre de gravité, mesurée au milieu du robinet ; vide = robinet centré |
+| Angle θ (°) | direction du centre de gravité autour de l'axe : 0° vers le haut, 90° horizontal, 180° vers le bas, sens positif autour de l'axe De → À (règle de la main droite). Robinet d'axe vertical : 0° vers +X (vers +Y si son axe est X) |
+| Masse exc. (kg) | part de la masse placée au centre de gravité (actionneur seul, par exemple) ; vide = toute la masse |
+
+La direction est d = cos θ·y + sin θ·z, où y et z sont les axes locaux de
+l'élément : x selon l'axe De → À, y projection de la verticale sur le plan de
+section (+X, ou +Y pour un axe selon X, quand l'axe est vertical), z = x × y. Le
+corps est alors coupé en deux moitiés au milieu du robinet, d'où part un bras
+rigide perpendiculaire à l'axe, de longueur e, jusqu'à un nœud placé au centre
+de gravité. Le bras n'a ni masse, ni pression, ni vérification de code ; sa
+raideur est celle du robinet (facteur × tube raccordé). La masse excentrée est
+concentrée au bout du bras, le reste de la masse et le fluide restent répartis
+sur le corps. C'est la modélisation usuelle des logiciels de tuyauterie
+(élément rigide jusqu'au centre de gravité de l'actionneur). Elle donne :
+- en poids propre, le moment m·g·e de la masse excentrée (torsion de la ligne
+  pour une tige horizontale, aucun moment supplémentaire pour une tige
+  verticale) ;
+- en dynamique, l'inertie de rotation m·e² de cette masse autour de l'axe, et
+  le couplage entre flexion et torsion de la ligne.
+
+Hors de ce réglage, les masses restent concentrées en translation, sans inertie
+de rotation propre (§ 8.7 et QUESTIONS § 13 bis). Le centre de gravité est pris
+au milieu du robinet dans le sens de l'axe : un décalage axial n'est pas
+représenté. Un robinet sans excentrement donne exactement le même maillage
+qu'auparavant.
+
 ### 1.6 Supports
 
 Chaque support est un ensemble de ressorts linéaires orientés (translation ou
@@ -715,8 +747,9 @@ Les points en attente d'une décision ou d'un texte de code sont suivis dans
   fréquences réelles sont plus basses d'environ ½·(1 − Eh/Ec), soit 5 % à
   300 °C.
 - Masses concentrées en translation, sans inertie de rotation (§ 3.1) : pas de
-  mode de torsion propre d'un tube, inertie des actionneurs de robinets non
-  représentée.
+  mode de torsion propre d'un tube. L'inertie d'un actionneur de robinet décalé
+  de l'axe est représentée par le réglage avancé du robinet (centre de gravité
+  excentré, § 1.5), pas autrement.
 - Réponse rigide (Gupta) : la fréquence f_ZPA de la formule f₂ = (f₁ + 2·f_ZPA)/3
   est prise égale à la fréquence de coupure saisie ; la coupure doit donc être la
   fréquence où le spectre rejoint l'accélération à période nulle.

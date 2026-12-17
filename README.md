@@ -108,7 +108,8 @@ combined spectrally:
 - **Geometry**: quick entry of pipes by DX/DY/DZ from a node, bends inserted
   automatically at changes of direction (radius from ASME B16.9 or entered),
   tees (forged, fabricated reinforced or not, or imposed SIF), concentric and
-  eccentric reducers, valves and rigid in-line equipment, point masses.
+  eccentric reducers, valves and rigid in-line equipment (optionally with an
+  off-axis centre of gravity: actuator, handwheel), point masses.
   Standard pipe sizes from ASME B36.10M / B36.19M. Tools to split a pipe or to
   turn it into a reducer or a valve.
 - **Supports**: anchors and restraints (guides, axial stops, vertical
@@ -130,7 +131,7 @@ Hovgaard problem (Code_Aster SSLL101 and SDLX02), NUREG/CR-1677 problems 1, 2
 and 5, NUREG/CR-6645 BM3 line, ASME B31.3 Appendix S example 2, thin elbow
 modes (SDLL14).
 
-`npm test` runs 208 automated tests:
+`npm test` runs 211 automated tests:
 
 - **Linear solver** against analytical solutions (cantilever, restrained
   thermal force, free expansion, natural frequencies, flat-spectrum
@@ -312,7 +313,8 @@ d'être cumulée spectralement :
   insérés automatiquement aux changements de direction (rayon ASME B16.9 ou
   saisi), tés (forgé, de fabrication renforcé ou non, ou SIF imposé),
   réductions concentriques et excentriques, robinets et équipements rigides en
-  ligne, masses ponctuelles. Sections normalisées ASME B36.10M / B36.19M.
+  ligne (centre de gravité excentré en option : actionneur, volant), masses
+  ponctuelles. Sections normalisées ASME B36.10M / B36.19M.
   Outils pour diviser un tube ou le transformer en réduction ou en robinet.
 - **Supports** : points fixes et blocages (guides, butées axiales, appuis
   verticaux bilatéraux, blocages personnalisés, déplacements imposés de
@@ -335,7 +337,7 @@ auto-bloquants) et cas de validation publiés : problème de Hovgaard
 du NUREG/CR-6645, exemple 2 de l'annexe S de l'ASME B31.3, modes d'un coude
 mince (SDLL14).
 
-`npm test` exécute 208 tests automatiques :
+`npm test` exécute 211 tests automatiques :
 
 - **Solveur linéaire** : solutions analytiques (console, effort thermique
   bridé, dilatation libre, fréquences propres, oscillateur sous spectre plat,

@@ -210,8 +210,8 @@ export class Viewer {
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     const prims = []; // primitives 3D triées par profondeur (peintre)
-    const valveShape = (pa, pb, od, color) => {
-      if (solid) prims.push(...this.valvePrims(pa, pb, od, color, mesh.up));
+    const valveShape = (pa, pb, od, color, stem = true) => {
+      if (solid) prims.push(...this.valvePrims(pa, pb, od, color, mesh.up, stem));
       else drawValve(ctx, this.toScreen(pa), this.toScreen(pb), color, 9);
     };
     const arcs = this.bendArcs(mesh);
@@ -314,14 +314,32 @@ export class Viewer {
         }
       }
     }
+    // robinet excentré (components/valve.js) : corps en deux moitiés, dessiné d'un seul tenant,
+    // et bras rigide jusqu'au centre de gravité, dessiné comme une tige terminée par un disque
+    const secondHalf = new Map(); // nœud milieu → seconde moitié du corps
+    for (const e of mesh.elements) if (e.valve?.part === 'body') secondHalf.set(e.n1, e);
+    const ends = (e) => (ghost ? deformedPoints(e, P, disp.u, amp, 1) : Object.assign([P[e.n1], P[e.n2]], { mags: [0, 0] }));
     mesh.elements.forEach((e, ie) => {
       if (e.kind !== 'valve') return;
-      if (!ghost) {
-        valveShape(P[e.n1], P[e.n2], e.sec.od, hlColor(e) ? C.sel : colors?.[ie] ?? C.valve);
+      const part = e.valve?.part;
+      const color = (mags) => (ghost ? (useDisp ? disp.colorOf((mags[0] + mags[1]) / 2 / disp.colorMax) : C.valve) : hlColor(e) ? C.sel : colors?.[ie] ?? C.valve);
+      if (part === 'arm') {
+        const pts = ends(e);
+        const od = e.sec.od;
+        const draw = (c) => drawValveArm(c, this.toScreen(pts[0]), this.toScreen(pts[1]), color(pts.mags), solid ? Math.max(2, 0.18 * od * pxPerMm) : 2.5, solid ? Math.max(5, 0.4 * od * pxPerMm) : 6);
+        if (solid) prims.push({ depth: Math.min(this.toScreen(pts[0])[2], this.toScreen(pts[1])[2]) - 0.1 * od, draw });
+        else draw(ctx);
         return;
       }
-      const pts = deformedPoints(e, P, disp.u, amp, 1);
-      valveShape(pts[0], pts[1], e.sec.od, useDisp ? disp.colorOf((pts.mags[0] + pts.mags[1]) / 2 / disp.colorMax) : C.valve);
+      if (part === 'body') {
+        const second = secondHalf.get(e.n2);
+        if (!second) return; // seconde moitié : dessinée avec la première
+        const p1 = ends(e), p2 = ends(second);
+        valveShape(p1[0], p2[1], e.sec.od, color([p1.mags[0], p2.mags[1]]), false); // tige : le bras
+        return;
+      }
+      const pts = ends(e);
+      valveShape(pts[0], pts[1], e.sec.od, color(pts.mags));
     });
     // Supports : flèches dont la pointe touche la paroi du tube, une par sens
     // bloqué (blocage bilatéral = deux flèches opposées) ; blocage axial =
@@ -568,6 +586,7 @@ export class Viewer {
 
     // Masses ponctuelles
     for (const pm of mesh.pointMasses) {
+      if (pm.valveCg) continue; // centre de gravité d'un robinet excentré : dessiné avec le robinet
       const s = S[pm.node];
       const r = solid ? Math.max(4, 0.3 * odAtNode(pm.node) * pxPerMm) : Math.max(4, Math.min(11, 3 + 2 * Math.log10(pm.m * 1000 + 1)));
       ctx.fillStyle = '#2e86c1';
@@ -1135,7 +1154,7 @@ export class Viewer {
    * solide de révolution facetté, chaque facette étant ombrée d'après sa
    * normale (même éclairage que les tubes) et triée en profondeur avec eux.
    */
-  valvePrims(pa, pb, od, color, up) {
+  valvePrims(pa, pb, od, color, up, stem = true) {
     const axis = vec.sub(pb, pa);
     const L = vec.norm(axis);
     const u = L > 0 ? vec.scale(axis, 1 / L) : [1, 0, 0];
@@ -1209,7 +1228,8 @@ export class Viewer {
         },
       });
     }
-    // tige et volant
+    // tige et volant (robinet excentré : remplacés par le bras jusqu'au centre de gravité)
+    if (!stem) return prims;
     const mid = vec.add(pa, vec.scale(axis, 0.5));
     const stemTop = vec.add(mid, vec.scale(e1, 1.5 * od));
     const wheel = Array.from({ length: 28 }, (_, k) => {
@@ -1698,6 +1718,24 @@ function convexHull(points) {
 }
 
 /** Symbole de robinet : deux triangles opposés par la pointe, au milieu de l'élément. */
+/** Bras d'un robinet excentré : tige du milieu du robinet au centre de gravité, disque au bout. */
+function drawValveArm(ctx, a, g, color, w, r) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = w;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(a[0], a[1]);
+  ctx.lineTo(g[0], g[1]);
+  ctx.stroke();
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(g[0], g[1], r, 0, 2 * Math.PI);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+}
+
 function drawValve(ctx, a, b, color, w) {
   const dx = b[0] - a[0];
   const dy = b[1] - a[1];
