@@ -302,10 +302,12 @@ SSLL106, les modes de flexion et de traction concordent avec la référence,
 mais le mode de torsion du tuyau (157 Hz) n'existe pas. Pour une tuyauterie,
 l'inertie de torsion du tube est faible et ces modes sont hors de la bande
 sismique ; elle compte davantage pour les robinets à gros actionneur décalé de
-l'axe, aujourd'hui représentés par une masse ponctuelle.
+l'axe. Ce cas est traité depuis décembre 2026 par le réglage avancé des robinets
+(centre de gravité excentré : bras rigide et masse au centre de gravité,
+THEORIE § 1.5), qui en donne le moment de poids et l'inertie m·e².
 
-- **Question** : ajouter l'inertie de rotation (tube, et robinets avec
-  excentricité de l'actionneur) ?
+- **Question** : ajouter l'inertie de rotation propre des masses (torsion du
+  tube, inertie d'un actionneur autour de son propre centre de gravité) ?
 - **Enjeu** : les fréquences et réponses sismiques de tous les modèles
   bougeraient un peu ; à faire en option, ou avec comparaison sur les exemples.
 

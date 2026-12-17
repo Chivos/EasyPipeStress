@@ -352,8 +352,24 @@ export function componentTable(app, type, { emptyText } = {}) {
   const m = app.state.model;
   const rows = m.components.filter((c) => c.type === type);
   const sel = app.state.selected;
-  return editableTable({
-    columns: type === 'bend' ? bendColumns(def.fields, m) : def.fields,
+  // réglages avancés du composant (robinet : centre de gravité excentré) : à la demande, comme
+  // pour les supports, et d'office dès qu'une ligne en utilise un
+  let toggle = null;
+  let columns = type === 'bend' ? bendColumns(def.fields, m) : def.fields;
+  if (def.advanced?.length) {
+    const adv = (app.state.quick.adv ??= {});
+    const forced = rows.some((c) => def.advanced.some((f) => c[f.key] != null && String(c[f.key]).trim() !== ''));
+    const open = forced || adv[type] === true;
+    toggle = h(
+      'label',
+      { class: `check${forced ? ' muted' : ''}`, title: forced ? 'Affichés parce qu’une ligne les utilise' : 'Afficher les colonnes des réglages avancés' },
+      h('input', { type: 'checkbox', checked: open, disabled: forced, onchange: (e) => app.setUi(() => (adv[type] = e.target.checked)) }),
+      ` réglages avancés (${def.advancedLabel ?? def.advanced.map((f) => f.label.toLowerCase()).join(', ')})`,
+    );
+    if (open) columns = [...columns.slice(0, -1), ...def.advanced, columns[columns.length - 1]];
+  }
+  const table = editableTable({
+    columns,
     rows,
     model: m,
     focusPrefix: type,
@@ -419,6 +435,7 @@ export function componentTable(app, type, { emptyText } = {}) {
           ]
         : [],
   });
+  return toggle ? h('div', {}, toggle, table) : table;
 }
 
 /**
@@ -774,7 +791,7 @@ function geometryPanel(app) {
     ),
     section(
       'Robinets',
-      help('Élément rigide entre deux nœuds : longueur (DX, DY, DZ), masse totale répartie, raideur égale à « Rigidité » × celle du tube de raccordement (10 recommandé). Matériau, température et pression repris du tube raccordé ; pas de vérification de contraintes sur le corps du robinet.'),
+      help('Élément rigide entre deux nœuds : longueur (DX, DY, DZ), masse totale répartie, raideur égale à « Rigidité » × celle du tube de raccordement (10 recommandé). Matériau, température et pression repris du tube raccordé ; pas de vérification de contraintes sur le corps du robinet. Réglages avancés : centre de gravité excentré (actionneur, volant décalés de l’axe), relié au milieu du robinet par un bras rigide sans masse ; toute la masse ou la part indiquée y est placée.'),
       componentTable(app, 'valve'),
     ),
     section('Coudes', help('Un coude se place au sommet de deux tubes. Ses nœuds A (début), M (milieu), B (fin) peuvent recevoir supports et masses.'), componentTable(app, 'bend')),

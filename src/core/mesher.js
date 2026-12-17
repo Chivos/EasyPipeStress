@@ -253,10 +253,12 @@ export function buildMesh(model, { factors = genericFactors, tolerant = false } 
     const f = factors({ kind: seg.kind, sec: sp, bend: p.bend, reducer: p.reducer, P: p.P1, Ec: cold.E, params: model.code?.params ?? {} });
     const valve = p.valve ?? null;
     // robinet : masse totale répartie sur la longueur, sans fluide ni calorifuge
-    const metal = valve ? kgToT(valve.mass) / L : densityToInternal(mat.density) * sp.A;
+    // (robinet excentré : corps en deux moitiés, la masse répartie sur toute sa longueur ;
+    // bras rigide jusqu'au centre de gravité sans masse, voir components/valve.js)
+    const metal = p.massless ? 0 : valve ? kgToT(valve.mass) / (valve.length ?? L) : densityToInternal(mat.density) * sp.A;
     // robinet : le fluide contenu (alésage ≈ tube raccordé) s'ajoute à la masse
     // donnée du corps ; le calorifuge n'est pas compté (inclus dans la masse donnée)
-    const fluid = densityToInternal(+sec.fluidDensity || 0) * sp.Ai;
+    const fluid = p.massless ? 0 : densityToInternal(+sec.fluidDensity || 0) * sp.Ai;
     const insul = valve ? 0 : densityToInternal(+sec.insulDensity || 0) * sp.Ains;
     elements.push({
       index: elements.length,
@@ -310,6 +312,8 @@ export function buildMesh(model, { factors = genericFactors, tolerant = false } 
   const springs = [];
   const supports = [];
   const pointMasses = [];
+  // robinet excentré : masse au centre de gravité, au bout du bras rigide
+  for (const e of elements) if (e.valve?.part === 'arm' && e.valve.cgMass > 0) pointMasses.push({ node: e.n2, m: kgToT(e.valve.cgMass), comp: e.comp, label: e.valve.label, valveCg: true });
   const tees = [];
   const nodeElems = nodes.map(() => []);
   for (const e of elements) {
