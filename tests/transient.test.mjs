@@ -11,7 +11,10 @@ import { runAnalysis } from '../src/analysis.js';
 import { FeSystem } from '../src/fem/system.js';
 import { spectrumAt } from '../src/fem/spectral.js';
 import { seismic } from '../src/loads/seismic.js';
-import { exactStep, responseSpectrum, generateAccelerogram, accelerogramSets, correlation, logFrequencies, usefulBandStart, targetPsd, psdCheck, MATCH, PSD } from '../src/fem/accelerogram.js';
+import { generateAccelerogram, accelerogramSets, usefulBandStart, GENERATOR } from '../src/fem/accelerogram.js';
+import { exactStep, responseSpectrum, correlation, logFrequencies } from '../src/fem/signal.js';
+import { MATCH } from '../src/fem/motion-checks.js';
+import { targetPsd, psdCheck, PSD } from '../src/fem/psd.js';
 import { reducedBasis, integrate } from '../src/fem/transient.js';
 import { runTimeHistory, prepareTimeHistory, runSet, compressResponses, responseExtremes, accelerogramCount, lowCountWarning, signalPlan, planSet, TRANSIENT } from '../src/transient.js';
 
@@ -84,12 +87,13 @@ test('accélérogrammes : critères tenus sur une série de tirages', () => {
     }
     assert.ok(longest < MATCH.window, `tirage ${seed} : ${longest} fréquences de suite sous le spectre`);
     const mean = r.reduce((a, x) => a + x, 0) / r.length;
-    assert.ok(mean >= 1 - 1e-9 && mean <= 1.12, `tirage ${seed} : moyenne ${mean}`);
+    // les ondelettes laissent le spectre dans la bande [1,04 ; 1,2] fois la cible (wavelet.js)
+    assert.ok(mean >= 1 - 1e-9 && mean <= 1.15, `tirage ${seed} : moyenne ${mean}`);
     const max = Math.max(...r);
     near(max, g.check.max, 1e-9, `tirage ${seed} : maximum annoncé`);
     assert.ok(max <= 1.4, `tirage ${seed} : maximum ${max}`);
     if (max <= MATCH.maxRatio) within++;
-    assert.ok(g.check.attempts <= MATCH.attempts);
+    assert.ok(g.check.attempts <= GENERATOR.attempts);
     // entre les fréquences de contrôle
     const ro = Array.from(responseSpectrum(g.a, g.dt, off, 0.05), (v, j) => v / target(off[j]));
     assert.ok(Math.min(...ro) > 0.87, `tirage ${seed} : minimum hors grille ${Math.min(...ro)}`);

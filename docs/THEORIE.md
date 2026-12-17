@@ -1107,8 +1107,9 @@ sont pas cumulées après coup).
 
 Chaque seuil vient soit d'un texte, soit d'un choix propre à l'application
 (« choix EasyPipeStress »), réglé sur les exemples. Les constantes sont dans
-`src/fem/accelerogram.js` (`MATCH`, `PSD`, `SRP`) et `src/transient.js`
-(`TRANSIENT`).
+`src/fem/motion-checks.js` (`MATCH`, `SRP`), `src/fem/psd.js` (`PSD`),
+`src/fem/accelerogram.js` (`GENERATOR`), `src/fem/wavelet.js` (`WAVELET`) et
+`src/transient.js` (`TRANSIENT`).
 
 | Grandeur | Valeur | Provenance | Constante |
 |---|---|---|---|
@@ -1121,10 +1122,14 @@ Chaque seuil vient soit d'un texte, soit d'un choix propre à l'application
 | Fréquences de suite sous le spectre | 9 au plus | SRP 3.7.1 | `MATCH.window` |
 | Moyenne des rapports sur la bande utile | 1 au moins | choix EasyPipeStress (l'EN 1998-1 et l'ASCE 4 [8] limitent la moyenne, cités de mémoire) | `MATCH.meanRatio` |
 | Dépassement sur la bande utile | 30 % au plus, visé | SRP 3.7.1 (exigé) | `MATCH.maxRatio` |
-| Second tirage | si le dépassement passe 30 % et reste sous 50 % | choix EasyPipeStress | `MATCH.retryBelow`, `MATCH.attempts` |
+| Second tirage | si le dépassement passe 30 % et reste sous 50 % | choix EasyPipeStress | `GENERATOR.retryBelow`, `GENERATOR.attempts` |
 | Début de la bande utile | règle du facteur 1/3 et de la pente f² (§ 8.1.4) | choix EasyPipeStress (aucun texte ne donne de critère) | `usefulBandStart` |
 | Dépassement jugé à partir de | la moitié de la première fréquence propre | EN 1998-1 § 3.2.3.1.2 (jusqu'à 2 T₁) | `pipingFrom` |
-| Écrêtage des pics | 1,1 fois l'accélération à période nulle | choix EasyPipeStress | `clip` |
+| Écrêtage des pics | 1,1 fois l'accélération à période nulle ; 1,04 fois pendant et après les ondelettes | choix EasyPipeStress | `GENERATOR.clip`, `GENERATOR.waveletClip` |
+| Ondelettes : bande ajustée | du début de la bande utile jusqu'où le spectre retombe à 1,2 fois l'accélération à période nulle | choix EasyPipeStress | `GENERATOR.waveletRigid` |
+| Ondelettes : fréquences, bande admise | 50 par décade ; spectre ramené entre 1,04 et 1,2 fois la cible, à 3 % près | choix EasyPipeStress (d'après Al Atik et Abrahamson [26]) | `WAVELET.perDecade`, `aim`, `upper`, `tolerance` |
+| Ondelettes : forme | cosinus amorti, γ = 1,178·f^−0,93 s | Al Atik et Abrahamson [26] | `waveletOf` |
+| Ondelettes : régularisation | 2 % du carré moyen de la diagonale | choix EasyPipeStress | `WAVELET.ridge` |
 | Corrélation entre composantes | 0,16 au plus | SRP 3.7.1 ; Levy et Wilkinson [21] | `MATCH.maxCorrelation` |
 | Densité spectrale : seuil | 70 % de la densité cible, moyennée sur ±20 % | SRP 3.7.1 annexe B | `PSD.ratio`, `PSD.halfBand` |
 | Densité spectrale : bande | 0,3 à 24 Hz, limitée à la zone amplifiée du spectre | SRP annexe B (0,3 à 24 Hz) ; limite à 1,3 fois l'accélération à période nulle : choix EasyPipeStress | `PSD.lowest`, `PSD.highest` |
@@ -1160,13 +1165,58 @@ Méthode de Gasparini et Vanmarcke [15], celle aussi de Levy et Wilkinson [21] :
   moyenne ;
 - mise à l'échelle pour tenir le minimum de 90 %, les 9 fréquences de suite et
   la moyenne ; écrêtage des pics isolés (ils fixent seuls l'accélération
-  maximale, donc le spectre aux hautes fréquences), puis nouvelle mise à
-  l'échelle ;
+  maximale, donc le spectre aux hautes fréquences) ;
+- **ajustement par ondelettes** dans le domaine temporel (méthode de Lilhanand
+  et Tseng [23], reprise par Abrahamson [24], Hancock et al. [25] et Al Atik
+  et Abrahamson [26]), décrit ci-dessous ;
+- correction de dérive refaite (l'écrêtage et les ondelettes la font
+  réapparaître), puis mise à l'échelle sur les critères de minimum ; un signal
+  ajusté par ondelettes n'est jamais réduit, pour ne pas perdre de densité ;
 - second tirage si le dépassement passe 30 % alors qu'il paraît évitable
   (troisième avec le contrôle de densité) ; le meilleur est gardé.
 
+*Ajustement par ondelettes.* Après la correction en fréquence, le spectre du
+signal oscille encore autour de la cible : quelques pour-cent en dessous à
+certaines fréquences, 20 à 30 % au-dessus à d'autres, car corriger une
+amplitude de Fourier modifie toutes les fréquences voisines. Les outils
+industriels d'ajustement corrigent alors le signal dans le temps :
+
+- à 50 fréquences par décade, de la bande utile au début de la zone rigide du
+  spectre (là où il retombe à 1,2 fois l'accélération à période nulle), on
+  relève l'instant et le signe de la réponse maximale de chaque oscillateur ;
+- on ajoute à cet instant une ondelette brève (cosinus amorti) accordée sur sa
+  fréquence, qui ne change presque que la réponse de cet oscillateur ; les
+  amplitudes des ondelettes résolvent ensemble, par moindres carrés
+  régularisés, l'écart à une bande admise : une réponse sous 1,04 fois la
+  cible est remontée à 1,04, une réponse au-dessus de 1,2 fois est ramenée à
+  1,2, une réponse entre les deux n'est pas touchée ;
+- le signal est écrêté à 1,04 fois l'accélération à période nulle à chaque
+  itération, ce qui fixe la zone rigide ; les itérations s'arrêtent à 3 %
+  d'écart ou quand l'écart ne diminue plus, et le meilleur signal est gardé.
+
+Le signal garde sa phase forte, sa forme non stationnaire et l'essentiel de
+son contenu ; seule l'enveloppe de son spectre est resserrée. Le retard de la
+réponse sur le centre de l'ondelette est calculé numériquement : la formule
+approchée d'Al Atik et Abrahamson le sous-estime d'environ une période, ce qui
+faisait dépasser la cible. Au-delà du début de la zone rigide, les ondelettes
+ne sont pas utilisées : le spectre n'y dépend que de l'accélération maximale,
+fixée par l'écrêtage.
+
+Une bande plutôt qu'une valeur unique : ramener tout le spectre sur 1,04 fois
+la cible retire de l'énergie partout où le signal dépassait un peu, sans que
+le SRP le demande (il admet 0,9 à 1,3). Sur la ligne BM3, cela creusait la
+densité spectrale vers 0,3 à 0,6 Hz : à ces fréquences, la densité d'un signal
+de 9 s de phase forte ne repose que sur une ou deux raies de Fourier, et un
+signal tombait à 0,18 fois la cible. Avec la bande admise, la densité des
+signaux reste au niveau d'avant les ondelettes.
+
+Sur un spectre que les signaux ne peuvent pas suivre,
+les ondelettes peuvent creuser une fréquence en en gonflant une autre : si le
+dépassement passe alors 30 % et que le signal d'avant les ondelettes dépassait
+moins, c'est ce dernier qui est gardé.
+
 Le code suit ces étapes (`drawAccelerogram` : `harmonicGrid`, `fitSpectrum`,
-`clipPeaks`, `finalCheck`). Les tirages sont à graine fixe : un même cas
+`clipPeaks`, `matchWavelets`, `rescale`, `finalCheck`). Les tirages sont à graine fixe : un même cas
 sismique redonne les mêmes signaux. Les composantes d'un jeu sont tirées
 indépendamment, et leur corrélation est contrôlée.
 
@@ -1226,7 +1276,7 @@ option 2 (plusieurs jeux), relu sur le texte.
 | Composantes indépendantes : corrélation de 0,16 au plus | identique |
 | Phase forte d'au moins 6 s | 8 à 10 s pour les signaux générés ; affichée, avertissement sous 6 s |
 | Rapports V/A et AD/V² cohérents avec les séismes de contrôle (RG 1.208, annexe D) | calculés et affichés ; comparaison laissée à l'utilisateur, les valeurs dépendant du site |
-| Pas de dérive du déplacement | vitesse et déplacement finaux nuls ; maxima affichés ; dérive possible en cours de signal (§ 8.7) |
+| Pas de dérive du déplacement | vitesse et déplacement finaux nuls (correction refaite après l'écrêtage et les ondelettes) ; maxima affichés ; dérive possible en cours de signal (§ 8.7) |
 | Option 2 (plusieurs jeux) : critères d'enveloppe et densité vérifiables sur la moyenne des jeux | spectre moyen des jeux affiché ; à partir de 4 jeux, minimum, 9 fréquences de suite et dépassement jugés sur lui, signal par signal en dessous ; densité jugée sur la moyenne des jeux. Les signaux générés tiennent en plus le minimum et les 9 fréquences signal par signal |
 | Signaux enregistrés ou artificiels fournis | importés, contrôlés comme les signaux générés (§ 8.1.9) |
 
@@ -1321,14 +1371,29 @@ accélérations en g, m/s², cm/s² ou mm/s² (converties en g). Lecture :
 
 #### 8.1.10 Résultats sur les exemples
 
-À 5 % d'amortissement, sur la bande utile : moyenne des rapports de 1,03 à
-1,10, maximum de 1,22 à 1,29, accélération maximale du signal égale à 1,1 fois
-l'accélération à période nulle. Avec 5 jeux, la moyenne des jeux atteint 0,78
-à 1,24 fois la densité cible pour neuf cas sur dix où le contrôle s'applique ;
-le pire signal descend à 0,65. Seule la ligne BM3, spectre de plancher très
-pointu à 1 % d'amortissement que les signaux ne peuvent pas suivre, reste en
-dessous (0,61) ; un avertissement le signale. Sans le retirage des phases dans
-le générateur, la moyenne des jeux descendrait à 0,47 sur certains exemples.
+Avec 5 jeux, à 5 % d'amortissement, sur la bande utile des spectres que les
+signaux peuvent suivre : moyenne des rapports de 1,04 à 1,10 ; dépassement de
+1,20 à 1,30 (1,31 sur une direction) ; jamais plus de 9 fréquences de suite
+sous le spectre, et le plus souvent 1 à 6 ; accélération maximale du signal égale à 1,04 fois
+l'accélération à période nulle ; vitesse et déplacement finaux nuls. Avant
+l'ajustement par ondelettes (décembre 2026), le dépassement atteignait 1,43 et
+les plages sous le spectre allaient jusqu'à 9 fréquences sur presque tous les
+exemples ; le déplacement final pouvait atteindre plusieurs mètres.
+
+Densité spectrale : la moyenne des jeux atteint 0,83 à 1,08 fois la densité
+cible pour neuf cas sur dix où le contrôle s'applique ; le pire signal descend
+à 0,60. La part des signaux qui tiennent 70 % à eux seuls est de 93 % (95 %
+avant les ondelettes). La ligne BM3, spectre de plancher très pointu à 1 %
+d'amortissement que les signaux ne peuvent pas suivre, reste en dessous (0,58,
+contre 0,60 avant) ; un avertissement le signale. Sans
+le retirage des phases dans le générateur, la moyenne des jeux descendrait à
+0,47 sur certains exemples.
+
+Effet des ondelettes sur le calcul temporel : efforts sismiques de +1,5 % à
++6 % en médiane sur quatre exemples, le spectre des signaux étant plus
+régulièrement au-dessus de la cible (aucune plage sous elle). La génération
+prend environ 1,3 fois plus de temps, en tâche de fond dès la saisie du
+séisme.
 
 Les écarts restants avec le SRP et les améliorations prévues sont listés dans
 `docs/validation/pistes-solveur-temporel.md`, § 3.8. L'organisation du code
@@ -1528,7 +1593,8 @@ Tests automatiques (`tests/transient.test.mjs`) :
   temps (40 itérations au lieu de 20), en tâche de fond dès la saisie du
   séisme.
 - Le déplacement du sol intégré peut dériver en cours de signal (il revient à
-  zéro à la fin). Sans effet sur le calcul, qui n'utilise que l'accélération ;
+  zéro à la fin ; avant la correction refaite après l'écrêtage, il pouvait
+  finir à plusieurs dizaines de centimètres, voire quelques mètres). Sans effet sur le calcul, qui n'utilise que l'accélération ;
   à corriger avant tout usage des signaux en déplacement imposé.
 - Corrélation entre composantes : contrôlée sans décalage (0,16 au plus). Avec
   un décalage de ±2,7 s, le maximum mesuré sur 8 jeux est de 0,27 : c'est le
@@ -1586,3 +1652,7 @@ Tests automatiques (`tests/transient.test.mjs`) :
 20. USNRC, NUREG-0800, *Standard Review Plan*, section 3.7.1 « Seismic Design Parameters », révision 4, décembre 2014 (ML14198A460), § II.1.B et annexes A et B.
 21. S. Levy, J. P. D. Wilkinson, « Generation of artificial time-histories, rich in all frequencies, from given response spectra », *Nuclear Engineering and Design* 38, 1976, p. 241-251.
 22. J. R. Nie, J. Xu, J. I. Braverman, « Development of target power spectral density functions compatible with design response spectra », ASME PVP2015-45243, 2015.
+23. P. Lilhanand, W. S. Tseng, « Development and application of realistic earthquake time histories compatible with multiple-damping design spectra », *Proc. 9th World Conf. Earthquake Eng.*, Tokyo-Kyoto, 1988, vol. II, p. 819-824.
+24. N. A. Abrahamson, « Non-stationary spectral matching », *Seismological Research Letters* 63(1), 1992, p. 30 (programme RSPMATCH).
+25. J. Hancock, J. Watson-Lamprey, N. A. Abrahamson, J. J. Bommer, A. Markatis, E. McCoy, R. Mendis, « An improved method of matching response spectra of recorded earthquake ground motion using wavelets », *Journal of Earthquake Engineering* 10, 2006, p. 67-89.
+26. L. Al Atik, N. A. Abrahamson, « An improved method for nonstationary spectral matching », *Earthquake Spectra* 26(3), 2010, p. 601-617.

@@ -21,7 +21,11 @@ au temporel ne sont affichés et lus qu'avec ce solveur.
 | Fichier | Rôle |
 |---|---|
 | `src/transient.js` | Organisation : plan des signaux (`signalPlan`, `planSet`), modèle réduit (`prepareTimeHistory`), calcul d'un jeu (`runSet`), dépouillement (`finishTimeHistory`) |
-| `src/fem/accelerogram.js` | Accélérogrammes : génération (`accelerogramSets`, `drawAccelerogram`), spectre de réponse, contrôles (spectre, densité, SRP), caractéristiques des signaux, densité cible |
+| `src/fem/accelerogram.js` | Génération des accélérogrammes : jeux (`accelerogramSets`), tirages (`generateAccelerogram`, `drawAccelerogram`), bande utile, réglages `GENERATOR`, mémoire des signaux |
+| `src/fem/wavelet.js` | Ajustement par ondelettes dans le domaine temporel (`matchWavelets`), réglages `WAVELET` |
+| `src/fem/motion-checks.js` | Contrôles d'un signal ou d'un jeu, générés ou importés : critères `MATCH` et `SRP`, prolongement jusqu'à 50 Hz (`extendCheck`), caractéristiques (`groundMotion`), signal importé (`recordCheck`), spectre moyen des jeux (`averageCheck`) |
+| `src/fem/psd.js` | Densité spectrale : densité cible d'un spectre (`targetPsd`), densité d'un signal et contrôle (`psdProfile`, `psdCheck`), réglages `PSD` |
+| `src/fem/signal.js` | Outils de base, sans dépendance : tirage pseudo-aléatoire, FFT, intégration exacte de l'oscillateur, spectre de réponse, correction de ligne de base, corrélation |
 | `src/fem/transient.js` | Base réduite (modes, vecteurs de correction, vecteurs de Ritz des contacts) et intégration pas à pas avec chocs |
 | `src/fem/contact.js` | Lois des contacts (zones, branches, effort) : communes au solveur non linéaire |
 | `src/core/records.js` | Lecture et écriture des fichiers d'accélérogrammes (import, export CSV) |
@@ -32,7 +36,14 @@ au temporel ne sont affichés et lus qu'avec ce solveur.
 | `src/diagnostics.js` | Avertissements propres au temporel (contrôles des signaux, contacts, résolution des chocs) |
 | `src/ui/results.js`, `src/ui/report.js` | Carte du calcul temporel et note de calcul |
 | `src/ui/panels.js` | Champs du cas sismique, tableau des accélérogrammes importés |
-| `tests/transient.test.mjs`, `tests/records.test.mjs` | Tests du solveur et des signaux |
+| `tests/transient.test.mjs`, `tests/records.test.mjs`, `tests/wavelet.test.mjs` | Tests du solveur, des signaux et des ondelettes |
+
+Dépendances entre les modules des signaux, sans cycle : `signal.js` ←
+`psd.js` ← `motion-checks.js` ← `accelerogram.js` ; `wavelet.js` ne dépend que
+de `signal.js` et n'est appelé que par `accelerogram.js`. Un module de
+contrôle ne doit jamais importer le générateur : un signal importé est
+contrôlé sans lui. Un test (`tests/wavelet.test.mjs`, « modules des signaux ») fige
+ces dépendances : en ajouter une demande de mettre à jour ce paragraphe.
 
 ## Parcours des données
 
@@ -87,8 +98,13 @@ clic « Calculer »         ▼
 |---|---|
 | 1. Grille | `harmonicGrid` : harmoniques, enveloppe, fréquences de contrôle, bande utile |
 | 2. Ajustement | `fitSpectrum` (avec `synthesize`, `assess`, `correctAmplitudes`, `redrawPsdGaps`) |
-| 3. Écrêtage | `clipPeaks` |
-| 4. Contrôle | `finalCheck`, puis `psdCheck` (densité) et `extendCheck` (jusqu'à 50 Hz) |
+| 3. Écrêtage | `clipPeaks` (1,1 fois l'accélération à période nulle) |
+| 4. Ondelettes | `matchWavelets` (`wavelet.js`) sur la bande utile jusqu'au début de la zone rigide (`rigidRangeStart`) : spectre ramené entre 1,04 et 1,2 fois la cible ; puis `clipPeaks` à 1,04 |
+| 5. Dérive et échelle | `rescale` : correction de ligne de base (`baseline`), mise à l'échelle sur les minima, jamais vers le bas après les ondelettes ; garde : si le dépassement passe 30 % et que le signal d'avant les ondelettes dépassait moins, il est repris (`check.wavelets.kept = false`) |
+| 6. Contrôle | `finalCheck`, puis `psdCheck` (densité) et `extendCheck` (jusqu'à 50 Hz) |
+
+L'option `wavelets: false` de `drawAccelerogram` omet l'étape 4 ; elle sert
+aux essais et aux comparaisons, pas au calcul.
 
 `generateAccelerogram` fait jusqu'à deux tirages (trois avec la densité) et
 garde le meilleur ; `accelerogramSets` tire les trois composantes d'un jeu et
@@ -100,7 +116,7 @@ produit le même contrôle qu'un signal généré.
 | Mémoire | Où | Clé | Vidée |
 |---|---|---|---|
 | Signaux générés | `cache` de `fem/accelerogram.js` (dans chaque tâche de fond) | spectres, amortissement, bande, pas, graine, jeu | au-delà de 64 entrées |
-| Densités cibles | `psdCache` de `fem/accelerogram.js` | spectre, interpolation, amortissement, bande | au-delà de 16 entrées |
+| Densités cibles | `psdCache` de `fem/psd.js` | spectre, interpolation, amortissement, bande | au-delà de 16 entrées |
 | Jeux préparés | `prepared` de `ui/pool.js` | `clé du plan|jeu` | avec les tâches de fond (`closePool`) |
 | Sorties des jeux | `collector.results` (`main.js`) | `id du cas|coefficient` | à chaque calcul |
 
@@ -118,6 +134,9 @@ réutilisés.
   propre).
 - Les tirages sont à graine fixe : un même cas redonne les mêmes signaux, au
   bit près, avec ou sans tâches de fond.
+- Un signal généré finit avec une vitesse et un déplacement nuls : toute étape
+  qui modifie le signal (écrêtage, ondelettes) doit précéder la correction de
+  ligne de base de `rescale`.
 - `shared` et les sorties de `runSet` ne contiennent que des données simples
   (nombres, tableaux, tableaux typés) : elles passent entre la page et les
   tâches de fond.
@@ -126,7 +145,7 @@ réutilisés.
 
 ## Vérifier une modification
 
-1. `npm test` : 201 tests, dont les critères du SRP 3.7.1 et l'aller-retour
+1. `npm test` : 206 tests, dont les critères du SRP 3.7.1 et l'aller-retour
    export puis import.
 2. Résultats temporels : empreinte de chaque exemple, avant et après.
    ```
@@ -146,8 +165,9 @@ réutilisés.
 
 ## Ajouter un contrôle ou une option
 
-- **Nouveau critère sur les signaux** : le calculer dans `fem/accelerogram.js`
-  (dans `finalCheck`, `recordCheck` ou `groundMotion`), le faire suivre par
+- **Nouveau critère sur les signaux** : le calculer dans `fem/motion-checks.js`
+  (dans `recordCheck` ou `groundMotion`, et `finalCheck` de
+  `fem/accelerogram.js` pour les signaux générés), le faire suivre par
   `runSet` (`out.checks` ou `out.motions`), le résumer dans
   `directionSummary`, l'afficher dans `results.js` et l'avertir dans
   `diagnostics.js`. Ajouter sa ligne au tableau des seuils (THEORIE § 8.1.2).
