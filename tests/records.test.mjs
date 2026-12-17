@@ -7,7 +7,8 @@ import { normalizeModel } from '../src/core/model.js';
 import { EXAMPLES } from '../src/core/examples.js';
 import { runAnalysis } from '../src/analysis.js';
 import { parseRecords, recordsFromFile, recordsToText, RECORD_UNITS } from '../src/core/records.js';
-import { groundMotion, recordCheck, averageCheck, responseSpectrum, logFrequencies, SRP } from '../src/fem/accelerogram.js';
+import { groundMotion, recordCheck, averageCheck, SRP } from '../src/fem/motion-checks.js';
+import { responseSpectrum, logFrequencies } from '../src/fem/signal.js';
 import { signalPlan, planSet, importedRecords } from '../src/transient.js';
 import { spectrumAt } from '../src/fem/spectral.js';
 

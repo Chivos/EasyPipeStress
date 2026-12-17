@@ -35,7 +35,10 @@
 import { FeSystem } from './fem/system.js';
 import { buildContacts, branch, contactForce, contactStatus, zoneOf } from './fem/contact.js';
 import { reducedBasis, integrate } from './fem/transient.js';
-import { accelerogramSets, usefulBandStart, targetPsd, logFrequencies, PSD, recordCheck, groundMotion, averageCheck, correlation, SRP } from './fem/accelerogram.js';
+import { accelerogramSets, usefulBandStart } from './fem/accelerogram.js';
+import { logFrequencies, correlation } from './fem/signal.js';
+import { recordCheck, groundMotion, averageCheck, SRP } from './fem/motion-checks.js';
+import { targetPsd, PSD } from './fem/psd.js';
 import { recordsHash } from './core/records.js';
 import { spectrumAt, zpa } from './fem/spectral.js';
 import { spectrumFor, dampingOf, dynamicMesh } from './loads/seismic.js';

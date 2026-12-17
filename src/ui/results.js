@@ -6,7 +6,8 @@ import { h } from './dom.js';
 import { fmt } from '../core/units.js';
 import { combineSigned } from '../analysis.js';
 import { SUPPORT_KINDS } from '../components/support.js';
-import { MATCH, PSD } from '../fem/accelerogram.js';
+import { MATCH } from '../fem/motion-checks.js';
+import { PSD } from '../fem/psd.js';
 
 // Échelle « 4 plages » des taux de travail
 const BANDS = [

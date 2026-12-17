@@ -4,7 +4,8 @@
 
 import { spectrumAt, zpa } from './fem/spectral.js';
 import { spectrumFor } from './loads/seismic.js';
-import { MATCH, PSD, SRP } from './fem/accelerogram.js';
+import { MATCH, SRP } from './fem/motion-checks.js';
+import { PSD } from './fem/psd.js';
 import { lowCountWarning } from './transient.js';
 
 const DIRS = ['X', 'Y', 'Z'];
