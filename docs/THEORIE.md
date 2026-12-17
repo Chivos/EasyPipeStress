@@ -1347,6 +1347,15 @@ moins de sept jeux, la valeur la plus défavorable ; à partir de sept, la
 moyenne des maxima. Cette règle s'applique à tous les modèles : identique au
 SRP en non linéaire, plus sévère en linéaire, où le SRP permet la moyenne.
 
+Un calcul à un seul jeu n'est possible qu'avec des signaux importés (fichier
+d'un seul jeu). Il est accepté mais déconseillé, et l'avertissement le dit,
+sous la liste des jeux importés et avec les résultats : le résultat dépend d'un
+seul signal par direction, et le SRP 3.7.1 (option 1) ne l'admet que si ce
+signal tient à lui seul tous les critères. La densité spectrale est alors
+jugée sur ce seul signal, sans la compensation entre jeux du critère sur la
+moyenne, et pas du tout quand la densité cible ne peut pas être établie (§ 8.1.6).
+Choix révisable : QUESTIONS § 3 bis (B).
+
 #### 8.1.8 Amortissement des spectres
 
 Par défaut, les spectres saisis sont supposés donnés à l'amortissement du cas,

@@ -456,14 +456,18 @@ function bendColumns(fields, m) {
   );
 }
 
+/** Le modèle a des supports à contact (appuis posés, jeux, fins de course) : la règle « non linéaire » s'applique. */
+function hasContacts(m) {
+  return m.components.some((c) => c.type === 'support' && (['rest', 'restguide'].includes(c.kind) || (c.gap != null && String(c.gap).trim() !== '') || c.travelUp || c.travelDown));
+}
+
 /** Rappel sous le nombre de jeux d'accélérogrammes : avertissement s'il est bas, règle moyenne / maximum. */
 function setsHint(m) {
   const n = accelerogramCount(m.settings);
-  // supports à contact du modèle (appuis posés, jeux, fins de course) : la règle « non linéaire » s'applique
-  const contacts = m.components.some((c) => c.type === 'support' && (['rest', 'restguide'].includes(c.kind) || (c.gap != null && String(c.gap).trim() !== '') || c.travelUp || c.travelDown));
-  const low = lowCountWarning(n, contacts || 0);
+  const low = lowCountWarning(n, hasContacts(m) || 0);
   const rule = n >= TRANSIENT.meanFrom ? `${n} jeux : la moyenne des maxima des jeux est retenue.` : `${n} jeux : la valeur la plus défavorable des jeux est retenue (moyenne des maxima à partir de ${TRANSIENT.meanFrom} jeux).`;
-  return h('p', { class: low ? 'help warn-text' : 'help' }, low ? `⚠ ${low}` : rule);
+  // l'avertissement reste visible quand les aides sont repliées
+  return low ? h('p', { class: 'help warn-text', dataset: { keep: '' } }, `⚠ ${low}`) : h('p', { class: 'help' }, rule);
 }
 
 /** Tube proposé dans une fenêtre : le dernier tube saisi dans le tableau, sinon un tube du nœud sélectionné, sinon le premier. */
@@ -973,7 +977,14 @@ function recordsEditor(app, lc, li) {
     list.length
       ? h('table', { class: 'grid compact' }, h('thead', {}, h('tr', {}, ['Jeu', 'Fichier', 'Pas', 'Durée', 'Accélération max. (g)', ''].map((x) => h('th', {}, x)))), h('tbody', {}, rows))
       : h('p', { class: 'muted' }, 'Aucun jeu importé : le calcul temporel demande au moins un jeu.'),
+    list.length ? importedCountHint(app.state.model, list.length) : null,
   );
+}
+
+/** Avertissement sous les jeux importés quand ils sont trop peu nombreux (un seul : déconseillé). */
+function importedCountHint(m, n) {
+  const low = lowCountWarning(n, hasContacts(m) || 0);
+  return low ? h('p', { class: 'help warn-text', dataset: { keep: '' } }, `⚠ ${low}`) : null;
 }
 
 /** Niveaux de critère vérifiés (éq. 10B, 10C, 10D) : coefficient sur le spectre par niveau. */

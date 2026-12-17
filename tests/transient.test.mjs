@@ -332,6 +332,9 @@ test('réglage du nombre de jeux : cinq par défaut, trois au minimum, moyenne �
   const lin = lowCountWarning(3, 0), nl = lowCountWarning(4, 2);
   assert.match(lin, /3 jeu\(x\) d’accélérogrammes seulement/);
   assert.match(nl, /ici 2 contact\(s\) de support : 5 au moins conseillés/);
+  // un seul jeu (signaux importés) : déconseillé, densité jugée sur ce seul signal
+  assert.match(lowCountWarning(1, 0), /^Un seul jeu d’accélérogrammes : calcul déconseillé/);
+  assert.doesNotMatch(lin, /Un seul jeu/);
   // la règle de dépouillement est rappelée
   for (const w of [lin, nl]) assert.match(w, /moins de 7 jeux, la valeur la plus défavorable des jeux est retenue ; à partir de 7, la moyenne des maxima/);
   // dans le calcul : avertissement avec 3 jeux, aucun avec 5 (modèle linéaire)

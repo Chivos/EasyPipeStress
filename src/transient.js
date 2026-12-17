@@ -81,7 +81,14 @@ export const accelerogramCount = (settings) => {
 export function lowCountWarning(count, contacts) {
   const advised = contacts > 0 ? TRANSIENT.advised.contacts : TRANSIENT.advised.linear;
   if (count >= advised) return null;
+  // un seul jeu (seulement possible avec des signaux importés) : déconseillé, voir QUESTIONS § 3 bis (B)
+  const single =
+    count === 1
+      ? 'Un seul jeu d’accélérogrammes : calcul déconseillé. Le résultat dépend d’un seul signal par direction, sans moyenne ni enveloppe sur plusieurs jeux. ' +
+        'L’USNRC SRP 3.7.1 (option 1) ne l’admet que si ce signal tient à lui seul tous les critères, densité spectrale comprise : la densité n’est alors contrôlée que sur ce seul signal, sans la compensation entre jeux dont bénéficie le critère sur la moyenne, et elle ne l’est pas du tout quand la densité cible ne peut pas être établie (tiret dans le tableau). '
+      : '';
   return (
+    single +
     `${count} jeu(x) d’accélérogrammes seulement : l’USNRC SRP 3.7.1 en demande ${TRANSIENT.advised.linear} au moins pour un calcul linéaire et plus de ${TRANSIENT.advised.linear} pour un calcul non linéaire` +
     `${contacts === true ? ` (le modèle a des supports à contact : ${advised} au moins conseillés)` : contacts > 0 ? ` (ici ${contacts} contact(s) de support : ${advised} au moins conseillés)` : ''}. ` +
     `Règle de dépouillement (EN 1998-1 § 4.3.3.4.3, SRP 3.7.1) : avec moins de ${TRANSIENT.meanFrom} jeux, la valeur la plus défavorable des jeux est retenue ; à partir de ${TRANSIENT.meanFrom}, la moyenne des maxima.`
