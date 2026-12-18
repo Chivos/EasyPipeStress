@@ -43,7 +43,7 @@ catégories, sous le même numéro.
 | 12 ter | Support à ressort en butée sous séisme | B |
 | 13 | Cas de la littérature à ajouter | A – évolution |
 | 13 bis | Inertie de rotation des masses | A – à décider |
-| 14 | Interface en anglais : étapes restantes | A – en cours |
+| 14 | Interface en anglais | C |
 
 # A. En cours
 
@@ -314,40 +314,6 @@ THEORIE § 1.5), qui en donne le moment de poids et l'inertie m·e².
 
 ## Interface
 
-### 14. Interface en anglais : étapes restantes — en cours
-
-L'interface se traduit par `t('texte français')` (`src/i18n.js`), avec la table
-anglaise `src/i18n/en.js` ; le test `tests/i18n.test.mjs` refuse une phrase
-sans traduction ou une traduction inutilisée. Il relève les phrases écrites
-`t('…')`, `help('…')`, `title: '…'`, `placeholder: '…'`, les deux branches
-d'une condition (`t(cond ? '…' : '…')`) et les libellés des définitions
-(composants, supports, chargements, codes, exemples).
-
-Fait en décembre 2026 :
-
-- **Étape 1** : bouton FR / EN, langue du navigateur au premier chargement,
-  onglets, boutons, en-têtes de tableaux, libellés des champs et des listes,
-  fenêtres (catalogue, division et transformation de tube, export), titres et
-  légendes des résultats, états des contacts.
-- **Étape 2** : textes d'aide et infobulles ; messages courts en bas de
-  l'écran ; avertissements et erreurs du calcul (analyse, solveurs, contrôles,
-  lecture des fichiers) ; contenu des codes affiché (intitulés, formules et
-  notes des équations, cumuls, références) ; textes des cartes de résultats ;
-  titres et descriptions des exemples. Les formules s'affichent avec le point
-  décimal en anglais. Les messages d'un calcul restent dans la langue où il a
-  été lancé : changer de langue après un calcul affiche un message invitant à
-  le relancer.
-
-Reste en français :
-
-- **Étape 3 — note de calcul et export Excel** (`ui/report.js`, `ui/export.js`) :
-  titres, tableaux, formules détaillées et noms des feuilles, ainsi que le
-  titre du fichier d'export des accélérogrammes.
-
-Les noms saisis par l'utilisateur (cas de charge, repères, titre, noms des
-supports des exemples) ne se traduisent pas ; les références aux codes
-(« éq. (10) », « C 3650 ») et leurs notations (f_chaud du CODETI) non plus.
-
 # B. Choix faits, révisables
 
 ## Calcul sismique
@@ -549,3 +515,37 @@ Les notes (2) et (7) de la figure C 3680.1 confirment les hypothèses : i au
 moins égal à 1, formule valable pour une réduction concentrique avec α ≤ 60° et
 D/t ≤ 100 aux deux bouts, 2,0 au plus. L'épaisseur du corps de la réduction
 (condition c de la note 7) n'est pas contrôlée.
+
+### 14. Interface en anglais — résolu
+
+L'interface entière existe en français et en anglais (décembre 2026) : bouton
+FR / EN en haut à gauche, langue du navigateur au premier chargement. Elle se
+traduit par `t('texte français')` (`src/i18n.js`), avec la table anglaise
+`src/i18n/en.js` ; le test `tests/i18n.test.mjs` refuse une phrase sans
+traduction ou une traduction inutilisée. Il relève les phrases écrites
+`t('…')`, `help('…')`, `title: '…'`, `placeholder: '…'`, les deux branches
+d'une condition (`t(cond ? '…' : '…')`) et les libellés des définitions
+(composants, supports, chargements, codes, exemples).
+
+Trois étapes :
+
+- **Étape 1** : onglets, boutons, en-têtes de tableaux, libellés des champs et
+  des listes, fenêtres, titres et légendes des résultats, états des contacts.
+- **Étape 2** : aides et infobulles, messages courts, avertissements et erreurs
+  du calcul, contenu des codes affiché (formules au point décimal en anglais),
+  textes des cartes de résultats, exemples.
+- **Étape 3** : note de calcul (titres, hypothèses, tableaux, paramètres des
+  chargements, mentions finales, date au format de la langue) et export Excel
+  (noms des feuilles, en-têtes, synthèse), titre du fichier d'export des
+  accélérogrammes. La note et le classeur sont rédigés dans la langue de
+  l'interface au moment où on les produit ; les messages du calcul qu'ils
+  reprennent restent dans la langue où le calcul a été lancé. Les colonnes à
+  liste de la note (type de coude, de té, de réduction, soudures) donnent
+  maintenant le libellé du choix, comme l'interface, et non plus sa valeur
+  enregistrée.
+
+Les noms saisis par l'utilisateur (cas de charge, repères, titre, notes, noms
+des supports et matériaux des exemples) ne se traduisent pas ; les références
+aux codes (« éq. (10) », « C 3650 ») et leurs notations (f_chaud du CODETI) non
+plus. Toute nouvelle phrase de l'interface s'écrit en français dans `t()` et
+reçoit sa traduction dans `src/i18n/en.js`, sans quoi le test échoue.

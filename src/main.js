@@ -127,7 +127,11 @@ async function exportSignals(id) {
   } catch {
     sets = Array.from({ length: plan.count }, (_, s) => planSet(plan, s));
   }
-  const title = `EasyPipeStress — accélérogrammes du séisme « ${lc.label || lc.id} » (${m.meta?.title ?? ''})\n${plan.count} jeux générés, compatibles avec les spectres du cas${plan.fit ? ` donnés à ${plan.fit} % d’amortissement` : ''} ; directions du repère global ; ré-importables tels quels`;
+  const head = t('EasyPipeStress — accélérogrammes du séisme « {name} » ({title})', { name: lc.label || lc.id, title: m.meta?.title ?? '' });
+  const body = plan.fit
+    ? t('{n} jeux générés, compatibles avec les spectres du cas donnés à {xi} % d’amortissement ; directions du repère global ; ré-importables tels quels', { n: plan.count, xi: plan.fit })
+    : t('{n} jeux générés, compatibles avec les spectres du cas ; directions du repère global ; ré-importables tels quels', { n: plan.count });
+  const title = `${head}\n${body}`;
   download(`accelerogrammes-${lc.id}.csv`, recordsToText(sets, title), 'text/csv');
 }
 

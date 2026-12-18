@@ -44,8 +44,8 @@ paragraph.
 
 The interface is available in **English and French**: it starts in the
 browser's language and the FR / EN buttons at the top left switch it at any
-time. Only the calculation report and the Excel export are still in French;
-their translation is the next step.
+time. The calculation report and the Excel export follow the interface
+language.
 
 ### Analyses
 
@@ -257,8 +257,8 @@ choix faits et conformité au texte du code, paragraphe par paragraphe.
 
 L'interface existe en **français et en anglais** : elle s'ouvre dans la langue
 du navigateur, et les boutons FR / EN en haut à gauche la changent à tout
-moment. Seules la note de calcul et l'export Excel sont encore en français ;
-leur traduction est la prochaine étape.
+moment. La note de calcul et l'export Excel suivent la langue de
+l'interface.
 
 ### Analyses
 
