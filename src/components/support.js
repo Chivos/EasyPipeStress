@@ -13,6 +13,7 @@
 // par le solveur non linéaire (fem/contact.js, nonlinear.js).
 
 import { vec } from '../core/linalg.js';
+import { t } from '../i18n.js';
 
 export const RIGID_T = 1e10; // N/mm
 export const RIGID_R = 1e14; // N·mm/rad
@@ -60,52 +61,52 @@ function snubberDirs(dir, axis, up) {
 //  - dynamicOnly : actif seulement dans les cas dynamiques (modal, séisme).
 export const SUPPORT_KINDS = {
   anchor: {
-    label: 'Ancrage (6 DDL bloqués)',
+    label: t('Ancrage (6 DDL bloqués)'),
     springs: () => [
       ...Object.values(GLOBAL).map((d) => ({ rot: false, dir: d })),
       ...Object.values(GLOBAL).map((d) => ({ rot: true, dir: d })),
     ],
   },
   rest: {
-    label: 'Appui simple (posé)',
+    label: t('Appui simple (posé)'),
     springs: ({ up }) => [{ rot: false, dir: up, bearing: true }],
   },
   guide: {
-    label: 'Guide latéral',
+    label: t('Guide latéral'),
     springs: ({ axis, up }) => lateralDirs(axis, up).map((d) => ({ rot: false, dir: d })),
   },
   restguide: {
-    label: 'Appui simple + guide latéral',
+    label: t('Appui simple + guide latéral'),
     springs: ({ axis, up }) => [{ rot: false, dir: up, bearing: true }, ...lateralDirs(axis, up).map((d) => ({ rot: false, dir: d }))],
   },
   clamp: {
-    label: 'Appui vertical bilatéral',
+    label: t('Appui vertical bilatéral'),
     springs: ({ up }) => [{ rot: false, dir: up }],
   },
   clampguide: {
-    label: 'Appui bilatéral + guide latéral',
+    label: t('Appui bilatéral + guide latéral'),
     springs: ({ axis, up }) => [{ rot: false, dir: up }, ...lateralDirs(axis, up).map((d) => ({ rot: false, dir: d }))],
   },
   axial: {
-    label: 'Butée axiale',
+    label: t('Butée axiale'),
     springs: ({ axis }) => [{ rot: false, dir: axis }],
   },
   variable: {
-    label: 'Support variable (précharge + raideur)',
+    label: t('Support variable (précharge + raideur)'),
     springs: ({ up }) => [{ rot: false, dir: up, flexible: true }],
     hanger: true,
   },
   constant: {
-    label: 'Support constant (précharge)',
+    label: t('Support constant (précharge)'),
     springs: () => [],
     hanger: true,
   },
   snubber: {
-    label: 'Dispositif auto-bloquant',
+    label: t('Dispositif auto-bloquant'),
     springs: ({ axis, up, comp }) => snubberDirs(comp.dir, axis, up).map((d) => ({ rot: false, dir: d, dynamicOnly: true })),
   },
   custom: {
-    label: 'Blocage personnalisé (DDL globaux)',
+    label: t('Blocage personnalisé (DDL globaux)'),
     springs: ({ comp }) => {
       const out = [];
       for (const ax of ['X', 'Y', 'Z']) if (comp.dofs?.includes(`D${ax}`)) out.push({ rot: false, dir: GLOBAL[ax] });
@@ -115,32 +116,32 @@ export const SUPPORT_KINDS = {
   },
 };
 
-export const SNUBBER_DIRS = { axial: 'Axiale (suivant le tube)', lateral: 'Latérale', vertical: 'Verticale', X: 'Globale X', Y: 'Globale Y', Z: 'Globale Z' };
+export const SNUBBER_DIRS = { axial: t('Axiale (suivant le tube)'), lateral: t('Latérale'), vertical: t('Verticale'), X: t('Globale X'), Y: t('Globale Y'), Z: t('Globale Z') };
 
 const F = {
   node: { key: 'node', label: 'Nœud', type: 'node', width: 60 },
-  label: { key: 'label', label: 'Repère', type: 'text', width: 90 },
-  kind: (kinds) => ({ key: 'kind', label: 'Type', type: 'select', options: () => kinds, optionLabel: (k) => SUPPORT_KINDS[k]?.label ?? k, width: 170 }),
-  stiffness: (title) => ({ key: 'stiffness', label: 'Raideur', unit: 'N/mm', type: 'number', width: 80, placeholder: 'rigide', title }),
+  label: { key: 'label', label: t('Repère'), type: 'text', width: 90 },
+  kind: (kinds) => ({ key: 'kind', label: t('Type'), type: 'select', options: () => kinds, optionLabel: (k) => SUPPORT_KINDS[k]?.label ?? k, width: 170 }),
+  stiffness: (title) => ({ key: 'stiffness', label: t('Raideur'), unit: 'N/mm', type: 'number', width: 80, placeholder: 'rigide', title }),
   gap: (title) => ({ key: 'gap', label: 'Jeu', unit: 'mm', type: 'text', width: 80, placeholder: 'aucun', title }),
   friction: {
     key: 'friction',
-    label: 'Frottement μ',
+    label: t('Frottement μ'),
     type: 'number',
     width: 80,
     placeholder: 'aucun',
     title:
-      'Coefficient de frottement de Coulomb entre la tuyauterie et le support (ordre de grandeur : 0,3 acier sur acier, 0,1 sur patin PTFE). ' +
-      'La force de frottement vaut μ fois la réaction du support et s’oppose au glissement. Pris en compte par le solveur non linéaire seulement (poids, dilatation) ; sans effet en séisme.',
+      t('Coefficient de frottement de Coulomb entre la tuyauterie et le support (ordre de grandeur : 0,3 acier sur acier, 0,1 sur patin PTFE). ') +
+      t('La force de frottement vaut μ fois la réaction du support et s’oppose au glissement. Pris en compte par le solveur non linéaire seulement (poids, dilatation) ; sans effet en séisme.'),
   },
 };
 const GAP_HELP =
-  'Jeu avant contact (mm). Une valeur : même jeu des deux côtés (5). Deux valeurs séparées par « / » : côté − puis côté + de la direction (2/5) ; ' +
-  '« - » à la place d’une valeur : pas de butée de ce côté (0/- : butée à un seul sens, au contact ; 3/- : appui placé 3 mm sous le tube). ' +
-  'Le côté + est celui des coordonnées globales croissantes (le haut pour une direction verticale). ' +
-  'Plusieurs directions bloquées : une entrée par direction, séparées par un espace, dans l’ordre des directions du support. ' +
-  'Solveur linéaire : une direction à jeu des deux côtés est libre en poids et en dilatation (un avertissement signale un jeu rattrapé) et bloquée en séisme ; ' +
-  'une butée au contact d’un côté est prise dans les deux sens (un avertissement signale un effort en sens inverse). Solveur non linéaire : le jeu se ferme quand il est rattrapé.';
+  t('Jeu avant contact (mm). Une valeur : même jeu des deux côtés (5). Deux valeurs séparées par « / » : côté − puis côté + de la direction (2/5) ; ') +
+  t('« - » à la place d’une valeur : pas de butée de ce côté (0/- : butée à un seul sens, au contact ; 3/- : appui placé 3 mm sous le tube). ') +
+  t('Le côté + est celui des coordonnées globales croissantes (le haut pour une direction verticale). ') +
+  t('Plusieurs directions bloquées : une entrée par direction, séparées par un espace, dans l’ordre des directions du support. ') +
+  t('Solveur linéaire : une direction à jeu des deux côtés est libre en poids et en dilatation (un avertissement signale un jeu rattrapé) et bloquée en séisme ; ') +
+  t('une butée au contact d’un côté est prise dans les deux sens (un avertissement signale un effort en sens inverse). Solveur non linéaire : le jeu se ferme quand il est rattrapé.');
 
 /**
  * Familles de supports de l'onglet de saisie : chacune a ses types, ses colonnes
@@ -149,54 +150,54 @@ const GAP_HELP =
 export const SUPPORT_FAMILIES = [
   {
     id: 'fixed',
-    label: 'Points fixes et blocages',
+    label: t('Points fixes et blocages'),
     addLabel: 'blocage',
     kinds: ['anchor', 'guide', 'axial', 'clamp', 'clampguide', 'custom'],
-    help: 'Blocages bilatéraux, rigides par défaut. Le blocage personnalisé se définit par ses DDL globaux (réglages avancés). Un jeu, différent de chaque côté si besoin, ou une butée à un seul sens se saisissent dans la colonne « Jeu » des réglages avancés (5, 2/5, 0/-).',
+    help: t('Blocages bilatéraux, rigides par défaut. Le blocage personnalisé se définit par ses DDL globaux (réglages avancés). Un jeu, différent de chaque côté si besoin, ou une butée à un seul sens se saisissent dans la colonne « Jeu » des réglages avancés (5, 2/5, 0/-).'),
     fields: [F.node, F.kind(['anchor', 'guide', 'axial', 'clamp', 'clampguide', 'custom']), F.label],
     advanced: [
-      { key: 'dofs', label: 'DDL (perso.)', type: 'text', width: 110, placeholder: 'DX DY RZ…', title: 'Pour le blocage personnalisé : DX DY DZ RX RY RZ' },
-      F.stiffness('Raideur en translation (vide = rigide)'),
+      { key: 'dofs', label: 'DDL (perso.)', type: 'text', width: 110, placeholder: 'DX DY RZ…', title: t('Pour le blocage personnalisé : DX DY DZ RX RY RZ') },
+      F.stiffness(t('Raideur en translation (vide = rigide)')),
       F.gap(GAP_HELP),
       F.friction,
-      { key: 'imposed', label: 'Dépl. imposé thermique', unit: 'mm', type: 'text', width: 120, placeholder: 'dx dy dz', title: 'Déplacement imposé appliqué dans les cas thermiques (mouvement de piquage), composantes globales' },
+      { key: 'imposed', label: t('Dépl. imposé thermique'), unit: 'mm', type: 'text', width: 120, placeholder: 'dx dy dz', title: t('Déplacement imposé appliqué dans les cas thermiques (mouvement de piquage), composantes globales') },
     ],
   },
   {
     id: 'rest',
-    label: 'Appuis simples (tuyauterie posée)',
-    addLabel: 'appui simple',
+    label: t('Appuis simples (tuyauterie posée)'),
+    addLabel: t('appui simple'),
     kinds: ['rest', 'restguide'],
-    help: 'La tuyauterie repose sur l’appui sans y être tenue. Solveur linéaire : un avertissement signale tout appui soulevé (poids, dilatation) ou qui décollerait sous séisme. Solveur non linéaire : l’appui décolle.',
+    help: t('La tuyauterie repose sur l’appui sans y être tenue. Solveur linéaire : un avertissement signale tout appui soulevé (poids, dilatation) ou qui décollerait sous séisme. Solveur non linéaire : l’appui décolle.'),
     fields: [F.node, F.kind(['rest', 'restguide']), F.label],
-    advanced: [F.stiffness('Raideur en translation (vide = rigide)'), F.gap(`Jeu du guide latéral. ${GAP_HELP}`), F.friction],
+    advanced: [F.stiffness(t('Raideur en translation (vide = rigide)')), F.gap(t('Jeu du guide latéral. {GAP_HELP}', { GAP_HELP })), F.friction],
   },
   {
     id: 'spring',
-    label: 'Supports à ressort',
-    addLabel: 'support à ressort',
+    label: t('Supports à ressort'),
+    addLabel: t('support à ressort'),
     kinds: ['variable', 'constant'],
-    help: 'Support variable : ressort vertical de raideur k, actif dans tous les cas, et précharge P (effort de réglage vers le haut) appliquée dans le cas poids propre ; effort repris = P − k·u. Support constant : précharge P seule, sans raideur. Les courses vers le haut et vers le bas, avant butée, se saisissent séparément (réglages avancés).',
+    help: t('Support variable : ressort vertical de raideur k, actif dans tous les cas, et précharge P (effort de réglage vers le haut) appliquée dans le cas poids propre ; effort repris = P − k·u. Support constant : précharge P seule, sans raideur. Les courses vers le haut et vers le bas, avant butée, se saisissent séparément (réglages avancés).'),
     fields: [
       F.node,
       F.kind(['variable', 'constant']),
-      { key: 'stiffness', label: 'Raideur', unit: 'N/mm', type: 'number', width: 80, placeholder: '—', title: 'Raideur du ressort (support variable) ; sans objet pour un support constant' },
-      { key: 'preload', label: 'Précharge', unit: 'N', type: 'number', width: 80, placeholder: '—', title: 'Effort vertical de réglage (vers le haut) exercé par le support sur la tuyauterie, appliqué dans le cas poids propre' },
+      { key: 'stiffness', label: t('Raideur'), unit: 'N/mm', type: 'number', width: 80, placeholder: '—', title: t('Raideur du ressort (support variable) ; sans objet pour un support constant') },
+      { key: 'preload', label: t('Précharge'), unit: 'N', type: 'number', width: 80, placeholder: '—', title: t('Effort vertical de réglage (vers le haut) exercé par le support sur la tuyauterie, appliqué dans le cas poids propre') },
       F.label,
     ],
     advanced: [
-      { key: 'travelUp', label: 'Course haut', unit: 'mm', type: 'number', width: 80, placeholder: 'libre', title: 'Course disponible vers le haut depuis la position de réglage, avant la butée haute ; vide : pas de butée de ce côté. Solveur linéaire : un avertissement signale une butée atteinte (poids, dilatation, séisme). Solveur non linéaire : la butée arrête le support.' },
-      { key: 'travelDown', label: 'Course bas', unit: 'mm', type: 'number', width: 80, placeholder: 'libre', title: 'Course disponible vers le bas depuis la position de réglage, avant la butée basse ; vide : pas de butée de ce côté. Elle peut différer de la course vers le haut.' },
+      { key: 'travelUp', label: t('Course haut'), unit: 'mm', type: 'number', width: 80, placeholder: 'libre', title: t('Course disponible vers le haut depuis la position de réglage, avant la butée haute ; vide : pas de butée de ce côté. Solveur linéaire : un avertissement signale une butée atteinte (poids, dilatation, séisme). Solveur non linéaire : la butée arrête le support.') },
+      { key: 'travelDown', label: t('Course bas'), unit: 'mm', type: 'number', width: 80, placeholder: 'libre', title: t('Course disponible vers le bas depuis la position de réglage, avant la butée basse ; vide : pas de butée de ce côté. Elle peut différer de la course vers le haut.') },
     ],
   },
   {
     id: 'snubber',
-    label: 'Dispositifs auto-bloquants',
-    addLabel: 'dispositif auto-bloquant',
+    label: t('Dispositifs auto-bloquants'),
+    addLabel: t('dispositif auto-bloquant'),
     kinds: ['snubber'],
-    help: 'Libres en poids et en dilatation, bloqués en analyse modale et en séisme. Le détail du support donne le déplacement thermique suivant sa direction (course à prévoir).',
-    fields: [F.node, { key: 'dir', label: 'Direction', type: 'select', options: () => Object.keys(SNUBBER_DIRS), optionLabel: (k) => SNUBBER_DIRS[k] ?? k, width: 150 }, F.label],
-    advanced: [F.stiffness('Raideur du dispositif bloqué (vide = rigide)')],
+    help: t('Libres en poids et en dilatation, bloqués en analyse modale et en séisme. Le détail du support donne le déplacement thermique suivant sa direction (course à prévoir).'),
+    fields: [F.node, { key: 'dir', label: t('Direction'), type: 'select', options: () => Object.keys(SNUBBER_DIRS), optionLabel: (k) => SNUBBER_DIRS[k] ?? k, width: 150 }, F.label],
+    advanced: [F.stiffness(t('Raideur du dispositif bloqué (vide = rigide)'))],
   },
 ];
 
@@ -208,21 +209,21 @@ export const hasAdvanced = (family, comp) => family.advanced.some((f) => comp[f.
 
 export const support = {
   id: 'support',
-  label: 'Support',
+  label: t('Support'),
   phase: 'point',
   // toutes les colonnes (note de calcul) ; la saisie se fait par famille (SUPPORT_FAMILIES)
   fields: [
     F.node,
     F.kind(Object.keys(SUPPORT_KINDS)),
-    F.stiffness('Raideur en translation (vide = rigide)'),
-    { key: 'preload', label: 'Précharge', unit: 'N', type: 'number', width: 80 },
+    F.stiffness(t('Raideur en translation (vide = rigide)')),
+    { key: 'preload', label: t('Précharge'), unit: 'N', type: 'number', width: 80 },
     { key: 'dofs', label: 'DDL (perso.)', type: 'text', width: 110 },
-    { key: 'dir', label: 'Direction (auto-bloquant)', type: 'text', width: 110 },
+    { key: 'dir', label: t('Direction (auto-bloquant)'), type: 'text', width: 110 },
     { key: 'gap', label: 'Jeu', unit: 'mm', type: 'text', width: 80 },
-    { key: 'travelUp', label: 'Course haut', unit: 'mm', type: 'number', width: 80 },
-    { key: 'travelDown', label: 'Course bas', unit: 'mm', type: 'number', width: 80 },
-    { key: 'friction', label: 'Frottement μ', type: 'number', width: 80 },
-    { key: 'imposed', label: 'Dépl. imposé thermique', unit: 'mm', type: 'text', width: 120 },
+    { key: 'travelUp', label: t('Course haut'), unit: 'mm', type: 'number', width: 80 },
+    { key: 'travelDown', label: t('Course bas'), unit: 'mm', type: 'number', width: 80 },
+    { key: 'friction', label: t('Frottement μ'), type: 'number', width: 80 },
+    { key: 'imposed', label: t('Dépl. imposé thermique'), unit: 'mm', type: 'text', width: 120 },
     F.label,
   ],
 
@@ -234,34 +235,34 @@ export const support = {
   mesh(comp, ctx) {
     const kindDef = SUPPORT_KINDS[comp.kind];
     if (!kindDef) {
-      ctx.error(`Support ${comp.label || comp.id} : type inconnu « ${comp.kind} ».`);
+      ctx.error(t('Support {label} : type inconnu « {kind} ».', { label: comp.label || comp.id, kind: comp.kind }));
       return;
     }
-    const idx = ctx.nodeIndex(comp.node, `Support « ${comp.label || comp.kind} »`);
+    const idx = ctx.nodeIndex(comp.node, t('Support « {label} »', { label: comp.label || comp.kind }));
     if (idx < 0) return;
     const axis = ctx.pipeAxisAt(idx);
     const specs = kindDef.springs({ axis, up: ctx.up, comp: { ...comp, dofs: String(comp.dofs ?? '').toUpperCase() } });
-    if (!specs.length && !kindDef.hanger) ctx.warn(`Support au nœud ${comp.node} : aucun degré de liberté bloqué.`);
+    if (!specs.length && !kindDef.hanger) ctx.warn(t('Support au nœud {node} : aucun degré de liberté bloqué.', { node: comp.node }));
     const kUser = +comp.stiffness;
     if (comp.kind === 'variable' && !(kUser > 0)) {
-      ctx.error(`Support variable au nœud ${comp.node} : raideur obligatoire.`);
+      ctx.error(t('Support variable au nœud {node} : raideur obligatoire.', { node: comp.node }));
       return;
     }
     const preload = kindDef.hanger && Number.isFinite(+comp.preload) ? +comp.preload : 0;
-    if (comp.kind === 'constant' && !(preload > 0)) ctx.warn(`Support constant au nœud ${comp.node} : précharge nulle, le support ne reprend aucun effort.`);
+    if (comp.kind === 'constant' && !(preload > 0)) ctx.warn(t('Support constant au nœud {node} : précharge nulle, le support ne reprend aucun effort.', { node: comp.node }));
     const imposed = parseVec(comp.imposed);
     // jeux : sur les directions de translation bloquées, hors appui de la tuyauterie posée
     const gapped = specs.filter((s) => !s.rot && !s.bearing && !s.dynamicOnly && !kindDef.hanger);
     const gaps = parseGaps(comp.gap, gapped.length);
-    if (gaps === null) ctx.warn(`Support au nœud ${comp.node} : jeu « ${comp.gap} » non compris (une valeur par direction bloquée, ${gapped.length} ici, ou une seule pour toutes ; « 2/5 » pour un jeu différent de chaque côté, « - » pour un côté sans butée) ; jeu ignoré.`);
-    else if (gaps.some((g) => g.minus > 0 || g.plus > 0) && comp.kind === 'anchor') ctx.warn(`Ancrage au nœud ${comp.node} : un jeu n’a pas de sens sur un ancrage ; jeu ignoré.`);
+    if (gaps === null) ctx.warn(t('Support au nœud {node} : jeu « {gap} » non compris (une valeur par direction bloquée, {n} ici, ou une seule pour toutes ; « 2/5 » pour un jeu différent de chaque côté, « - » pour un côté sans butée) ; jeu ignoré.', { node: comp.node, gap: comp.gap, n: gapped.length }));
+    else if (gaps.some((g) => g.minus > 0 || g.plus > 0) && comp.kind === 'anchor') ctx.warn(t('Ancrage au nœud {node} : un jeu n’a pas de sens sur un ancrage ; jeu ignoré.', { node: comp.node }));
     const travel = (v) => (v === '' || v == null || !(+v >= 0) ? null : +v);
     // frottement : sur les blocages en translation ; sans objet pour un ancrage, un support à ressort ou un auto-bloquant
     let mu = 0;
     if (comp.friction != null && String(comp.friction).trim() !== '') {
       const v = +String(comp.friction).replace(',', '.');
-      if (!(v >= 0)) ctx.warn(`Support au nœud ${comp.node} : coefficient de frottement « ${comp.friction} » non compris ; frottement ignoré.`);
-      else if (v > 0 && (comp.kind === 'anchor' || kindDef.hanger || comp.kind === 'snubber')) ctx.warn(`Support au nœud ${comp.node} : le frottement est sans objet pour ce type de support (${kindDef.label}) ; frottement ignoré.`);
+      if (!(v >= 0)) ctx.warn(t('Support au nœud {node} : coefficient de frottement « {friction} » non compris ; frottement ignoré.', { node: comp.node, friction: comp.friction }));
+      else if (v > 0 && (comp.kind === 'anchor' || kindDef.hanger || comp.kind === 'snubber')) ctx.warn(t('Support au nœud {node} : le frottement est sans objet pour ce type de support ({label}) ; frottement ignoré.', { node: comp.node, label: kindDef.label }));
       else mu = v;
     }
     const supIdx = ctx.addSupport({
@@ -279,7 +280,7 @@ export const support = {
       const g = (comp.kind !== 'anchor' && gaps ? gaps[gapped.indexOf(s)] : null) ?? { minus: 0, plus: 0 };
       const hasGap = g.minus > 0 || g.plus > 0;
       if (g.minus === Infinity && g.plus === Infinity) {
-        ctx.warn(`Support au nœud ${comp.node} : une direction sans butée d’aucun côté (jeu « ${comp.gap} ») ne retient rien ; direction ignorée.`);
+        ctx.warn(t('Support au nœud {node} : une direction sans butée d’aucun côté (jeu « {gap} ») ne retient rien ; direction ignorée.', { node: comp.node, gap: comp.gap }));
         continue;
       }
       // jeu des deux côtés : direction libre en statique linéaire (jeu supposé ouvert, contrôlé), bloquée en

@@ -7,6 +7,7 @@ import { spectrumFor } from './loads/seismic.js';
 import { MATCH, SRP, averageCheck } from './fem/motion-checks.js';
 import { PSD } from './fem/psd.js';
 import { lowCountWarning } from './transient.js';
+import { t } from './i18n.js';
 
 const DIRS = ['X', 'Y', 'Z'];
 const round = (x, d = 1) => Math.round(x * 10 ** d) / 10 ** d;
@@ -36,11 +37,11 @@ export function spectrumFitFindings(sets) {
 /** Texte de l'avertissement de spectrumFitFindings pour un cas sismique. */
 export function spectrumFitWarning(name, findings) {
   if (!findings.length) return null;
-  const list = findings.map((x) => `${x.dir} : ×${round(x.max, 2)} vers ${round(x.fAtMax, x.fAtMax < 10 ? 1 : 0)} Hz`).join(' ; ');
+  const list = findings.map((x) => t('{dir} : ×{value} vers {value2} Hz', { dir: x.dir, value: round(x.max, 2), value2: round(x.fAtMax, x.fAtMax < 10 ? 1 : 0) })).join(' ; ');
   return (
-    `${name} : ce spectre ne peut pas être suivi d’aussi près par des accélérogrammes : ${findings[0].suite ? 'le spectre moyen des jeux préparés' : 'le spectre des accélérogrammes préparés'} le dépasse de plus de ${Math.round(100 * (MATCH.maxRatio - 1))} % (${list}), ` +
-    'limite de l’USNRC SRP 3.7.1. Le calcul temporel sera majoré à ces fréquences. Causes habituelles : pic étroit très au-dessus de l’accélération à période nulle, front raide, amortissement faible. ' +
-    'Pour un spectre de plancher, préférer l’import de l’accélération de plancher (champ « Accélérogrammes »).'
+    t(findings[0].suite ? '{name} : ce spectre ne peut pas être suivi d’aussi près par des accélérogrammes : le spectre moyen des jeux préparés le dépasse de plus de {value} % ({list}), ' : '{name} : ce spectre ne peut pas être suivi d’aussi près par des accélérogrammes : le spectre des accélérogrammes préparés le dépasse de plus de {value} % ({list}), ', { name, value: Math.round(100 * (MATCH.maxRatio - 1)), list }) +
+    t('limite de l’USNRC SRP 3.7.1. Le calcul temporel sera majoré à ces fréquences. Causes habituelles : pic étroit très au-dessus de l’accélération à période nulle, front raide, amortissement faible. ') +
+    t('Pour un spectre de plancher, préférer l’import de l’accélération de plancher (champ « Accélérogrammes »).')
   );
 }
 
@@ -54,10 +55,10 @@ export function seismicDiagnostics(lc, r, mesh) {
   if (history) {
     // calcul temporel : pas sans état de contact cohérent, chocs trop brefs pour le pas le plus fin
     const { unconverged, resolved, contacts, dt, substeps } = r.info;
-    if (unconverged > 0) out.push(`${name} : ${unconverged} pas de temps sans état de contact cohérent (contacts qui s’ouvrent et se ferment dans le même pas) ; efforts de choc à interpréter avec prudence.`);
+    if (unconverged > 0) out.push(t('{name} : {unconverged} pas de temps sans état de contact cohérent (contacts qui s’ouvrent et se ferment dans le même pas) ; efforts de choc à interpréter avec prudence.', { name, unconverged }));
     if (!resolved) {
       const shortest = Math.min(...contacts.map((c) => c.period));
-      out.push(`${name} : raideur de contact trop grande pour le pas de temps le plus fin (période de contact ${round(1e6 * shortest, 0)} µs, pas ${round((1e6 * dt) / substeps, 0)} µs) ; les efforts de choc sont approchés. Donner aux supports concernés leur raideur réelle.`);
+      out.push(t('{name} : raideur de contact trop grande pour le pas de temps le plus fin (période de contact {value} µs, pas {value2} µs) ; les efforts de choc sont approchés. Donner aux supports concernés leur raideur réelle.', { name, value: round(1e6 * shortest, 0), value2: round((1e6 * dt) / substeps, 0) }));
     }
     // plage de vérification de l'EN 1998-1 § 3.2.3.1.2 (périodes de 0,2·T₁ à 2·T₁) : elle descend à la
     // moitié de la première fréquence propre. Les accélérogrammes ne dépendent que du séisme et n'ont
@@ -65,8 +66,14 @@ export function seismicDiagnostics(lc, r, mesh) {
     if (r.info.f1 > 0 && r.info.band && 0.5 * r.info.f1 < 0.95 * r.info.band[0]) {
       const below = r.info.f1 < 0.95 * r.info.band[0];
       out.push(
-        `${name} : ${below ? `la première fréquence propre (${round(r.info.f1, 2)} Hz) est sous` : `la moitié de la première fréquence propre (${round(0.5 * r.info.f1, 2)} Hz, soit deux fois la première période) est sous`} la plus basse fréquence des spectres (${round(r.info.band[0], 2)} Hz). ` +
-          `Les accélérogrammes n’ont pas de contenu en dessous : ${below ? 'la réponse de ce mode est sous-estimée' : 'la plage de vérification de l’EN 1998-1 (de 0,2·T₁ à 2·T₁) n’est pas couverte'}. Prolonger les spectres vers les basses fréquences.`,
+        `${name} : ` +
+          (below
+            ? t('la première fréquence propre ({f1} Hz) est sous la plus basse fréquence des spectres ({fmin} Hz).', { f1: round(r.info.f1, 2), fmin: round(r.info.band[0], 2) })
+            : t('la moitié de la première fréquence propre ({f} Hz, soit deux fois la première période) est sous la plus basse fréquence des spectres ({fmin} Hz).', { f: round(0.5 * r.info.f1, 2), fmin: round(r.info.band[0], 2) })) +
+          ' ' +
+          (below
+            ? t('Les accélérogrammes n’ont pas de contenu en dessous : la réponse de ce mode est sous-estimée. Prolonger les spectres vers les basses fréquences.')
+            : t('Les accélérogrammes n’ont pas de contenu en dessous : la plage de vérification de l’EN 1998-1 (de 0,2·T₁ à 2·T₁) n’est pas couverte. Prolonger les spectres vers les basses fréquences.')),
       );
     }
     // nombre de jeux en dessous du minimum recommandé
@@ -76,12 +83,12 @@ export function seismicDiagnostics(lc, r, mesh) {
     // (critère porté par la moyenne des jeux, comme le SRP 3.7.1 l'admet avec plusieurs jeux)
     const thin = Object.entries(r.info.directions ?? {})
       .filter(([, v]) => v.psdMean != null && v.psdMean < PSD.ratio)
-      .map(([d, v]) => `${d} : ${round(100 * v.psdMean, 0)} % vers ${round(v.psdMeanAt, v.psdMeanAt < 10 ? 1 : 0)} Hz`);
+      .map(([d, v]) => t('{d} : {value} % vers {value2} Hz', { d, value: round(100 * v.psdMean, 0), value2: round(v.psdMeanAt, v.psdMeanAt < 10 ? 1 : 0) }));
     if (thin.length) {
       const n = Math.max(...Object.values(r.info.directions).map((v) => v.psdSets ?? 0));
       out.push(
-        `${name} : la densité spectrale de puissance des accélérogrammes, moyenne des ${n} jeux, descend sous ${Math.round(100 * PSD.ratio)} % de la densité cible (${thin.join(' ; ')}), critère de l’USNRC SRP 3.7.1 (annexe B). ` +
-          'Les signaux manquent d’énergie dans cette bande, bien que leur spectre de réponse soit conforme : la réponse des modes voisins peut être sous-estimée.',
+        t('{name} : la densité spectrale de puissance des accélérogrammes, moyenne des {n} jeux, descend sous {value} % de la densité cible ({list}), critère de l’USNRC SRP 3.7.1 (annexe B). ', { name, n, value: Math.round(100 * PSD.ratio), list: thin.join(' ; ') }) +
+          t('Les signaux manquent d’énergie dans cette bande, bien que leur spectre de réponse soit conforme : la réponse des modes voisins peut être sous-estimée.'),
       );
     }
     // critères de l'USNRC SRP 3.7.1 (c) : pas plus de 10 % sous le spectre demandé, pas plus de 9
@@ -93,25 +100,25 @@ export function seismicDiagnostics(lc, r, mesh) {
       .filter(([, v]) => v.checked !== false)
       .map(([d, v]) => [d, suite && v.average ? v.average : { min: v.ratioMin, run: v.ratioRun }])
       .filter(([, c]) => c.min < MATCH.minRatio - 0.005 || c.run > MATCH.window - 1)
-      .map(([d, c]) => `${d} : minimum ${round(c.min, 2)}, ${c.run} fréquence(s) de suite sous le spectre`);
+      .map(([d, c]) => t('{d} : minimum {value}, {run} fréquence(s) de suite sous le spectre', { d, value: round(c.min, 2), run: c.run }));
     if (low.length) {
       out.push(
-        `${name} : ${suite ? 'le spectre moyen des jeux d’accélérogrammes' : 'le spectre d’au moins un accélérogramme'} passe sous le spectre demandé au-delà des tolérances de l’USNRC SRP 3.7.1 (10 % au plus, ${MATCH.window - 1} fréquences de suite au plus ; ${low.join(' ; ')}). ` +
-          'La réponse des modes de ces fréquences peut être sous-estimée.',
+        t(suite ? '{name} : le spectre moyen des jeux d’accélérogrammes passe sous le spectre demandé au-delà des tolérances de l’USNRC SRP 3.7.1 (10 % au plus, {window} fréquences de suite au plus ; {list}). ' : '{name} : le spectre d’au moins un accélérogramme passe sous le spectre demandé au-delà des tolérances de l’USNRC SRP 3.7.1 (10 % au plus, {window} fréquences de suite au plus ; {list}). ', { name, window: MATCH.window - 1, list: low.join(' ; ') }) +
+          t('La réponse des modes de ces fréquences peut être sous-estimée.'),
       );
     }
     const unchecked = dirs.filter(([, v]) => v.checked === false).map(([d]) => d);
-    if (unchecked.length) out.push(`${name} : accélérogrammes non contrôlés en ${unchecked.join(', ')} (pas de spectre dans cette direction).`);
+    if (unchecked.length) out.push(t('{name} : accélérogrammes non contrôlés en {list} (pas de spectre dans cette direction).', { name, list: unchecked.join(', ') }));
     // phase forte (5 à 75 % de l'intensité d'Arias) : 6 s au moins ; durée totale 20 s au moins ;
     // fréquence de Nyquist 50 Hz au moins (SRP 3.7.1)
     const short = dirs.filter(([, v]) => v.strongMin != null && v.strongMin < SRP.minStrong - 0.05).map(([d, v]) => `${d} : ${round(v.strongMin, 1)} s`);
-    if (short.length) out.push(`${name} : phase forte des accélérogrammes (5 à 75 % de l’intensité d’Arias) plus courte que les ${SRP.minStrong} s de l’USNRC SRP 3.7.1 (${short.join(' ; ')}).`);
+    if (short.length) out.push(t('{name} : phase forte des accélérogrammes (5 à 75 % de l’intensité d’Arias) plus courte que les {minStrong} s de l’USNRC SRP 3.7.1 ({list}).', { name, minStrong: SRP.minStrong, list: short.join(' ; ') }));
     const brief = dirs.filter(([, v]) => v.totalMin != null && v.totalMin < SRP.minDuration - 0.05).map(([d, v]) => `${d} : ${round(v.totalMin, 1)} s`);
-    if (brief.length) out.push(`${name} : durée totale des accélérogrammes inférieure aux ${SRP.minDuration} s de l’USNRC SRP 3.7.1 (${brief.join(' ; ')}).`);
+    if (brief.length) out.push(t('{name} : durée totale des accélérogrammes inférieure aux {minDuration} s de l’USNRC SRP 3.7.1 ({list}).', { name, minDuration: SRP.minDuration, list: brief.join(' ; ') }));
     const coarse = dirs.filter(([, v]) => v.nyquistMin != null && v.nyquistMin < SRP.minNyquist - 0.05).map(([d, v]) => `${d} : ${round(v.nyquistMin, 0)} Hz`);
-    if (coarse.length) out.push(`${name} : pas de temps des accélérogrammes trop grand (fréquence de Nyquist sous ${SRP.minNyquist} Hz, USNRC SRP 3.7.1 ; ${coarse.join(' ; ')}).`);
+    if (coarse.length) out.push(t('{name} : pas de temps des accélérogrammes trop grand (fréquence de Nyquist sous {minNyquist} Hz, USNRC SRP 3.7.1 ; {list}).', { name, minNyquist: SRP.minNyquist, list: coarse.join(' ; ') }));
     if (r.info.source === 'imported' && r.info.correlation > MATCH.maxCorrelation + 0.005) {
-      out.push(`${name} : corrélation entre composantes des accélérogrammes importés de ${round(r.info.correlation, 2)}, au-delà de ${MATCH.maxCorrelation} (composantes à considérer comme dépendantes).`);
+      out.push(t('{name} : corrélation entre composantes des accélérogrammes importés de {value}, au-delà de {maxCorrelation} (composantes à considérer comme dépendantes).', { name, value: round(r.info.correlation, 2), maxCorrelation: MATCH.maxCorrelation }));
     }
     // spectre des signaux nettement au-dessus du spectre demandé dans la bande utile : résultats majorés
     // jugé à partir de la moitié de la première fréquence propre (en dessous, sans effet sur la tuyauterie) ;
@@ -120,17 +127,17 @@ export function seismicDiagnostics(lc, r, mesh) {
     const peak = (v) => (suite && v.average?.fAtMax != null ? [v.average.max, v.average.fAtMax] : v.ratioMaxPiping != null ? [v.ratioMaxPiping, v.ratioAtPiping] : [v.ratioMax, v.ratioAt]);
     const high = Object.entries(r.info.directions ?? {})
       .filter(([, v]) => v.checked !== false && peak(v)[0] > MATCH.maxRatio + 0.005)
-      .map(([d, v]) => `${d} : × ${round(peak(v)[0], 2)} vers ${round(peak(v)[1], peak(v)[1] < 10 ? 1 : 0)} Hz`);
+      .map(([d, v]) => t('{d} : × {value} vers {value2} Hz', { d, value: round(peak(v)[0], 2), value2: round(peak(v)[1], peak(v)[1] < 10 ? 1 : 0) }));
     if (high.length) {
       out.push(
-        `${name} : le spectre ${suite ? 'moyen des jeux d’accélérogrammes' : 'des accélérogrammes'} dépasse le spectre demandé de plus de ${Math.round(100 * (MATCH.maxRatio - 1))} % (${high.join(' ; ')}). ` +
-          'Le spectre demandé ne peut pas être suivi de plus près à ces fréquences (accélération maximale du signal, front raide du spectre ou amortissement faible) ; les résultats des modes voisins sont majorés d’autant.',
+        t(suite ? '{name} : le spectre moyen des jeux d’accélérogrammes dépasse le spectre demandé de plus de {value} % ({list}). ' : '{name} : le spectre des accélérogrammes dépasse le spectre demandé de plus de {value} % ({list}). ', { name, value: Math.round(100 * (MATCH.maxRatio - 1)), list: high.join(' ; ') }) +
+          t('Le spectre demandé ne peut pas être suivi de plus près à ces fréquences (accélération maximale du signal, front raide du spectre ou amortissement faible) ; les résultats des modes voisins sont majorés d’autant.'),
       );
     }
   }
   // 1. modes omis sous la coupure (contrôle de Sturm non corrigé)
   if (modal.sturm?.missing > 0 && !modal.sturm.corrected) {
-    out.push(`${name} : le contrôle de Sturm compte ${modal.sturm.expected} modes sous ${cutoff} Hz, ${modal.sturm.found} ont été calculés ; résultat sismique non fiable (réduire la taille du modèle ou la fréquence de coupure).`);
+    out.push(t('{name} : le contrôle de Sturm compte {expected} modes sous {cutoff} Hz, {found} ont été calculés ; résultat sismique non fiable (réduire la taille du modèle ou la fréquence de coupure).', { name, expected: modal.sturm.expected, cutoff, found: modal.sturm.found }));
   }
   // 2. coupure placée dans la zone amplifiée du spectre : la masse manquante, prise
   //    à l'accélération à période nulle, sous-estime la réponse des modes non retenus
@@ -141,21 +148,21 @@ export function seismicDiagnostics(lc, r, mesh) {
     if (!sp?.points?.length || !+sp.factor) continue;
     const a0 = zpa(sp.points);
     const ac = spectrumAt(sp.points, cutoff, lc.interp);
-    if (a0 > 0 && ac > 1.05 * a0) amplified.push(`${d} : ${round(ac, 3)} g à ${cutoff} Hz pour ${round(a0, 3)} g à période nulle`);
+    if (a0 > 0 && ac > 1.05 * a0) amplified.push(t('{d} : {value} g à {cutoff} Hz pour {value2} g à période nulle', { d, value: round(ac, 3), cutoff, value2: round(a0, 3) }));
   }
   if (amplified.length) {
     out.push(
-      `${name} : la fréquence de coupure (${cutoff} Hz) est dans la zone amplifiée du spectre (${[...new Set(amplified)].join(' ; ')}). ` +
-        (history ? 'Les modes non retenus ne sont représentés que par leur réponse statique : leur réponse est sous-estimée. ' : lc.missingMass !== false ? 'La masse manquante est calculée à l’accélération à période nulle : réponse des modes non retenus sous-estimée. ' : '') +
-        'Porter la coupure à la fréquence où le spectre rejoint l’accélération à période nulle.',
+      t('{name} : la fréquence de coupure ({cutoff} Hz) est dans la zone amplifiée du spectre ({list}). ', { name, cutoff, list: [...new Set(amplified)].join(' ; ') }) +
+        (history ? t('Les modes non retenus ne sont représentés que par leur réponse statique : leur réponse est sous-estimée. ') : lc.missingMass !== false ? t('La masse manquante est calculée à l’accélération à période nulle : réponse des modes non retenus sous-estimée. ') : '') +
+        t('Porter la coupure à la fréquence où le spectre rejoint l’accélération à période nulle.'),
     );
   }
   // 3. combinaison quadratique simple (SRSS) avec des modes de fréquences voisines
   const used = modal.modes.filter((m) => m.freq <= cutoff);
   if (lc.modal === 'SRSS' && !history) {
     const close = [];
-    for (let k = 1; k < used.length; k++) if (used[k].freq <= 1.1 * used[k - 1].freq) close.push(`${round(used[k - 1].freq, 2)} et ${round(used[k].freq, 2)} Hz`);
-    if (close.length) out.push(`${name} : combinaison SRSS avec des modes de fréquences voisines (écart ≤ 10 % : ${close.slice(0, 3).join(' ; ')}${close.length > 3 ? '…' : ''}) ; la combinaison CQC est recommandée dans ce cas.`);
+    for (let k = 1; k < used.length; k++) if (used[k].freq <= 1.1 * used[k - 1].freq) close.push(t('{f1} et {f2} Hz', { f1: round(used[k - 1].freq, 2), f2: round(used[k].freq, 2) }));
+    if (close.length) out.push(t('{name} : combinaison SRSS avec des modes de fréquences voisines (écart ≤ 10 % : {list}{more}) ; la combinaison CQC est recommandée dans ce cas.', { name, list: close.slice(0, 3).join(' ; '), more: close.length > 3 ? '…' : '' }));
   }
   // 4. maillage trop lâche pour les modes jusqu'à la coupure : moins de deux
   //    éléments par demi-onde de flexion, λ/2 = √(π/(2f))·(EI/m)^¼
@@ -170,8 +177,8 @@ export function seismicDiagnostics(lc, r, mesh) {
   if (coarse.length) {
     const worst = coarse.reduce((a, b) => (b.e.L / b.half > a.e.L / a.half ? b : a));
     out.push(
-      `${name} : ${coarse.length} élément(s) trop long(s) pour représenter les modes jusqu’à ${cutoff} Hz (par ex. ${worst.e.label} : ${round(worst.e.L, 0)} mm pour une demi-onde de flexion de ${round(worst.half, 0)} mm) ; ` +
-        'fréquences des modes élevés sous-estimées. Réduire la longueur maximale d’élément (onglet Projet).',
+      t('{name} : {n} élément(s) trop long(s) pour représenter les modes jusqu’à {cutoff} Hz (par ex. {label} : {value} mm pour une demi-onde de flexion de {value2} mm) ; ', { name, n: coarse.length, cutoff, label: worst.e.label, value: round(worst.e.L, 0), value2: round(worst.half, 0) }) +
+        t('fréquences des modes élevés sous-estimées. Réduire la longueur maximale d’élément (onglet Projet).'),
     );
   }
   return out;
@@ -279,42 +286,46 @@ export function resultDiagnostics({ mesh, cases, contacts = contactFindings({ me
   const out = [];
   const W = cases.filter((c) => c.type === 'weight' && c.fe !== false);
   // 1. plusieurs cas de poids : cumulés dans M_A (éq. 6, 8, 10)
-  if (W.length > 1) out.push(`${W.length} cas de poids propre actifs (${W.map((c) => c.id).join(', ')}) : leurs moments sont cumulés dans M_A (éq. 6, 8 et 10). N’activer qu’un seul cas de poids par calcul.`);
+  if (W.length > 1) out.push(t('{n} cas de poids propre actifs ({list}) : leurs moments sont cumulés dans M_A (éq. 6, 8 et 10). N’activer qu’un seul cas de poids par calcul.', { n: W.length, list: W.map((c) => c.id).join(', ') }));
   // 2. contacts : le calcul est linéaire, les supports à contact sont contrôlés après coup
-  const name = (c) => `${mesh.supports[c.support].label} (nœud ${mesh.nodes[mesh.supports[c.support].node].label})`;
+  const name = (c) => t('{support} (nœud {node})', { support: mesh.supports[c.support].label, node: mesh.nodes[mesh.supports[c.support].node].label });
   const of = (type) => contacts.filter((c) => c.type === type);
-  const lifted = of('liftoff').map((c) => `${name(c)} : ${round(c.value, 0)} N vers le haut sous ${c.state}`);
+  const lifted = of('liftoff').map((c) => t('{name} : {value} N vers le haut sous {state}', { name: name(c), value: round(c.value, 0), state: c.state }));
   if (lifted.length) {
     out.push(
-      `Appui(s) soulevé(s) — ${lifted.join(' ; ')}. Le calcul est linéaire : l’appui retient la tuyauterie vers le haut alors qu’un appui simple décollerait. ` +
-        'Résultats à confirmer en supprimant cet appui dans les cas concernés, ou en le remplaçant par un support adapté (bilatéral, variable).',
+      t('Appui(s) soulevé(s) — {list}. Le calcul est linéaire : l’appui retient la tuyauterie vers le haut alors qu’un appui simple décollerait. ', { list: lifted.join(' ; ') }) +
+        t('Résultats à confirmer en supprimant cet appui dans les cas concernés, ou en le remplaçant par un support adapté (bilatéral, variable).'),
     );
   }
-  const seismicLift = of('seismicLiftoff').map((c) => `${name(c)} : effort sismique vertical ${round(c.value, 0)} N pour ${round(c.limit, 0)} N portés (${c.state})`);
-  if (seismicLift.length) out.push(`Appui(s) simple(s) qui décollerai(en)t sous séisme — ${seismicLift.join(' ; ')}. Le calcul sismique les prend bilatéraux.`);
+  const seismicLift = of('seismicLiftoff').map((c) => t('{name} : effort sismique vertical {value} N pour {limit} N portés ({state})', { name: name(c), value: round(c.value, 0), limit: round(c.limit, 0), state: c.state }));
+  if (seismicLift.length) out.push(t('Appui(s) simple(s) qui décollerai(en)t sous séisme — {list}. Le calcul sismique les prend bilatéraux.', { list: seismicLift.join(' ; ') }));
   const axis = (d) => ['X', 'Y', 'Z'].find((_, i) => Math.abs(Math.abs(d[i]) - 1) < 1e-6) ?? `(${d.map((x) => round(x, 2)).join(' ; ')})`;
   const sideName = (c) => `${c.side > 0 ? '+' : '−'}${axis(c.dir)}`;
-  const gaps = of('gap').map((c) => `${name(c)}, direction ${axis(c.dir)} : déplacement ${round(c.value, 2)} mm pour un jeu de ${round(c.limit, 2)} mm${c.sided ? ` côté ${sideName(c)}` : ''} sous ${c.state}`);
+  const gaps = of('gap').map((c) =>
+    c.sided
+      ? t('{support}, direction {axis} : déplacement {d} mm pour un jeu de {gap} mm côté {side} sous {state}', { support: name(c), axis: axis(c.dir), d: round(c.value, 2), gap: round(c.limit, 2), side: sideName(c), state: c.state })
+      : t('{support}, direction {axis} : déplacement {d} mm pour un jeu de {gap} mm sous {state}', { support: name(c), axis: axis(c.dir), d: round(c.value, 2), gap: round(c.limit, 2), state: c.state }),
+  );
   if (gaps.length) {
     out.push(
-      `Jeu(x) rattrapé(s) — ${gaps.join(' ; ')}. Le calcul statique laisse cette direction libre : le support devrait porter, efforts et contraintes sont à confirmer en supprimant le jeu de ce support.`,
+      t('Jeu(x) rattrapé(s) — {list}. Le calcul statique laisse cette direction libre : le support devrait porter, efforts et contraintes sont à confirmer en supprimant le jeu de ce support.', { list: gaps.join(' ; ') }),
     );
   }
-  const oneWay = of('oneWay').map((c) => `${name(c)}, direction ${axis(c.dir)} : ${round(c.value, 0)} N vers ${sideName(c)} sous ${c.state}`);
+  const oneWay = of('oneWay').map((c) => t('{name}, direction {axis} : {value} N vers {side} sous {state}', { name: name(c), axis: axis(c.dir), value: round(c.value, 0), side: sideName(c), state: c.state }));
   if (oneWay.length) {
     out.push(
-      `Butée(s) à un seul sens sollicitée(s) en sens inverse — ${oneWay.join(' ; ')}. Le calcul est linéaire : la butée retient la tuyauterie du côté où elle est libre. ` +
-        'Résultats à confirmer avec le solveur non linéaire, ou en supprimant cette butée dans les cas concernés.',
+      t('Butée(s) à un seul sens sollicitée(s) en sens inverse — {list}. Le calcul est linéaire : la butée retient la tuyauterie du côté où elle est libre. ', { list: oneWay.join(' ; ') }) +
+        t('Résultats à confirmer avec le solveur non linéaire, ou en supprimant cette butée dans les cas concernés.'),
     );
   }
-  const travel = of('travel').map((c) => `${name(c)} : butée ${c.side}, déplacement ${round(c.value, 2)} mm pour une course de ${round(c.limit, 2)} mm sous ${c.state}`);
-  if (travel.length) out.push(`Course de support à ressort dépassée — ${travel.join(' ; ')}. Le calcul ne bloque pas le support sur sa butée : choisir un support de course suffisante ou revoir son réglage.`);
-  const restLifted = of('seismicRestLifted').map((c) => `${name(c)} : décollé sous ${c.state}`);
-  if (restLifted.length) out.push(`Appui(s) décollé(s) en service, compté(s) actif(s) sous séisme — ${restLifted.join(' ; ')}. L’analyse sismique est linéaire : elle prend l’appui bilatéral.`);
-  const gapSize = (c) => (c.sides ? `${c.sides.map((g, i) => (Number.isFinite(g) ? `${i ? '+' : '−'}${round(g, 2)}` : `${i ? '+' : '−'} libre`)).join(' / ')} mm` : `${round(c.limit, 2)} mm`);
-  const gapOpen = of('seismicGapOpen').map((c) => `${name(c)}, direction ${axis(c.dir)} : jeu de ${gapSize(c)} ouvert sous ${c.state}`);
-  if (gapOpen.length) out.push(`Jeu(x) ouvert(s) en service, support(s) compté(s) actif(s) sous séisme — ${gapOpen.join(' ; ')}. L’analyse sismique est linéaire : elle ignore le jeu.`);
-  const seismicTravel = of('seismicTravel').map((c) => `${name(c)} : butée ${c.side}, ${round(c.value, 2)} mm pour une course de ${round(c.limit, 2)} mm (${c.state})`);
-  if (seismicTravel.length) out.push(`Course de support à ressort dépassée sous séisme — ${seismicTravel.join(' ; ')}.`);
+  const travel = of('travel').map((c) => t('{name} : butée {side}, déplacement {value} mm pour une course de {limit} mm sous {state}', { name: name(c), side: c.side, value: round(c.value, 2), limit: round(c.limit, 2), state: c.state }));
+  if (travel.length) out.push(t('Course de support à ressort dépassée — {list}. Le calcul ne bloque pas le support sur sa butée : choisir un support de course suffisante ou revoir son réglage.', { list: travel.join(' ; ') }));
+  const restLifted = of('seismicRestLifted').map((c) => t('{name} : décollé sous {state}', { name: name(c), state: c.state }));
+  if (restLifted.length) out.push(t('Appui(s) décollé(s) en service, compté(s) actif(s) sous séisme — {list}. L’analyse sismique est linéaire : elle prend l’appui bilatéral.', { list: restLifted.join(' ; ') }));
+  const gapSize = (c) => (c.sides ? `${c.sides.map((g, i) => (Number.isFinite(g) ? `${i ? '+' : '−'}${round(g, 2)}` : `${i ? '+' : '−'} ${t('libre')}`)).join(' / ')} mm` : `${round(c.limit, 2)} mm`);
+  const gapOpen = of('seismicGapOpen').map((c) => t('{name}, direction {axis} : jeu de {gap} ouvert sous {state}', { name: name(c), axis: axis(c.dir), gap: gapSize(c), state: c.state }));
+  if (gapOpen.length) out.push(t('Jeu(x) ouvert(s) en service, support(s) compté(s) actif(s) sous séisme — {list}. L’analyse sismique est linéaire : elle ignore le jeu.', { list: gapOpen.join(' ; ') }));
+  const seismicTravel = of('seismicTravel').map((c) => t('{name} : butée {side}, {value} mm pour une course de {limit} mm ({state})', { name: name(c), side: c.side, value: round(c.value, 2), limit: round(c.limit, 2), state: c.state }));
+  if (seismicTravel.length) out.push(t('Course de support à ressort dépassée sous séisme — {list}.', { list: seismicTravel.join(' ; ') }));
   return out;
 }

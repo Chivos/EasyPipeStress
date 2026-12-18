@@ -18,6 +18,7 @@ import { densityToInternal, kgToT, AXES } from './units.js';
 import { vec } from './linalg.js';
 import { elementFrame } from '../fem/beam3d.js';
 import { pipeAxisAtNode } from './frames.js';
+import { t } from '../i18n.js';
 
 export class ModelError extends Error {
   constructor(errors, warnings = []) {
@@ -116,8 +117,8 @@ export function buildMesh(model, { factors = genericFactors, tolerant = false } 
   // --- 3 bis. tés : tronçon rigide au départ de chaque dérivation, de l'axe du
   // collecteur jusqu'à sa paroi (De/2 du collecteur), comme PIPESTRESS (option)
   if (settings.teeRigidBranch !== false) {
-    for (const t of model.components.filter((c) => c.type === 'tee')) {
-      const node = String(t.node ?? '').trim();
+    for (const tee of model.components.filter((c) => c.type === 'tee')) {
+      const node = String(tee.node ?? '').trim();
       const at = segments.filter((s) => s.a === node || s.b === node);
       if (at.length < 3) continue; // signalé par le composant té
       const away = (s) => vec.unit(s.a === node ? vec.sub(s.pb, s.pa) : vec.sub(s.pa, s.pb));
@@ -135,7 +136,7 @@ export function buildMesh(model, { factors = genericFactors, tolerant = false } 
         const L = vec.norm(vec.sub(s.pb, s.pa));
         if (s.kind !== 'pipe' || !(d > 0)) return;
         if (L <= d + 1) {
-          warnings.push(`Té ${node} : dérivation trop courte pour le tronçon rigide (${L.toFixed(0)} mm ≤ De/2 du collecteur) ; tronçon rigide ignoré.`);
+          warnings.push(t('Té {node} : dérivation trop courte pour le tronçon rigide ({value} mm ≤ De/2 du collecteur) ; tronçon rigide ignoré.', { node, value: L.toFixed(0) }));
           return;
         }
         const label = `${node}P${k > 2 ? k - 1 : ''}`;
@@ -228,11 +229,11 @@ export function buildMesh(model, { factors = genericFactors, tolerant = false } 
     const sec = p.taper ? taperAt((re.frac[0] + re.frac[1]) / 2) : sections.get(p.section);
     const mat = materials.get(p.material);
     if (!sec) {
-      errors.push(`Élément ${seg.a}-${seg.b} : section « ${p.section} » introuvable.`);
+      errors.push(t('Élément {a}-{b} : section « {section} » introuvable.', { a: seg.a, b: seg.b, section: p.section }));
       continue;
     }
     if (!mat) {
-      errors.push(`Élément ${seg.a}-${seg.b} : matériau « ${p.material} » introuvable.`);
+      errors.push(t('Élément {a}-{b} : matériau « {material} » introuvable.', { a: seg.a, b: seg.b, material: p.material }));
       continue;
     }
     let sp;
@@ -249,7 +250,7 @@ export function buildMesh(model, { factors = genericFactors, tolerant = false } 
     const { L, R } = elementFrame(p1, p2, up);
     const cold = materialAt(mat, tRef);
     const hot = materialAt(mat, p.T1);
-    if (hot.outOfRange) warnings.push(`Matériau ${mat.id} : température ${p.T1} °C hors de la table (extrapolation constante).`);
+    if (hot.outOfRange) warnings.push(t('Matériau {id} : température {T1} °C hors de la table (extrapolation constante).', { id: mat.id, T1: p.T1 }));
     const f = factors({ kind: seg.kind, sec: sp, bend: p.bend, reducer: p.reducer, P: p.P1, Ec: cold.E, params: model.code?.params ?? {} });
     const valve = p.valve ?? null;
     // robinet : masse totale répartie sur la longueur, sans fluide ni calorifuge
@@ -325,8 +326,8 @@ export function buildMesh(model, { factors = genericFactors, tolerant = false } 
     nodeIndex(label, what) {
       const l = String(label ?? '').trim();
       if (nodeIndex.has(l)) return nodeIndex.get(l);
-      if (corners.has(l)) errors.push(`${what} : le nœud ${l} est le sommet d'un coude ; utiliser ${l}A, ${l}M ou ${l}B.`);
-      else errors.push(`${what} : nœud « ${l} » inexistant.`);
+      if (corners.has(l)) errors.push(t('{what} : le nœud {l} est le sommet d\'un coude ; utiliser {l}A, {l}M ou {l}B.', { what, l }));
+      else errors.push(t('{what} : nœud « {l} » inexistant.', { what, l }));
       return -1;
     },
     pipeAxisAt: (i) => pipeAxisAtNode(nodeElems[i], i),
@@ -353,9 +354,9 @@ export function buildMesh(model, { factors = genericFactors, tolerant = false } 
     },
   };
   for (const c of byPhase('point')) components.get(c.type).mesh(c, pointCtx);
-  for (const c of model.components) if (!components.has(c.type)) warnings.push(`Composant de type inconnu « ${c.type} » ignoré.`);
+  for (const c of model.components) if (!components.has(c.type)) warnings.push(t('Composant de type inconnu « {type} » ignoré.', { type: c.type }));
 
-  if (!elements.length) errors.push('Le modèle ne contient aucun élément de tuyauterie.');
+  if (!elements.length) errors.push(t('Le modèle ne contient aucun élément de tuyauterie.'));
   // charges de volume concentrées aux nœuds (réglage de comparaison, voir loads/common.js)
   const lumpedLoads = model.settings?.bodyLoads === 'lumped';
   const mesh = { nodes, nodeIndex, elements, springs, supports, pointMasses, tees, corners, up, nodeElems, lumpedLoads, errors, warnings };

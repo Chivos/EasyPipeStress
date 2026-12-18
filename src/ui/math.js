@@ -12,6 +12,8 @@
 // seul repère en caractères droits (S_{chaud}). Les nombres acceptent la virgule.
 // mathHTML ne dépend pas du navigateur : elle rend une chaîne HTML.
 
+import { decimals } from '../i18n.js';
+
 const GREEK = {
   alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', Delta: 'Δ', epsilon: 'ε', theta: 'θ', lambda: 'λ', mu: 'μ', nu: 'ν',
   xi: 'ξ', pi: 'π', rho: 'ρ', sigma: 'σ', Sigma: 'Σ', tau: 'τ', varphi: 'φ', phi: 'φ', omega: 'ω', Omega: 'Ω',
@@ -187,7 +189,7 @@ function render(node) {
  */
 export function mathHTML(src, { display = true } = {}) {
   // dans \text{…}, les espaces comptent : ils sont protégés avant le découpage
-  const prepared = String(src).replace(/\\text\{([^}]*)\}/g, (_, s) => `\\text{${s.replace(/ /g, '\\ ')}}`);
+  const prepared = decimals(String(src)).replace(/\\text\{([^}]*)\}/g, (_, s) => `\\text{${s.replace(/ /g, '\\ ')}}`);
   const nodes = parseRow(tokenize(prepared), { i: 0 });
   return `<span class="math${display ? ' display' : ''}">${row(nodes)}</span>`;
 }

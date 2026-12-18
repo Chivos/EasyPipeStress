@@ -46,6 +46,7 @@ import { materialAt, refTemperature } from '../core/materials.js';
 import { summarize } from './common.js';
 import { pipeSection } from '../core/sections.js';
 import { axialForce, torsion, planeBending, planeMomentRow, ecOverEh, checkPoint, reducedBranch, loadSets, activeLoads } from './shared.js';
+import { t } from '../i18n.js';
 
 export const DEFAULT_PARAMS = {
   cycles: 7000,
@@ -82,15 +83,15 @@ export function componentFactors({ kind, sec, bend, reducer, P = 0, Ec, params =
   }
   if (kind !== 'bend' || !bend) return one;
   const r = sec.rm;
-  const t = sec.t;
+  const thk = sec.t;
   const R = bend.radius;
-  const h = (t * R) / (r * r);
+  const h = (thk * R) / (r * r);
   let k = Math.max(1, 1.65 / h);
   let ii = Math.max(1, 0.9 / h ** (2 / 3));
   let io = Math.max(1, 0.75 / h ** (2 / 3));
   if (params.pressureCorrection && P > 0 && Ec > 0) {
-    k = Math.max(1, k / (1 + 6 * (P / Ec) * (r / t) ** (7 / 3) * (R / r) ** (1 / 3)));
-    const d = 1 + 3.25 * (P / Ec) * (r / t) ** (5 / 2) * (R / r) ** (2 / 3);
+    k = Math.max(1, k / (1 + 6 * (P / Ec) * (r / thk) ** (7 / 3) * (R / r) ** (1 / 3)));
+    const d = 1 + 3.25 * (P / Ec) * (r / thk) ** (5 / 2) * (R / r) ** (2 / 3);
     ii = Math.max(1, ii / d);
     io = Math.max(1, io / d);
   }
@@ -116,14 +117,14 @@ function modulus(pt, sec) {
       Z,
       Zt: sec.Z, // torsion : module du tube
       zItems: [
-        ['Module du tube Z = π(D⁴ − d⁴)/(32D) (torsion)', sec.Z, 'mm³'],
-        ['Rayon moyen du piquage r₂', sec.rm, 'mm'],
-        ['Épaisseur effective T_s = min(T_h ; i_i·T_b)', Ts, 'mm'],
-        ['Module Z_e = π·r₂²·T_s (piquage réduit, éq. 21)', Z, 'mm³'],
+        [t('Module du tube Z = π(D⁴ − d⁴)/(32D) (torsion)'), sec.Z, 'mm³'],
+        [t('Rayon moyen du piquage r₂'), sec.rm, 'mm'],
+        [t('Épaisseur effective T_s = min(T_h ; i_i·T_b)'), Ts, 'mm'],
+        [t('Module Z_e = π·r₂²·T_s (piquage réduit, éq. 21)'), Z, 'mm³'],
       ],
     };
   }
-  return { Z: sec.Z, Zt: sec.Z, zItems: [['Module Z = π(D⁴ − d⁴)/(32D)', sec.Z, 'mm³']] };
+  return { Z: sec.Z, Zt: sec.Z, zItems: [[t('Module Z = π(D⁴ − d⁴)/(32D)'), sec.Z, 'mm³']] };
 }
 
 /** Contrainte combinée √[(|Sa| + Sb)² + (2St)²] et ses termes (Z : flexion, Zt : torsion). */
@@ -134,60 +135,60 @@ function combined({ Fa, Mi, Mo, Mt, Ap, Z, Zt = Z, ia, ii, io, it = 1 }) {
   return { Sa, Sb, St, S: Math.hypot(Sa + Sb, 2 * St) };
 }
 
-const MOMENT_COLS = ['M_t (torsion)', 'M_i (dans le plan)', 'M_o (hors plan)', 'Résultant'];
-const MOMENT_TITLE = 'Moments à l’extrémité de l’élément (plan du coude ou du té, N·m)';
+const MOMENT_COLS = ['M_t (torsion)', t('M_i (dans le plan)'), t('M_o (hors plan)'), t('Résultant')];
+const MOMENT_TITLE = t('Moments à l’extrémité de l’élément (plan du coude ou du té, N·m)');
 
 export const b313 = {
   id: 'b31-3',
-  label: 'ASME B31.3-2012 — Process Piping',
+  label: t('ASME B31.3-2012 — Process Piping'),
   short: 'ASME B31.3-2012',
-  reference: 'ASME B31.3-2012 (révision de l’édition 2010) — §302.3.5, §302.3.6, §319.4.4, §320 ; facteurs de l’Appendix D (tableau D300). Éditions 2020 et suivantes (facteurs ASME B31J) non reprises.',
+  reference: t('ASME B31.3-2012 (révision de l’édition 2010) — §302.3.5, §302.3.6, §319.4.4, §320 ; facteurs de l’Appendix D (tableau D300). Éditions 2020 et suivantes (facteurs ASME B31J) non reprises.'),
   defaults: DEFAULT_PARAMS,
-  materialHelp: 'Colonne S : contrainte admissible de base du B31.3 (tableau A-1 de l’édition 2012) ; les valeurs par défaut de la bibliothèque sont indicatives et établies pour le RCC-M.',
+  materialHelp: t('Colonne S : contrainte admissible de base du B31.3 (tableau A-1 de l’édition 2012) ; les valeurs par défaut de la bibliothèque sont indicatives et établies pour le RCC-M.'),
   params: [
-    { key: 'cycles', label: 'Nombre de cycles équivalents N', type: 'number', title: 'f = 6·N^−0,2, borné entre 0,15 et 1,0 (éq. 1c)' },
-    { key: 'pressureCorrection', label: 'Correction de pression sur k et i des coudes', type: 'checkbox', title: 'Appendix D, note 7 : coudes de grand diamètre et faible épaisseur' },
+    { key: 'cycles', label: t('Nombre de cycles équivalents N'), type: 'number', title: t('f = 6·N^−0,2, borné entre 0,15 et 1,0 (éq. 1c)') },
+    { key: 'pressureCorrection', label: t('Correction de pression sur k et i des coudes'), type: 'checkbox', title: t('Appendix D, note 7 : coudes de grand diamètre et faible épaisseur') },
   ],
   componentFactors,
-  eqName: (eq) => ({ SL: 'S_L (23a)', SE: 'S_E (17)', SE1b: 'S_E (1b)', OCC: 'Occasionnel' })[eq] ?? eq,
+  eqName: (eq) => ({ SL: 'S_L (23a)', SE: 'S_E (17)', SE1b: 'S_E (1b)', OCC: t('Occasionnel') })[eq] ?? eq,
   /** Un seul critère occasionnel : le premier niveau coché du cas sismique. */
   singleLevel: { label: 'occasionnel', k: K_OCC },
-  levelsTitle: 'Séisme : charge occasionnelle (§302.3.6)',
-  levelsHelp: 'Un seul critère occasionnel pour ce code (admissible 1,33·S_h) : le premier niveau coché est vérifié.',
+  levelsTitle: t('Séisme : charge occasionnelle (§302.3.6)'),
+  levelsHelp: t('Un seul critère occasionnel pour ce code (admissible 1,33·S_h) : le premier niveau coché est vérifié.'),
   equations: [
     {
       ref: '(23a)',
-      name: 'Charges permanentes : poids + pression',
+      name: t('Charges permanentes : poids + pression'),
       formula: 'S_L = √[(|S_a| + S_b)² + (2S_t)²] ≤ S_h ; S_a = F_a/A_p, S_b = √[(I_i·M_i)² + (I_o·M_o)²]/Z, S_t = M_t/(2Z) ; I = max(1 ; 0,75i)',
       math: [String.raw`S_L = \sqrt{(|S_a| + S_b)^2 + (2 S_t)^2} \le S_h`],
       where: [String.raw`S_a = \frac{F_a}{A_p}`, String.raw`S_b = \frac{\sqrt{(I_i M_i)^2 + (I_o M_o)^2}}{Z}`, String.raw`S_t = \frac{M_t}{2 Z}`, String.raw`I = \max(1 ; 0,75 i)`],
     },
     {
       ref: '(17)',
-      name: 'Étendue des contraintes de dilatation',
+      name: t('Étendue des contraintes de dilatation'),
       formula: 'S_E = √[(|S_a| + S_b)² + (2S_t)²] ≤ S_A = f(1,25 S_c + 0,25 S_h)   (1a) ; S_b = √[(i_i·M_i)² + (i_o·M_o)²]/Z',
       math: [String.raw`S_E = \sqrt{(|S_a| + S_b)^2 + (2 S_t)^2} \le S_A`],
       where: [String.raw`S_A = f (1,25 S_c + 0,25 S_h) \quad \text{(1a)}`, String.raw`S_b = \frac{\sqrt{(i_i M_i)^2 + (i_o M_o)^2}}{Z}`],
     },
-    { ref: '(1b)', name: 'Admissible étendu, si (1a) non satisfaite', formula: 'S_E ≤ S_A = f[1,25(S_c + S_h) − S_L]', math: [String.raw`S_E \le S_A = f [1,25 (S_c + S_h) - S_L]`] },
+    { ref: '(1b)', name: t('Admissible étendu, si (1a) non satisfaite'), formula: 'S_E ≤ S_A = f[1,25(S_c + S_h) − S_L]', math: [String.raw`S_E \le S_A = f [1,25 (S_c + S_h) - S_L]`] },
     {
       ref: '§302.3.6',
-      name: 'Charges occasionnelles : séisme',
-      formula: 'S_L + S_occ ≤ 1,33·S_h ; S_occ calculée comme S_L avec les efforts du séisme',
+      name: t('Charges occasionnelles : séisme'),
+      formula: t('S_L + S_occ ≤ 1,33·S_h ; S_occ calculée comme S_L avec les efforts du séisme'),
       math: [String.raw`S_L + S_{occ} \le 1,33 S_h`],
-      note: '$S_{occ}$ : calculée comme $S_L$, avec les efforts du séisme.',
+      note: t('$S_{occ}$ : calculée comme $S_L$, avec les efforts du séisme.'),
     },
   ],
   help: [
-    'Module Z = π(D⁴ − d⁴)/(32D) ; flexion du tronçon réduit d’un té ou piquage réduit : Z_e = π·r₂²·T_s, T_s = min(T_h ; i_i·T_b) (torsion rapportée au module du tube). M_i, M_o : flexions dans le plan et hors plan du coude ou du té ; F_a : effort normal (charges permanentes : effet de fond P·A_f compris).',
-    'Coudes : h = T·R₁/r₂², k = 1,65/h, i_i = 0,9/h^⅔, i_o = 0,75/h^⅔ (≥ 1). Tés : i_o = 0,9/h^⅔, i_i = 0,75·i_o + 0,25, avec h = 3,1T/r₂ (forgé B16.9), (T + T_r/2)^2,5/(T^1,5·r₂) (renforcé ; 4T/r₂ si T_r > 1,5T), T/r₂ (non renforcé). Réductions et soudures bout à bout : i = 1,0. Facteurs valables pour D/T ≤ 100.',
-    'S_L est calculée avec l’épaisseur diminuée de la surépaisseur de corrosion si l’option « tolérance et corrosion » du projet est cochée ; S_E avec les dimensions nominales et le module de référence à 21 °C (efforts calculés à chaud multipliés par E_a/E). Dans S_A, S_c et S_h sont plafonnés à 138 MPa ; f = 6·N^−0,2 borné entre 0,15 et 1,0 (le plafond 1,2 admis pour certains aciers n’est pas utilisé).',
-    'Non repris : brides aux extrémités des coudes, coudes à onglets, tés extrudés et piquages forgés, limite alternative des charges occasionnelles à haute température.',
+    t('Module Z = π(D⁴ − d⁴)/(32D) ; flexion du tronçon réduit d’un té ou piquage réduit : Z_e = π·r₂²·T_s, T_s = min(T_h ; i_i·T_b) (torsion rapportée au module du tube). M_i, M_o : flexions dans le plan et hors plan du coude ou du té ; F_a : effort normal (charges permanentes : effet de fond P·A_f compris).'),
+    t('Coudes : h = T·R₁/r₂², k = 1,65/h, i_i = 0,9/h^⅔, i_o = 0,75/h^⅔ (≥ 1). Tés : i_o = 0,9/h^⅔, i_i = 0,75·i_o + 0,25, avec h = 3,1T/r₂ (forgé B16.9), (T + T_r/2)^2,5/(T^1,5·r₂) (renforcé ; 4T/r₂ si T_r > 1,5T), T/r₂ (non renforcé). Réductions et soudures bout à bout : i = 1,0. Facteurs valables pour D/T ≤ 100.'),
+    t('S_L est calculée avec l’épaisseur diminuée de la surépaisseur de corrosion si l’option « tolérance et corrosion » du projet est cochée ; S_E avec les dimensions nominales et le module de référence à 21 °C (efforts calculés à chaud multipliés par E_a/E). Dans S_A, S_c et S_h sont plafonnés à 138 MPa ; f = 6·N^−0,2 borné entre 0,15 et 1,0 (le plafond 1,2 admis pour certains aciers n’est pas utilisé).'),
+    t('Non repris : brides aux extrémités des coudes, coudes à onglets, tés extrudés et piquages forgés, limite alternative des charges occasionnelles à haute température.'),
   ],
 
   thickness: {
     ref: 'B31.3 §304.1.2',
-    formula: 't_m = P·D / [2(S/I + 0,4P)] + c ≤ T(1 − tol) ; I = (4R₁/D − 1)/(4R₁/D − 2) à l’intrados des coudes ; E = W = 1',
+    formula: t('t_m = P·D / [2(S/I + 0,4P)] + c ≤ T(1 − tol) ; I = (4R₁/D − 1)/(4R₁/D − 2) à l’intrados des coudes ; E = W = 1'),
     math: [String.raw`t_m = \frac{P D}{2 (S/I + 0,4 P)} + c \le T (1 - \text{tol})`],
     where: [String.raw`I = \frac{4R_1/D - 1}{4R_1/D - 2} \text{ à l’intrados des coudes}`, 'E = W = 1'],
     compute(e, model) {
@@ -211,20 +212,20 @@ export const b313 = {
         calc: {
           formula: 't_m = P·D / [2(S·E·W/I + P·Y)] + c ≤ T·(1 − tol)   (Y = 0,4 ; E = W = 1)',
           items: [
-            ['Diamètre extérieur D', D, 'mm'],
-            ['Pression P', e.Pd, 'MPa'],
-            ['S à T', S, 'MPa'],
-            ['Facteur d’intrados I', I, ''],
-            ['Épaisseur de pression t', tp, 'mm'],
-            ['Surépaisseur de corrosion c', c, 'mm'],
-            ['Épaisseur minimale requise t_m', tm, 'mm'],
+            [t('Diamètre extérieur D'), D, 'mm'],
+            [t('Pression P'), e.Pd, 'MPa'],
+            [t('S à T'), S, 'MPa'],
+            [t('Facteur d’intrados I'), I, ''],
+            [t('Épaisseur de pression t'), tp, 'mm'],
+            [t('Surépaisseur de corrosion c'), c, 'mm'],
+            [t('Épaisseur minimale requise t_m'), tm, 'mm'],
           ],
           allow: [
-            ['Épaisseur nominale T', e.sec.t, 'mm'],
-            ['Tolérance de fabrication', tol, '%'],
-            ['Épaisseur disponible T·(1 − tol)', tAvail, 'mm'],
+            [t('Épaisseur nominale T'), e.sec.t, 'mm'],
+            [t('Tolérance de fabrication'), tol, '%'],
+            [t('Épaisseur disponible T·(1 − tol)'), tAvail, 'mm'],
           ],
-          note: allow ? null : 'Tolérance de fabrication et corrosion non prises en compte (option du projet désactivée).',
+          note: allow ? null : t('Tolérance de fabrication et corrosion non prises en compte (option du projet désactivée).'),
         },
       };
     },
@@ -237,8 +238,8 @@ export const b313 = {
     const { weight, thermal, seismic, wId } = loadSets(cases);
     const useC = model.settings?.allowances === true;
     const rows = [];
-    const notes = [`Facteur d’étendue de contrainte f = ${f.toFixed(3)} (N = ${+params.cycles || 7000} cycles).`];
-    if (!weight.length) notes.push('Aucun cas de poids propre actif : efforts permanents réduits à la pression.');
+    const notes = [t('Facteur d’étendue de contrainte f = {value} (N = {cycles} cycles).', { value: f.toFixed(3), cycles: +params.cycles || 7000 })];
+    if (!weight.length) notes.push(t('Aucun cas de poids propre actif : efforts permanents réduits à la pression.'));
 
     let thin = 0; // points hors du domaine D/T ≤ 100 du tableau D300 (note 1)
     mesh.elements.forEach((e, ie) => {
@@ -264,14 +265,14 @@ export const b313 = {
         const nom = modulus(pt, nomSec);
         const sus = modulus(pt, susSec);
         const facItems = [
-          ['Facteur dans le plan i_i', ii, ''],
-          ['Facteur hors plan i_o', io, ''],
-          ...(fac.h != null ? [['Caractéristique h', fac.h, '']] : []),
+          [t('Facteur dans le plan i_i'), ii, ''],
+          [t('Facteur hors plan i_o'), io, ''],
+          ...(fac.h != null ? [[t('Caractéristique h'), fac.h, '']] : []),
         ];
         const secItems = (s) => [
-          ['Diamètre extérieur D', s.od, 'mm'],
-          [s.c > 0 ? 'Épaisseur T − c' : 'Épaisseur nominale T', s.t, 'mm'],
-          ['Aire de la section A_p', s.A, 'mm²'],
+          [t('Diamètre extérieur D'), s.od, 'mm'],
+          [s.c > 0 ? t('Épaisseur T − c') : t('Épaisseur nominale T'), s.t, 'mm'],
+          [t('Aire de la section A_p'), s.A, 'mm²'],
         ];
         // efforts permanents : poids (somme des cas) + effet de fond
         const sum = (get) => weight.reduce((s, c) => s + get(c), 0);
@@ -287,24 +288,24 @@ export const b313 = {
           ...secItems(susSec),
           ...sus.zItems,
           ...facItems,
-          ['Indice I_i = max(1 ; 0,75·i_i)', Ii, ''],
-          ['Indice I_o = max(1 ; 0,75·i_o)', Io, ''],
-          ['Pression P', P, 'MPa'],
-          ['Effort axial F_a (poids + P·A_f)', s.Fa, 'N'],
+          [t('Indice I_i = max(1 ; 0,75·i_i)'), Ii, ''],
+          [t('Indice I_o = max(1 ; 0,75·i_o)'), Io, ''],
+          [t('Pression P'), P, 'MPa'],
+          [t('Effort axial F_a (poids + P·A_f)'), s.Fa, 'N'],
           ['S_a = |F_a|/A_p', s.Sa, 'MPa'],
           ['S_b = √[(I_i·M_i)² + (I_o·M_o)²]/Z', s.Sb, 'MPa'],
           ['S_t = M_t/(2Z)', s.St, 'MPa'],
         ];
-        const momW = weight.map((c) => planeMomentRow(`Poids — ${c.id}`, c, ie, end));
+        const momW = weight.map((c) => planeMomentRow(t('Poids — {id}', { id: c.id }), c, ie, end));
         const sl = sustained(e.Pd);
         rows.push({
-          ...base, eq: 'SL', order: 1, eqLabel: 'S_L charges permanentes (23a)', case: wId ? `${wId}+P` : 'P', stress: sl.S, allow: Sh, ratio: sl.S / Sh,
+          ...base, eq: 'SL', order: 1, eqLabel: t('S_L charges permanentes (23a)'), case: wId ? `${wId}+P` : 'P', stress: sl.S, allow: Sh, ratio: sl.S / Sh,
           detail: { i: fac.i, ii, io, P: e.Pd, Z: sus.Z, S: Sh },
           calc: {
             formula: 'S_L = √[(|S_a| + S_b)² + (2S_t)²] ≤ S_h',
             items: susItems(sl, e.Pd),
             moments: momW, momentCols: MOMENT_COLS, momentTitle: MOMENT_TITLE,
-            allow: [['Température T', e.Td, '°C'], ['S_h à T', Sh, 'MPa']],
+            allow: [[t('Température T'), e.Td, '°C'], [t('S_h à T'), Sh, 'MPa']],
           },
         });
         // étendue de dilatation
@@ -320,17 +321,17 @@ export const b313 = {
             ...secItems({ ...nomSec, c: 0 }),
             ...nom.zItems,
             ...facItems,
-            ['Facteur axial i_a', ia, ''],
-            ...(kE !== 1 ? [['Rapport Ec/Eh (efforts calculés à chaud, ramenés au module de référence)', kE, '']] : []),
+            [t('Facteur axial i_a'), ia, ''],
+            ...(kE !== 1 ? [[t('Rapport Ec/Eh (efforts calculés à chaud, ramenés au module de référence)'), kE, '']] : []),
             ['S_a = i_a·|F_a|/A_p', se.Sa, 'MPa'],
             ['S_b = √[(i_i·M_i)² + (i_o·M_o)²]/Z', se.Sb, 'MPa'],
             ['S_t = M_t/(2Z)', se.St, 'MPa'],
           ];
-          const moments = [planeMomentRow(`Dilatation — ${tc.id}${kE !== 1 ? ' (× Ec/Eh)' : ''}`, tc, ie, end, kE)];
-          const cap = (v) => (v > S_CAP ? ' — plafonné à 138 MPa' : '');
-          const saItems = [['Facteur f', f, ''], [`S_c (à T_réf)${cap(atC.S)}`, Sc, 'MPa'], [`S_h (à T)${cap(atH.S)}`, ShA, 'MPa']];
+          const moments = [planeMomentRow(t('Dilatation — {id}{x}', { id: tc.id, x: kE !== 1 ? ' (× Ec/Eh)' : '' }), tc, ie, end, kE)];
+          const cap = (v) => (v > S_CAP ? ` — ${t('plafonné à 138 MPa')}` : '');
+          const saItems = [[t('Facteur f'), f, ''], [t('S_c (à T_réf){x}', { x: cap(atC.S) }), Sc, 'MPa'], [t('S_h (à T){x}', { x: cap(atH.S) }), ShA, 'MPa']];
           rows.push({
-            ...base, eq: 'SE', order: 2, eqLabel: 'S_E étendue de dilatation (17)', case: tc.id, stress: se.S, allow: SA, ratio: se.S / SA,
+            ...base, eq: 'SE', order: 2, eqLabel: t('S_E étendue de dilatation (17)'), case: tc.id, stress: se.S, allow: SA, ratio: se.S / SA,
             detail: { i: fac.i, ii, io, Z: nom.Z, SA, f, Sc, Sh: ShA, kE },
             calc: { formula: 'S_E = √[(|S_a| + S_b)² + (2S_t)²] ≤ S_A = f(1,25 S_c + 0,25 S_h)', items, moments, momentCols: MOMENT_COLS, momentTitle: MOMENT_TITLE, allow: [...saItems, ['S_A (1a)', SA, 'MPa']] },
           });
@@ -339,12 +340,12 @@ export const b313 = {
           if (se.S > SA && atH.S > slT.S) {
             const SAb = f * (1.25 * (Sc + ShA) - slT.S);
             rows.push({
-              ...base, eq: 'SE1b', order: 3, eqLabel: 'S_E avec admissible étendu (1b)', case: `${wId ? `${wId}+P+` : 'P+'}${tc.id}`, thermalCase: tc.id, stress: se.S, allow: SAb, ratio: se.S / SAb,
+              ...base, eq: 'SE1b', order: 3, eqLabel: t('S_E avec admissible étendu (1b)'), case: `${wId ? `${wId}+P+` : 'P+'}${tc.id}`, thermalCase: tc.id, stress: se.S, allow: SAb, ratio: se.S / SAb,
               detail: { i: fac.i, ii, io, Z: nom.Z, SA: SAb, f, kE },
               calc: {
                 formula: 'S_E ≤ S_A = f[1,25(S_c + S_h) − S_L]',
                 items, moments: [...momW, ...moments], momentCols: MOMENT_COLS, momentTitle: MOMENT_TITLE,
-                allow: [...saItems, ['S_L (charges permanentes, pression de service)', slT.S, 'MPa'], ['S_A (1b)', SAb, 'MPa']],
+                allow: [...saItems, [t('S_L (charges permanentes, pression de service)'), slT.S, 'MPa'], ['S_A (1b)', SAb, 'MPa']],
               },
             });
           }
@@ -357,21 +358,21 @@ export const b313 = {
           const s = slO.S + occ.S;
           const allow = K_OCC * Sh;
           rows.push({
-            ...base, eq: 'OCC', order: 4, eqLabel: 'Charges occasionnelles (§302.3.6)', case: `${wId ? `${wId}+P+` : 'P+'}${sc.id}`, stress: s, allow, ratio: s / allow,
+            ...base, eq: 'OCC', order: 4, eqLabel: t('Charges occasionnelles (§302.3.6)'), case: `${wId ? `${wId}+P+` : 'P+'}${sc.id}`, stress: s, allow, ratio: s / allow,
             detail: { i: fac.i, ii, io, P: e.P1, Z: sus.Z, S: Sh, factor: sc.factor },
             calc: {
-              formula: 'S_L + S_occ ≤ 1,33·S_h',
+              formula: t('S_L + S_occ ≤ 1,33·S_h'),
               items: [
                 ...susItems(slO, e.P1),
-                ['S_L (charges permanentes)', slO.S, 'MPa'],
-                ['Coefficient sur le séisme', sc.factor ?? 1, ''],
-                ['S_a séisme = |F_a|/A_p', occ.Sa, 'MPa'],
-                ['S_b séisme = √[(I_i·M_i)² + (I_o·M_o)²]/Z', occ.Sb, 'MPa'],
-                ['S_t séisme = M_t/(2Z)', occ.St, 'MPa'],
-                ['S_occ (séisme)', occ.S, 'MPa'],
+                [t('S_L (charges permanentes)'), slO.S, 'MPa'],
+                [t('Coefficient sur le séisme'), sc.factor ?? 1, ''],
+                [t('S_a séisme = |F_a|/A_p'), occ.Sa, 'MPa'],
+                [t('S_b séisme = √[(I_i·M_i)² + (I_o·M_o)²]/Z'), occ.Sb, 'MPa'],
+                [t('S_t séisme = M_t/(2Z)'), occ.St, 'MPa'],
+                [t('S_occ (séisme)'), occ.S, 'MPa'],
               ],
-              moments: [...momW, planeMomentRow(`Séisme — ${sc.id} (enveloppe)`, sc, ie, end)], momentCols: MOMENT_COLS, momentTitle: MOMENT_TITLE,
-              allow: [['Température T', e.Td, '°C'], ['S_h à T', Sh, 'MPa'], ['Admissible 1,33·S_h', allow, 'MPa']],
+              moments: [...momW, planeMomentRow(t('Séisme — {id} (enveloppe)', { id: sc.id }), sc, ie, end)], momentCols: MOMENT_COLS, momentTitle: MOMENT_TITLE,
+              allow: [[t('Température T'), e.Td, '°C'], [t('S_h à T'), Sh, 'MPa'], [t('Admissible 1,33·S_h'), allow, 'MPa']],
             },
           });
         }
@@ -383,25 +384,25 @@ export const b313 = {
     for (const r of rows) {
       if (r.eq === 'SE' && r.ratio > 1 && okB.has(`${r.ie}:${r.end}:${r.case}`)) {
         r.coveredBy = 'SE1b';
-        r.coveredName = 'S_E avec l’admissible (1b)';
+        r.coveredName = t('S_E avec l’admissible (1b)');
       }
     }
-    notes.push('Flexions séparées dans le plan et hors plan des coudes et des tés ; séisme : projection faite mode par mode avant les combinaisons.');
-    notes.push('Admissible étendu (1b) évalué seulement aux points où (1a) n’est pas satisfaite.');
-    notes.push('Colonne S des matériaux : contrainte admissible de base du B31.3 (tableau A-1), à saisir pour l’édition applicable.');
-    const warnings = thin ? [`ASME B31.3 : ${thin} point(s) avec D/T > 100, hors du domaine de validité des facteurs du tableau D300 (note 1).`] : [];
+    notes.push(t('Flexions séparées dans le plan et hors plan des coudes et des tés ; séisme : projection faite mode par mode avant les combinaisons.'));
+    notes.push(t('Admissible étendu (1b) évalué seulement aux points où (1a) n’est pas satisfaite.'));
+    notes.push(t('Colonne S des matériaux : contrainte admissible de base du B31.3 (tableau A-1), à saisir pour l’édition applicable.'));
+    const warnings = thin ? [t('ASME B31.3 : {thin} point(s) avec D/T > 100, hors du domaine de validité des facteurs du tableau D300 (note 1).', { thin })] : [];
     if (thin) notes.push(warnings[0]);
     return { rows, summary: summarize(rows), notes, warnings, f };
   },
 
   combinations({ model }) {
     const { w, T, S } = activeLoads(model);
-    const out = [{ eq: '(23a)', name: 'Charges permanentes', loads: `${w} ; pression P`, rule: 'efforts du poids propre + effet de fond P·A_f ; indices I = max(1 ; 0,75i)', allow: 'S_h', allowMath: 'S_h' }];
-    for (const t of T) {
-      out.push({ eq: '(17)', name: 'Étendue de dilatation', loads: `${t} (étendue depuis l’état froid, déplacements imposés compris)`, rule: 'efforts de la dilatation seule, facteurs i_i, i_o', allow: 'S_A = f(1,25 S_c + 0,25 S_h)', allowMath: 'S_A = f (1,25 S_c + 0,25 S_h)' });
-      out.push({ eq: '(1b)', name: 'Admissible étendu, si (1a) non satisfaite', loads: `${t} ; S_L de ${w} + P`, loadsMath: `${t} ; $S_L$ de ${w} + P`, rule: 'même S_E, admissible augmenté de la marge S_h − S_L', allow: 'f[1,25(S_c + S_h) − S_L]', allowMath: 'f [1,25 (S_c + S_h) - S_L]' });
+    const out = [{ eq: '(23a)', name: t('Charges permanentes'), loads: t('{w} ; pression P', { w }), rule: t('efforts du poids propre + effet de fond P·A_f ; indices I = max(1 ; 0,75i)'), allow: 'S_h', allowMath: 'S_h' }];
+    for (const tc of T) {
+      out.push({ eq: '(17)', name: t('Étendue de dilatation'), loads: t('{tc} (étendue depuis l’état froid, déplacements imposés compris)', { tc }), rule: t('efforts de la dilatation seule, facteurs i_i, i_o'), allow: 'S_A = f(1,25 S_c + 0,25 S_h)', allowMath: 'S_A = f (1,25 S_c + 0,25 S_h)' });
+      out.push({ eq: '(1b)', name: t('Admissible étendu, si (1a) non satisfaite'), loads: t('{tc} ; S_L de {w} + P', { tc, w }), loadsMath: t('{tc} ; $S_L$ de {w} + P', { tc, w }), rule: t('même S_E, admissible augmenté de la marge S_h − S_L'), allow: 'f[1,25(S_c + S_h) − S_L]', allowMath: 'f [1,25 (S_c + S_h) - S_L]' });
     }
-    for (const x of S(this)) out.push({ eq: '§302.3.6', name: 'Charges occasionnelles', loads: `${w} + P + ${x.id} (= ${x.factor} × ${x.s.id})`, rule: `S_L + S_occ (somme des contraintes) ; S_occ : ${x.rule}`, allow: '1,33·S_h', allowMath: '1,33 S_h' });
+    for (const x of S(this)) out.push({ eq: '§302.3.6', name: t('Charges occasionnelles'), loads: t('{w} + P + {id} (= {factor} × {id2})', { w, id: x.id, factor: x.factor, id2: x.s.id }), rule: t('S_L + S_occ (somme des contraintes) ; S_occ : {rule}', { rule: x.rule }), allow: '1,33·S_h', allowMath: '1,33 S_h' });
     return out;
   },
 };

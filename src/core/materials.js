@@ -1,3 +1,4 @@
+import { t } from '../i18n.js';
 // Matériaux : tables de propriétés fonction de la température, interpolées
 // linéairement. Les valeurs fournies par défaut sont INDICATIVES (ordre de grandeur
 // RCC-M Annexe Z I / ASME II-D) : elles doivent être vérifiées et remplacées par
@@ -53,7 +54,7 @@ export function materialAt(mat, T) {
 export const DEFAULT_MATERIALS = [
   {
     id: 'Z2CN18-10',
-    name: 'Z2CN18-10 (X2CrNi18-9, ~304L) – valeurs indicatives',
+    name: t('Z2CN18-10 (X2CrNi18-9, ~304L) – valeurs indicatives'),
     density: 7900,
     nu: 0.3,
     table: [
@@ -68,7 +69,7 @@ export const DEFAULT_MATERIALS = [
   },
   {
     id: 'Z2CND17-12',
-    name: 'Z2CND17-12 (X2CrNiMo17-12-2, ~316L) – valeurs indicatives',
+    name: t('Z2CND17-12 (X2CrNiMo17-12-2, ~316L) – valeurs indicatives'),
     density: 7950,
     nu: 0.3,
     table: [
@@ -83,7 +84,7 @@ export const DEFAULT_MATERIALS = [
   },
   {
     id: 'P265GH',
-    name: 'P265GH (acier au carbone) – valeurs indicatives',
+    name: t('P265GH (acier au carbone) – valeurs indicatives'),
     density: 7850,
     nu: 0.3,
     table: [

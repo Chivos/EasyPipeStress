@@ -229,7 +229,7 @@ test('échecs explicites : deux cas de poids, tuyauterie non retenue, itération
   // tuyauterie posée, soulevée par un support constant trop chargé : plus rien ne la retient verticalement
   const lifted = cantilever();
   lifted.components.push(sup('10', 'custom', { dofs: 'DX DY RX RZ' }), sup('10', 'rest'), sup('20', 'rest'), sup('20', 'guide'), sup('20', 'constant', { preload: 10 * w * L }));
-  assert.throws(() => run(lifted), (err) => /n'est plus retenue/.test(err.message) && /rest/.test(err.message));
+  assert.throws(() => run(lifted), (err) => /n[’']est plus retenue/.test(err.message) && /rest/.test(err.message));
 
   // nombre d'itérations insuffisant : pas de résultat rendu
   const m = cantilever();

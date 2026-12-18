@@ -1,6 +1,7 @@
 // Opérations d'édition du modèle indépendantes de l'interface (testables).
 
 import { newId } from './model.js';
+import { t } from '../i18n.js';
 
 /** Repères de nœuds déjà utilisés par le modèle. */
 export function usedLabels(model) {
@@ -44,31 +45,31 @@ const round1 = (x) => Math.round(x * 10) / 10;
 export function splitPipe(model, pipeId, { parts, lengths, labels } = {}) {
   const i = model.components.findIndex((c) => c.id === pipeId);
   const p = model.components[i];
-  if (!p || p.type !== 'pipe') throw new Error('Tube introuvable.');
+  if (!p || p.type !== 'pipe') throw new Error(t('Tube introuvable.'));
   const d = [+p.dx || 0, +p.dy || 0, +p.dz || 0];
   const L = Math.hypot(...d);
-  if (!(L > 0)) throw new Error('Tube de longueur nulle.');
+  if (!(L > 0)) throw new Error(t('Tube de longueur nulle.'));
   let fr;
   if (lengths?.length) {
     const ls = lengths.map(Number);
-    if (ls.some((x) => !(x > 0))) throw new Error('Les longueurs doivent être positives.');
+    if (ls.some((x) => !(x > 0))) throw new Error(t('Les longueurs doivent être positives.'));
     const sum = ls.reduce((s, x) => s + x, 0);
     const rest = L - sum;
-    if (rest < -SPLIT_TOL) throw new Error(`Somme des longueurs ${round1(sum)} mm : dépassement de ${round1(-rest)} mm sur la longueur du tube (${round1(L)} mm).`);
+    if (rest < -SPLIT_TOL) throw new Error(t('Somme des longueurs {x} mm : dépassement de {x2} mm sur la longueur du tube ({x3} mm).', { x: round1(sum), x2: round1(-rest), x3: round1(L) }));
     fr = (rest > SPLIT_TOL ? [...ls, rest] : ls).map((x) => x / L);
-    if (fr.length < 2) throw new Error('Saisir au moins deux longueurs, ou une longueur inférieure à celle du tube.');
+    if (fr.length < 2) throw new Error(t('Saisir au moins deux longueurs, ou une longueur inférieure à celle du tube.'));
   } else {
     const n = Math.round(+parts);
-    if (!(n >= 2)) throw new Error('Nombre de parties : au moins 2.');
+    if (!(n >= 2)) throw new Error(t('Nombre de parties : au moins 2.'));
     fr = Array.from({ length: n }, () => 1 / n);
   }
   const k = fr.length - 1;
   const names = (labels?.length ? labels.map((x) => String(x).trim()) : proposeLabels(model, p, k)).slice(0, k);
-  if (names.length < k || names.some((x) => !x)) throw new Error(`Il faut ${k} repère(s) de nœud.`);
+  if (names.length < k || names.some((x) => !x)) throw new Error(t('Il faut {k} repère(s) de nœud.', { k }));
   const used = usedLabels(model);
   const clash = names.find((x) => used.has(x));
-  if (clash) throw new Error(`Le repère « ${clash} » est déjà utilisé.`);
-  if (new Set(names).size !== names.length) throw new Error('Repères en double.');
+  if (clash) throw new Error(t('Le repère « {clash} » est déjà utilisé.', { clash }));
+  if (new Set(names).size !== names.length) throw new Error(t('Repères en double.'));
   const round = (x) => Math.round(x * 1000) / 1000;
   const nodes = [String(p.n1), ...names, String(p.n2)];
   // composantes arrondies ; la dernière partie absorbe l'arrondi (géométrie inchangée)
@@ -96,20 +97,20 @@ export function splitPipe(model, pipeId, { parts, lengths, labels } = {}) {
 export function convertPipe(model, pipeId, kind, opts = {}) {
   const i = model.components.findIndex((c) => c.id === pipeId);
   const p = model.components[i];
-  if (!p || p.type !== 'pipe') throw new Error('Tube introuvable.');
+  if (!p || p.type !== 'pipe') throw new Error(t('Tube introuvable.'));
   const blocked = conversionBlockers(model, p);
   if (blocked) throw new Error(blocked);
   const base = { id: p.id, n1: p.n1, n2: p.n2, dx: p.dx, dy: p.dy, dz: p.dz };
   let c;
   if (kind === 'reducer') {
     const section2 = opts.section2 ?? defaultReducerEnd(model, p);
-    if (!model.sections.some((s) => s.id === section2)) throw new Error('Section « À » de la réduction introuvable.');
+    if (!model.sections.some((s) => s.id === section2)) throw new Error(t('Section « À » de la réduction introuvable.'));
     c = { type: 'reducer', ...base, kind: opts.kind === 'eccentric' ? 'eccentric' : 'concentric', section: p.section, section2, weld: 'aswelded', alpha: '', material: p.material, T1: p.T1, P1: p.P1 };
   } else if (kind === 'valve') {
     const mass = opts.mass === '' || opts.mass == null ? 100 : +opts.mass;
-    if (!(mass >= 0)) throw new Error('Masse du robinet : valeur positive attendue.');
+    if (!(mass >= 0)) throw new Error(t('Masse du robinet : valeur positive attendue.'));
     c = { type: 'valve', ...base, mass, stiffFactor: 10, section: p.section, label: opts.label ?? '' };
-  } else throw new Error(`Transformation inconnue : ${kind}.`);
+  } else throw new Error(t('Transformation inconnue : {kind}.', { kind }));
   model.components.splice(i, 1, c);
   return c;
 }
@@ -119,7 +120,9 @@ export function conversionBlockers(model, p) {
   const ends = [String(p.n1), String(p.n2)];
   const bends = model.components.filter((c) => c.type === 'bend' && ends.includes(String(c.node))).map((c) => String(c.node));
   if (!bends.length) return null;
-  return `Un coude est placé au${bends.length > 1 ? 'x' : ''} nœud${bends.length > 1 ? 's' : ''} ${bends.join(' et ')} : il ne peut pas toucher un robinet ni une réduction. Diviser d’abord le tube, puis transformer la partie qui ne touche pas le coude.`;
+  return bends.length > 1
+    ? t('Un coude est placé aux nœuds {a} et {b} : il ne peut pas toucher un robinet ni une réduction. Diviser d’abord le tube, puis transformer la partie qui ne touche pas le coude.', { a: bends[0], b: bends[1] })
+    : t('Un coude est placé au nœud {node} : il ne peut pas toucher un robinet ni une réduction. Diviser d’abord le tube, puis transformer la partie qui ne touche pas le coude.', { node: bends[0] });
 }
 
 /** Section « À » proposée pour une réduction remplaçant le tube p. */

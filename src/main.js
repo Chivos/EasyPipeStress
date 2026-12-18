@@ -113,14 +113,14 @@ const app = {
 async function exportSignals(id) {
   const m = state.model;
   const lc = m.loadCases.find((x) => x.id === id && x.type === 'seismic');
-  if (!lc) return toast(`Séisme « ${id} » introuvable.`);
+  if (!lc) return toast(t('Séisme « {id} » introuvable.', { id }));
   let plan;
   try {
     plan = signalPlan(lc, { vertical: m.settings.vertical ?? 'Z', settings: m.settings });
   } catch (err) {
     return toast(err.message);
   }
-  toast(`Accélérogrammes du séisme « ${lc.label || lc.id} » : préparation de l’export (${plan.count} jeux)…`);
+  toast(t('Accélérogrammes du séisme « {name} » : préparation de l’export ({n} jeux)…', { name: lc.label || lc.id, n: plan.count }));
   let sets;
   try {
     sets = await fetchSignals(plan);
@@ -286,7 +286,7 @@ async function runInBackground() {
   state.busy = false;
   button.disabled = false;
   if (JSON.stringify(state.model) !== stamp) {
-    toast('Modèle modifié pendant le calcul : résultat abandonné, relancer le calcul.');
+    toast(t('Modèle modifié pendant le calcul : résultat abandonné, relancer le calcul.'));
     renderStatus();
     return;
   }
@@ -365,7 +365,7 @@ function renderViewToolbar() {
     // modes propres : un jeu, ou un par état de départ du séisme (solveur temporel)
     const sets = modalSetsOf(r);
     for (const set of sets) {
-      const tag = sets.length > 1 ? ` (${set.label.replace('séisme parti de ', 'départ ')})` : '';
+      const tag = sets.length > 1 ? ` (${t('départ {states}', { states: set.states.join(', ') })})` : '';
       set.modal.modes.slice(0, sets.length > 1 ? 20 : 30).forEach((m, k) => opts.push([`mode:${set.prefix}${k}`, t('Mode {n}{tag} – {f} Hz', { n: k + 1, tag, f: m.freq.toFixed(2) })]));
     }
     // solveur temporel : séisme rejoué, pour chaque niveau (deux niveaux de même coefficient ont le même mouvement)
@@ -433,7 +433,7 @@ function playerControls(p) {
   const speeds = [[1, '×1'], [0.25, '×1/4'], [0.05, '×1/20'], [0.02, '×1/50'], [0.005, '×1/200']];
   return [
     p.history.runs.length > 1
-      ? h('select', { title: t('État statique d’où part le séisme'), onchange: (e) => app.setUi(() => p.setRun(+e.target.value)) }, p.history.runs.map((run, k) => h('option', { value: k, selected: k === p.index }, `départ ${run.names.join(', ')}`)))
+      ? h('select', { title: t('État statique d’où part le séisme'), onchange: (e) => app.setUi(() => p.setRun(+e.target.value)) }, p.history.runs.map((run, k) => h('option', { value: k, selected: k === p.index }, t('départ {states}', { states: run.names.join(', ') }))))
       : null,
     h('button', { class: 'small', title: p.playing ? t('Pause') : t('Lecture'), onclick: () => app.setUi(() => p.play()) }, p.playing ? '⏸' : '▶'),
     slider,
@@ -504,7 +504,7 @@ function openExamples() {
         'div',
         { class: 'example-list' },
         EXAMPLES.map((ex) =>
-          h('div', { class: 'example' }, h('div', {}, h('b', {}, ex.title), h('p', { class: 'help' }, ex.description)), h('button', { class: 'primary', onclick: () => load(ex) }, t('Charger'))),
+          h('div', { class: 'example' }, h('div', {}, h('b', {}, t(ex.title)), h('p', { class: 'help' }, t(ex.description))), h('button', { class: 'primary', onclick: () => load(ex) }, t('Charger'))),
         ),
       ),
     ],
@@ -560,6 +560,8 @@ function changeLang(l) {
   }
   applyStaticTexts();
   render();
+  // avertissements, détails et contenus calculés : écrits dans la langue du calcul
+  if (state.result) toast(t('Les messages du calcul restent dans la langue du dernier calcul : relancez-le pour les traduire.'));
 }
 
 function initLang() {
@@ -597,9 +599,9 @@ function init() {
         Object.assign(cur, m);
       });
       viewer.setView('iso');
-      toast(`Étude « ${m.meta.title} » chargée.`);
+      toast(t('Étude « {title} » chargée.', { title: m.meta.title }));
     } catch (err) {
-      toast(`Fichier illisible : ${err.message}`);
+      toast(t('Fichier illisible : {msg}', { msg: err.message }));
     }
     e.target.value = '';
   });
@@ -608,7 +610,7 @@ function init() {
   $('#btn-xlsx').addEventListener('click', () => {
     if (!state.result) run(false); // calcul préalable si nécessaire
     if (state.result) openExportDialog(state);
-    else toast('Calcul impossible : voir les erreurs du modèle.');
+    else toast(t('Calcul impossible : voir les erreurs du modèle.'));
   });
   document.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') run();

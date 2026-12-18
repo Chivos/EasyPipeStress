@@ -132,7 +132,7 @@ export function openCatalogDialog(app) {
       else mm.materials.push(mat);
       app.state.matSel = id;
     });
-    app.toast(`Matériau ${id} ajouté au projet (source : ${sourceText(e)}).`);
+    app.toast(t('Matériau {id} ajouté au projet (source : {src}).', { id, src: sourceText(e) }));
     render();
   };
 

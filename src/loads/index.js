@@ -15,8 +15,9 @@ import { pressure } from './pressure.js';
 import { thermal } from './thermal.js';
 import { seismic } from './seismic.js';
 import { forces } from './forces.js';
+import { t } from '../i18n.js';
 
-export const loadTypes = new Registry('Type de chargement');
+export const loadTypes = new Registry(t('Type de chargement'));
 loadTypes.register(weight);
 loadTypes.register(pressure);
 loadTypes.register(thermal);

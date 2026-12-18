@@ -45,6 +45,7 @@ import { spectrumFor, dampingOf, dynamicMesh } from './loads/seismic.js';
 import { pack, unpack } from './loads/common.js';
 import { G_STD } from './core/units.js';
 import { RIGID_T } from './components/support.js';
+import { t } from './i18n.js';
 
 const DIRS = ['X', 'Y', 'Z'];
 /** Réglages du solveur temporel (valeurs par défaut, modifiables dans les réglages du projet). */
@@ -84,14 +85,14 @@ export function lowCountWarning(count, contacts) {
   // un seul jeu (seulement possible avec des signaux importés) : déconseillé, voir QUESTIONS § 3 bis (B)
   const single =
     count === 1
-      ? 'Un seul jeu d’accélérogrammes : calcul déconseillé. Le résultat dépend d’un seul signal par direction, sans moyenne ni enveloppe sur plusieurs jeux. ' +
-        'L’USNRC SRP 3.7.1 (option 1) ne l’admet que si ce signal tient à lui seul tous les critères, densité spectrale comprise : la densité n’est alors contrôlée que sur ce seul signal, sans la compensation entre jeux dont bénéficie le critère sur la moyenne, et elle ne l’est pas du tout quand la densité cible ne peut pas être établie (tiret dans le tableau). '
+      ? t('Un seul jeu d’accélérogrammes : calcul déconseillé. Le résultat dépend d’un seul signal par direction, sans moyenne ni enveloppe sur plusieurs jeux. ') +
+        t('L’USNRC SRP 3.7.1 (option 1) ne l’admet que si ce signal tient à lui seul tous les critères, densité spectrale comprise : la densité n’est alors contrôlée que sur ce seul signal, sans la compensation entre jeux dont bénéficie le critère sur la moyenne, et elle ne l’est pas du tout quand la densité cible ne peut pas être établie (tiret dans le tableau). ')
       : '';
   return (
     single +
-    `${count} jeu(x) d’accélérogrammes seulement : l’USNRC SRP 3.7.1 en demande ${TRANSIENT.advised.linear} au moins pour un calcul linéaire et plus de ${TRANSIENT.advised.linear} pour un calcul non linéaire` +
-    `${contacts === true ? ` (le modèle a des supports à contact : ${advised} au moins conseillés)` : contacts > 0 ? ` (ici ${contacts} contact(s) de support : ${advised} au moins conseillés)` : ''}. ` +
-    `Règle de dépouillement (EN 1998-1 § 4.3.3.4.3, SRP 3.7.1) : avec moins de ${TRANSIENT.meanFrom} jeux, la valeur la plus défavorable des jeux est retenue ; à partir de ${TRANSIENT.meanFrom}, la moyenne des maxima.`
+    t('{count} jeu(x) d’accélérogrammes seulement : l’USNRC SRP 3.7.1 en demande {linear} au moins pour un calcul linéaire et plus de {linear} pour un calcul non linéaire', { count, linear: TRANSIENT.advised.linear }) +
+    `${contacts === true ? t(' (le modèle a des supports à contact : {advised} au moins conseillés)', { advised }) : contacts > 0 ? t(' (ici {contacts} contact(s) de support : {advised} au moins conseillés)', { contacts, advised }) : ''}. ` +
+    t('Règle de dépouillement (EN 1998-1 § 4.3.3.4.3, SRP 3.7.1) : avec moins de {meanFrom} jeux, la valeur la plus défavorable des jeux est retenue ; à partir de {meanFrom}, la moyenne des maxima.', { meanFrom: TRANSIENT.meanFrom })
   );
 }
 
@@ -251,8 +252,8 @@ export function signalPlan(lc, { vertical = 'Z', settings = {}, count = null } =
   const records = importedRecords(lc);
   const withSpectrum = DIRS.filter((d) => spectra[d]);
   const dirs = records ? DIRS.filter((d) => records.some((r) => r[d])) : withSpectrum;
-  if (records && !records.length) throw new Error(`Séisme « ${lc.label} » : aucun accélérogramme importé.`);
-  if (!dirs.length) throw new Error(`Séisme « ${lc.label} » : aucun spectre défini.`);
+  if (records && !records.length) throw new Error(t('Séisme « {label} » : aucun accélérogramme importé.', { label: lc.label }));
+  if (!dirs.length) throw new Error(t('Séisme « {label} » : aucun spectre défini.', { label: lc.label }));
   const cutoff = +lc.cutoff > 0 ? +lc.cutoff : 33;
   const first = (d) => Math.min(...spectra[d].points.map((q) => q[0]).filter((f) => f > 0));
   const lastF = withSpectrum.length ? Math.max(...withSpectrum.map((d) => Math.max(...spectra[d].points.map((q) => q[0])))) : cutoff;
@@ -338,7 +339,7 @@ function recordSet(plan, s, targets, xi, psd) {
   let rho = 0;
   for (let i = 0; i < present.length; i++) for (let j = i + 1; j < present.length; j++) rho = Math.max(rho, Math.abs(correlation(set[present[i]].a, set[present[j]].a)));
   set.correlation = rho;
-  set.name = r.name ?? `jeu ${s + 1}`;
+  set.name = r.name ?? t('jeu {x}', { x: s + 1 });
   return set;
 }
 
@@ -468,7 +469,7 @@ function reduceConfiguration({ mesh, dynMesh, shear, dirs, lc, cutoff, maxModes,
   try {
     sysB = new FeSystem({ ...dynMesh, springs: [...baseSprings, ...fixed, ...snubbers, ...closed] }, { shear, dynamic: true });
   } catch (err) {
-    throw new Error(`Solveur temporel : la tuyauterie n'est pas retenue dans son état de départ (${g.starts.flatMap((st) => st.names).join(', ') || 'montage'}). ${err.message}`);
+    throw new Error(t('Solveur temporel : la tuyauterie n\'est pas retenue dans son état de départ ({list}). {message}', { list: g.starts.flatMap((st) => st.names).join(', ') || t('montage'), message: err.message }));
   }
   const modalB = sysB.modal({ maxModes: options.basisModes ?? maxModes, fmax: basisCutoff });
   const used = modalB.modes.filter((md) => md.freq <= basisCutoff);
@@ -739,7 +740,7 @@ function timeHistoryInfo({ pending, list, plan, sup, groups, bases, time, direct
     rule,
     duration: plan.duration,
     source: plan.source,
-    names: plan.records ? plan.records.map((r, i) => r.name ?? `jeu ${i + 1}`) : null,
+    names: plan.records ? plan.records.map((r, i) => r.name ?? t('jeu {x}', { x: i + 1 })) : null,
     fitDamping: plan.fit,
     dt: time.dt,
     steps: time.steps,

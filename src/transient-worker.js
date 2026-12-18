@@ -4,12 +4,15 @@
 // { id, out: { X: contrôle, … } } (rapports au spectre seulement : avertissement dès la saisie).
 // Export : { id, plan, set, fetch: true } → réponse { id, out: { X: { a, dt }, … } }.
 import { runSet, planSet } from './transient.js';
+import { setLang } from './i18n.js';
 
 /** Contrôle allégé d'un signal : rapports au spectre et début de la bande utile. */
 const fitOf = (c) => ({ freqs: c.freqs, ratios: c.ratios, max: c.max, fAtMax: c.fAtMax, fKeep: c.fKeep, ext: c.ext ? { freqs: c.ext.freqs, ratios: c.ext.ratios } : undefined });
 
 self.onmessage = (e) => {
-  const { id, shared, set, plan, fetch } = e.data;
+  const { id, shared, set, plan, fetch, lang } = e.data;
+  // langue des messages produits ici (erreurs)
+  setLang(lang);
   if (plan) {
     try {
       const signals = planSet(plan, set);

@@ -1,3 +1,4 @@
+import { t } from '../i18n.js';
 // Registre générique : chaque famille extensible de l'application (composants,
 // types de chargement, codes de vérification) est un registre d'objets
 // « définition » identifiés par `id`. Ajouter une fonctionnalité revient à écrire
@@ -10,7 +11,7 @@ export class Registry {
   }
 
   register(def) {
-    if (!def || !def.id) throw new Error(`${this.kind} : définition sans id`);
+    if (!def || !def.id) throw new Error(t('{kind} : définition sans id', { kind: this.kind }));
     this.items.set(def.id, def);
     return def;
   }
@@ -21,7 +22,7 @@ export class Registry {
 
   get(id) {
     const def = this.items.get(id);
-    if (!def) throw new Error(`${this.kind} inconnu : « ${id} »`);
+    if (!def) throw new Error(t('{kind} inconnu : « {id} »', { kind: this.kind, id }));
     return def;
   }
 

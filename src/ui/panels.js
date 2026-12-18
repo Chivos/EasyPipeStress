@@ -22,13 +22,14 @@ import { showModal } from './results.js';
 import { mathNode, mathTextNode } from './math.js';
 import { TRANSIENT, accelerogramCount, lowCountWarning } from '../transient.js';
 import { openCatalogDialog } from './catalog.js';
-import { t } from '../i18n.js';
+import { t, decimals } from '../i18n.js';
 import { materialFitsCode, sourceText, CODE_LABELS } from '../core/catalog.js';
 
 const section = (title, ...content) => h('section', { class: 'card' }, h('h3', {}, title), ...content);
 // Texte d'aide : masqué par défaut, affiché par le bouton (i) du titre qui le précède (tuckHelp).
 // `keep` : texte toujours visible.
-const help = (...t) => h('p', { class: 'help' }, ...t);
+/** Paragraphe d'aide ; les textes sont traduits à l'affichage. */
+const help = (...parts) => h('p', { class: 'help' }, ...parts.map((x) => (typeof x === 'string' ? t(x) : x)));
 
 // État d'interface des volets repliables et des aides, hors de l'étude : les volets sont
 // mémorisés dans le navigateur, les aides restent ouvertes le temps de la session.
@@ -128,9 +129,7 @@ function projectPanel(app) {
       type: 'select',
       options: () => ['linear', 'nonlinear', 'transient'],
       optionLabel: (v) => (v === 'nonlinear' ? t('non linéaire — expérimental (appuis posés, jeux, butées, frottement)') : v === 'transient' ? t('temporel — expérimental (non linéaire, séisme par accélérogrammes)') : t('linéaire (par défaut)')),
-      title:
-        'Linéaire : les supports à contact reçoivent une hypothèse, contrôlée après calcul et signalée si elle est en défaut. Non linéaire (expérimental) : le poids et la dilatation sont calculés par états, avec recherche de l’état des contacts — appui simple qui décolle, jeu qui se ferme, butée d’un support à ressort. Le frottement des supports (coefficient μ, réglages avancés des supports) n’est pris en compte que par ce solveur. Le séisme reste linéaire, tous supports actifs, sans frottement. ' +
-        'Temporel (expérimental) : poids et dilatation comme le solveur non linéaire ; le séisme n’est plus spectral, il est intégré dans le temps sous des accélérogrammes artificiels compatibles avec les spectres saisis, chaque support à contact gardant son comportement réel (appui qui décolle, jeu qui se ferme, butée de support à ressort), sans frottement. Calcul nettement plus long.',
+      title: 'Linéaire : les supports à contact reçoivent une hypothèse, contrôlée après calcul et signalée si elle est en défaut. Non linéaire (expérimental) : le poids et la dilatation sont calculés par états, avec recherche de l’état des contacts — appui simple qui décolle, jeu qui se ferme, butée d’un support à ressort. Le frottement des supports (coefficient μ, réglages avancés des supports) n’est pris en compte que par ce solveur. Le séisme reste linéaire, tous supports actifs, sans frottement. Temporel (expérimental) : poids et dilatation comme le solveur non linéaire ; le séisme n’est plus spectral, il est intégré dans le temps sous des accélérogrammes artificiels compatibles avec les spectres saisis, chaque support à contact gardant son comportement réel (appui qui décolle, jeu qui se ferme, butée de support à ressort), sans frottement. Calcul nettement plus long.',
     },
     // nombre de jeux d'accélérogrammes : demandé seulement avec le solveur temporel
     ...(m.settings.solver === 'transient'
@@ -140,7 +139,7 @@ function projectPanel(app) {
             label: t('Nombre de jeux d’accélérogrammes'),
             type: 'number',
             placeholder: String(TRANSIENT.count),
-            title: `Chaque jeu comprend trois accélérogrammes indépendants (un par direction), appliqués ensemble. ${TRANSIENT.count} par défaut, ${TRANSIENT.minCount} au minimum. USNRC SRP 3.7.1 : ${TRANSIENT.advised.linear} au moins en linéaire, plus de ${TRANSIENT.advised.linear} en non linéaire (supports à contact). Moins de ${TRANSIENT.meanFrom} jeux : la valeur la plus défavorable est retenue ; ${TRANSIENT.meanFrom} ou plus : la moyenne des maxima.`,
+            title: t('Chaque jeu comprend trois accélérogrammes indépendants (un par direction), appliqués ensemble. {count} par défaut, {min} au minimum. USNRC SRP 3.7.1 : {linear} au moins en linéaire, plus de {linear} en non linéaire (supports à contact). Moins de {mean} jeux : la valeur la plus défavorable est retenue ; {mean} ou plus : la moyenne des maxima.', { count: TRANSIENT.count, min: TRANSIENT.minCount, linear: TRANSIENT.advised.linear, mean: TRANSIENT.meanFrom }),
           },
         ]
       : []),
@@ -303,7 +302,7 @@ function renderMaterials(app) {
   const mi = m.materials.indexOf(mat);
   return section(
     t('Matériaux'),
-    help(`${codes.has(m.code?.id) && codes.get(m.code.id).materialHelp ? codes.get(m.code.id).materialHelp : 'Valeurs par défaut indicatives : à remplacer par celles de l’édition du code applicable.'} α est le coefficient moyen de dilatation entre 20 °C et T.`),
+    help(codes.has(m.code?.id) && codes.get(m.code.id).materialHelp ? codes.get(m.code.id).materialHelp : t('Valeurs par défaut indicatives : à remplacer par celles de l’édition du code applicable.'), ' ', t('α est le coefficient moyen de dilatation entre 20 °C et T.')),
     h(
       'div',
       { class: 'toolbar' },
@@ -472,10 +471,12 @@ function bendColumns(fields, m) {
             const r = od ? bendRadius(row, od) : null;
             const shown = manual ? row.radius : r ? r.R : '';
             const title = manual
-              ? 'Rayon saisi (type Manuel). Le vider ramène au type 1,5 De.'
+              ? t('Rayon saisi (type Manuel). Le vider ramène au type 1,5 De.')
               : r
-                ? `Rayon retenu d’après le type et le tube (De ${fmt(od, 1)} mm)${r.warning ? ` : ${r.warning}` : ''}. Le modifier fait passer le type à Manuel.`
-                : 'Rayon calculé d’après le type, une fois le coude raccordé à un tube de section connue.';
+                ? r.warning
+                  ? t('Rayon retenu d’après le type et le tube (De {od} mm) : {warning}. Le modifier fait passer le type à Manuel.', { od: fmt(od, 1), warning: r.warning })
+                  : t('Rayon retenu d’après le type et le tube (De {od} mm). Le modifier fait passer le type à Manuel.', { od: fmt(od, 1) })
+                : t('Rayon calculé d’après le type, une fois le coude raccordé à un tube de section connue.');
             return h('input', {
               type: 'text',
               inputmode: 'decimal',
@@ -515,7 +516,7 @@ function proposedPipe(app, pipes) {
 function openConvertDialog(app) {
   const m = app.state.model;
   const pipes = m.components.filter((c) => c.type === 'pipe');
-  if (!pipes.length) return app.toast('Aucun tube à transformer.');
+  if (!pipes.length) return app.toast(t('Aucun tube à transformer.'));
   const len = (p) => Math.hypot(+p.dx || 0, +p.dy || 0, +p.dz || 0);
   const first = proposedPipe(app, pipes);
   const st = { id: first.id, kind: 'reducer', rkind: 'concentric', section2: defaultReducerEnd(m, first), mass: 100, label: '' };
@@ -525,7 +526,7 @@ function openConvertDialog(app) {
     const blocked = conversionBlockers(m, p);
     const row = (label, input, title) => h('div', { class: 'row' }, h('label', { title }, label), input);
     body.replaceChildren(
-      h('p', { class: 'help' }, 'Le tube est remplacé, aux mêmes nœuds et avec la même longueur, par une réduction (section « De » et matériau, T, P du tube) ou par un robinet (raccordé à la section du tube).'),
+      h('p', { class: 'help' }, t('Le tube est remplacé, aux mêmes nœuds et avec la même longueur, par une réduction (section « De » et matériau, T, P du tube) ou par un robinet (raccordé à la section du tube).')),
       row(t('Tube'), h('select', { onchange: (e) => ((st.id = e.target.value), (st.section2 = defaultReducerEnd(m, pipes.find((x) => x.id === st.id))), render()) }, pipes.map((x) => h('option', { value: x.id, selected: x.id === st.id }, `${x.n1} → ${x.n2} (${fmt(len(x), 0)} mm, ${x.section})`)))),
       row(t('Transformer en'), h('select', { onchange: (e) => ((st.kind = e.target.value), render()) }, h('option', { value: 'reducer', selected: st.kind === 'reducer' }, t('réduction')), h('option', { value: 'valve', selected: st.kind === 'valve' }, t('robinet')))),
       ...(st.kind === 'reducer'
@@ -572,7 +573,7 @@ function openConvertDialog(app) {
 function openSplitDialog(app) {
   const m = app.state.model;
   const pipes = m.components.filter((c) => c.type === 'pipe');
-  if (!pipes.length) return app.toast('Aucun tube à diviser.');
+  if (!pipes.length) return app.toast(t('Aucun tube à diviser.'));
   const len = (p) => Math.hypot(+p.dx || 0, +p.dy || 0, +p.dz || 0);
   const st = { id: proposedPipe(app, pipes).id, mode: 'equal', parts: 2, lengths: '', labels: '' };
   const body = h('div', { class: 'split-dialog' });
@@ -596,7 +597,7 @@ function openSplitDialog(app) {
     })();
     const over = st.mode === 'lengths' && rest < -SPLIT_TOL;
     body.replaceChildren(
-      h('p', { class: 'help' }, 'Le tube est remplacé par plusieurs tubes de mêmes section, matériau, T et P, reliés par de nouveaux nœuds (pour y placer un robinet, un support, une masse…).'),
+      h('p', { class: 'help' }, t('Le tube est remplacé par plusieurs tubes de mêmes section, matériau, T et P, reliés par de nouveaux nœuds (pour y placer un robinet, un support, une masse…).')),
       h(
         'div',
         { class: 'row' },
@@ -689,11 +690,11 @@ function geometryPanel(app) {
   if (!q.from) q.from = pipes.length ? String(pipes[pipes.length - 1].n2) : String(m.nodeCoords[0]?.node ?? '10');
   const add = () => {
     const d = [parseNumber(q.dx) || 0, parseNumber(q.dy) || 0, parseNumber(q.dz) || 0];
-    if (Math.hypot(...d) === 0) return app.toast('Saisir au moins une composante DX, DY ou DZ non nulle.');
+    if (Math.hypot(...d) === 0) return app.toast(t('Saisir au moins une composante DX, DY ou DZ non nulle.'));
     app.update((mm) => {
       const from = String(q.from).trim();
       const to = String(q.to || '').trim() || nextNodeId(mm, from);
-      if (to === from) return app.toast('Nœuds de départ et d’arrivée identiques.');
+      if (to === from) return app.toast(t('Nœuds de départ et d’arrivée identiques.'));
       const incoming = mm.components.filter((c) => LINE_TYPES.includes(c.type) && (String(c.n1) === from || String(c.n2) === from));
       let c;
       if (isValve) c = components.get('valve').create(mm, { from, to, dx: d[0], dy: d[1], dz: d[2], mass: parseNumber(q.vmass) || 100 });
@@ -974,7 +975,7 @@ function recordsEditor(app, lc, li) {
     }
     if (added.length) {
       app.update((mm) => (mm.loadCases[li].records = [...(mm.loadCases[li].records ?? []), ...added]));
-      app.toast(`${added.length} jeu(x) importé(s).`);
+      app.toast(t('{n} jeu(x) importé(s).', { n: added.length }));
     }
   };
   const input = h('input', { type: 'file', accept: '.csv,.txt,.dat,.acc,text/plain,text/csv', multiple: true, style: 'display:none', onchange: (e) => read([...e.target.files]) });
@@ -998,8 +999,7 @@ function recordsEditor(app, lc, li) {
     {},
     h('h4', {}, t('Accélérogrammes importés')),
     help(
-      'Un fichier texte ou CSV par jeu, ou plusieurs jeux par fichier : une colonne de temps à pas constant, puis une colonne par direction (repère global du projet). En-tête facultatif : t;X;Y;Z pour un jeu, t;X1;Y1;Z1;X2;… pour plusieurs (format de l’export des accélérogrammes générés). ' +
-        'Les signaux sont appliqués tels quels, multipliés par le coefficient de chaque niveau ; ils sont contrôlés par rapport aux spectres du cas (USNRC SRP 3.7.1). Le nombre de jeux importés remplace celui du projet.',
+      'Un fichier texte ou CSV par jeu, ou plusieurs jeux par fichier : une colonne de temps à pas constant, puis une colonne par direction (repère global du projet). En-tête facultatif : t;X;Y;Z pour un jeu, t;X1;Y1;Z1;X2;… pour plusieurs (format de l’export des accélérogrammes générés). Les signaux sont appliqués tels quels, multipliés par le coefficient de chaque niveau ; ils sont contrôlés par rapport aux spectres du cas (USNRC SRP 3.7.1). Le nombre de jeux importés remplace celui du projet.',
     ),
     h(
       'div',
@@ -1043,8 +1043,8 @@ function levelsEditor(app, lc, li) {
   return h(
     'div',
     {},
-    h('h4', {}, t(code?.levelsTitle ?? 'Niveaux de critère vérifiés (éq. 10)')),
-    help(`Même spectre d’entrée pour tous les niveaux : cocher les niveaux à vérifier, leur donner un nom (repris dans le bilan et la note de calcul) et le coefficient appliqué au séisme calculé. ${code?.levelsHelp ?? 'Les admissibles par niveau sont fixés par le code (onglet Code).'}`),
+    h('h4', {}, code?.levelsTitle ? t(code.levelsTitle) : t('Niveaux de critère vérifiés (éq. 10)')),
+    help('Même spectre d’entrée pour tous les niveaux : cocher les niveaux à vérifier, leur donner un nom (repris dans le bilan et la note de calcul) et le coefficient appliqué au séisme calculé.', ' ', code?.levelsHelp ?? t('Les admissibles par niveau sont fixés par le code (onglet Code).')),
     h(
       'table',
       { class: 'grid compact levels' },
@@ -1127,10 +1127,10 @@ function seismicInputEditor(app, lc, li) {
 
 function spectrumBlocks(lc, vertical) {
   const { horizontal, vertical: v } = seismicAxes(vertical);
-  if (lc.sameHorizontal === false) return ['X', 'Y', 'Z'].map((d) => ({ title: `Direction ${d}`, dirs: [d] }));
+  if (lc.sameHorizontal === false) return ['X', 'Y', 'Z'].map((d) => ({ title: t('Direction {d}', { d }), dirs: [d] }));
   return [
-    { title: `Horizontal (${horizontal.join(' et ')})`, dirs: horizontal },
-    { title: `Vertical (${v})`, dirs: [v] },
+    { title: t('Horizontal ({a} et {b})', { a: horizontal[0], b: horizontal[1] }), dirs: horizontal },
+    { title: t('Vertical ({d})', { d: v }), dirs: [v] },
   ];
 }
 
@@ -1173,16 +1173,16 @@ function codePanel(app) {
         { style: { maxWidth: '100%' }, onchange: (e) => app.update((mm) => (mm.code = { id: e.target.value, params: { ...(codes.get(e.target.value).defaults ?? {}) } })) },
         codes.list().map((c) => h('option', { value: c.id, selected: c.id === m.code.id }, t(c.label))),
       ),
-      code ? h('p', { class: 'help', dataset: { keep: '' } }, code.reference) : null,
-      code?.caveat ? h('div', { class: 'alert warn' }, code.caveat) : null,
+      code ? h('p', { class: 'help', dataset: { keep: '' } }, t(code.reference)) : null,
+      code?.caveat ? h('div', { class: 'alert warn' }, t(code.caveat)) : null,
       code ? fieldForm(code.params, m.code.params, (k, v) => app.update((mm) => (mm.code.params[k] = v)), { model: m, focusPrefix: 'code' }) : null,
     ),
     code?.equations
       ? fold(
           'equations',
-          t('Équations vérifiées ({code})', { code: code.short ?? t(code.label) }),
-          h('div', { class: 'eqs' }, code.thickness ? equationBlock({ ...code.thickness, name: 'Épaisseur minimale — tenue à la pression seule (option de l’onglet Projet)' }) : null, code.equations.map(equationBlock)),
-          (code.help ?? []).map((t) => help(t)),
+          t('Équations vérifiées ({code})', { code: t(code.short ?? code.label) }),
+          h('div', { class: 'eqs' }, code.thickness ? equationBlock({ ...code.thickness, name: t('Épaisseur minimale — tenue à la pression seule (option de l’onglet Projet)') }) : null, code.equations.map(equationBlock)),
+          (code.help ?? []).map((txt) => help(txt)),
         )
       : null,
     combinationsSection(code, m),
@@ -1224,10 +1224,10 @@ function equationBlock(q) {
   return h(
     'div',
     { class: 'eq' },
-    h('div', { class: 'eq-head' }, h('span', { class: 'eq-ref' }, q.ref), mathTextNode(q.name, { class: 'eq-name' }, 'span')),
-    q.math ? q.math.map((f) => h('div', { class: 'eq-main' }, mathNode(f))) : h('div', { class: 'eq-main' }, h('code', {}, q.formula)),
-    q.where?.length ? h('div', { class: 'eq-where' }, h('span', { class: 'muted' }, 'avec'), h('div', { class: 'eq-terms' }, q.where.map((f) => mathNode(f, { display: false })))) : null,
-    q.note ? mathTextNode(q.note, { class: 'eq-note muted' }) : null,
+    h('div', { class: 'eq-head' }, h('span', { class: 'eq-ref' }, q.ref), mathTextNode(t(q.name), { class: 'eq-name' }, 'span')),
+    q.math ? q.math.map((f) => h('div', { class: 'eq-main' }, mathNode(t(f)))) : h('div', { class: 'eq-main' }, h('code', {}, decimals(t(q.formula)))),
+    q.where?.length ? h('div', { class: 'eq-where' }, h('span', { class: 'muted' }, t('avec')), h('div', { class: 'eq-terms' }, q.where.map((f) => mathNode(t(f), { display: false })))) : null,
+    q.note ? mathTextNode(t(q.note), { class: 'eq-note muted' }) : null,
   );
 }
 

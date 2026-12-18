@@ -52,6 +52,7 @@ import { materialAt } from '../core/materials.js';
 import { componentFactors as b311Factors, rangeReductionFactor } from './rccm-c.js';
 import { momentCheck, momentCombinations, corrodedSection, corrodedFactors } from './moment-family.js';
 import { reducedBranch } from './shared.js';
+import { t } from '../i18n.js';
 
 export const DEFAULT_PARAMS = {
   cycles: 7000,
@@ -64,11 +65,11 @@ export const DEFAULT_PARAMS = {
 
 export const K_OPTIONS = [1, 1.15, 1.2, 1.3, 1.8];
 export const K_LABELS = {
-  1: '1,0 — occasionnelle, plus de 10 % du temps',
-  1.15: '1,15 — occasionnelle, moins de 10 % du temps',
-  1.2: '1,2 — occasionnelle, moins de 1 % du temps (séisme de dimensionnement)',
-  1.3: '1,3 — exceptionnelle',
-  1.8: '1,8 — séisme majoré de sécurité',
+  1: t('1,0 — occasionnelle, plus de 10 % du temps'),
+  1.15: t('1,15 — occasionnelle, moins de 10 % du temps'),
+  1.2: t('1,2 — occasionnelle, moins de 1 % du temps (séisme de dimensionnement)'),
+  1.3: t('1,3 — exceptionnelle'),
+  1.8: t('1,8 — séisme majoré de sécurité'),
 };
 
 /**
@@ -79,7 +80,7 @@ export const makeLevels = (options, defaults) => (params) =>
   Object.fromEntries(
     ['B', 'C', 'D'].map((L, n) => {
       const k = options.includes(+params[`k${L}`]) ? +params[`k${L}`] : defaults[`k${L}`];
-      return [L, { label: `niveau ${n + 1} (k = ${String(k).replace('.', ',')})`, k }];
+      return [L, { label: t('niveau {x} (k = {k})', { x: n + 1, k: String(k).replace('.', ',') }), k }];
     }),
   );
 
@@ -89,14 +90,14 @@ export const levelsFor = makeLevels(K_OPTIONS, DEFAULT_PARAMS);
 export const kParams = (ref, options = K_OPTIONS, labels = K_LABELS) =>
   ['B', 'C', 'D'].map((L, n) => ({
     key: `k${L}`,
-    label: `Coefficient k du niveau sismique ${n + 1}`,
+    label: t('Coefficient k du niveau sismique {x}', { x: n + 1 }),
     type: 'select',
     options: () => options,
     optionLabel: (v) => labels[v],
-    title: `Coefficient k de l’équation ${ref} appliqué à ce niveau du cas sismique`,
+    title: t('Coefficient k de l’équation {ref} appliqué à ce niveau du cas sismique', { ref }),
   }));
 
-const METHODS = { general: 'Générale : moment résultant, coefficient i (tableau H.1)', alternative: 'Autre méthode : dans le plan / hors plan, i_i et i_o (§12.3.8, tableau H.3)' };
+const METHODS = { general: t('Générale : moment résultant, coefficient i (tableau H.1)'), alternative: t('Autre méthode : dans le plan / hors plan, i_i et i_o (§12.3.8, tableau H.3)') };
 
 /**
  * Coefficients de l'annexe H : k_B et i du tableau H.1, i_o (hors plan) et i_i
@@ -125,13 +126,13 @@ export function modulus(pt, sec) {
     return {
       Z,
       zItems: [
-        ['Diamètre moyen du piquage d_m,b', 2 * sec.rm, 'mm'],
-        ['Épaisseur effective e_b = min(e_n ; i·e_n,b)', eb, 'mm'],
-        ['Module Z = π/4·d_m,b²·e_b (piquage réduit)', Z, 'mm³'],
+        [t('Diamètre moyen du piquage d_m,b'), 2 * sec.rm, 'mm'],
+        [t('Épaisseur effective e_b = min(e_n ; i·e_n,b)'), eb, 'mm'],
+        [t('Module Z = π/4·d_m,b²·e_b (piquage réduit)'), Z, 'mm³'],
       ],
     };
   }
-  return { Z: sec.Z, zItems: [['Module Z = π(d_o⁴ − d_i⁴)/(32d_o)', sec.Z, 'mm³']] };
+  return { Z: sec.Z, zItems: [[t('Module Z = π(d_o⁴ − d_i⁴)/(32d_o)'), sec.Z, 'mm³']] };
 }
 
 /** f_a = U(1,25 f_c + 0,25 f_h)·E_h/E_c ; rapport non appliqué si les moments sont calculés à froid. */
@@ -141,10 +142,10 @@ export function rangeAllowable({ U, fc, fh: f, ratio, hot }) {
   return {
     fa,
     items: [
-      ['Facteur de réduction U', U, ''],
-      ['f_c (à T_réf)', fc, 'MPa'],
-      ['f_h = min(f_c ; f à T)', fh, 'MPa'],
-      [hot ? 'Rapport E_h/E_c' : 'Rapport E_h/E_c non appliqué (moments calculés au module à froid)', ratio, ''],
+      [t('Facteur de réduction U'), U, ''],
+      [t('f_c (à T_réf)'), fc, 'MPa'],
+      [t('f_h = min(f_c ; f à T)'), fh, 'MPa'],
+      [hot ? 'Rapport E_h/E_c' : t('Rapport E_h/E_c non appliqué (moments calculés au module à froid)'), ratio, ''],
       ['f_a = U(1,25 f_c + 0,25 f_h)·E_h/E_c', fa, 'MPa'],
     ],
   };
@@ -152,14 +153,14 @@ export function rangeAllowable({ U, fc, fh: f, ratio, hot }) {
 
 const spec = {
   defaults: DEFAULT_PARAMS,
-  sym: { U: 'Facteur de réduction U', D: 'd_o', e: 'e_n', fh: 'f_f', fhot: 'f_f', fa: 'f_a', pTerm: 'p_c·d_o/(4e_n)', faFormula: 'f_a = U(1,25 f_c + 0,25 f_h)·E_h/E_c' },
+  sym: { U: t('Facteur de réduction U'), D: 'd_o', e: 'e_n', fh: 'f_f', fhot: 'f_f', fa: 'f_a', pTerm: 'p_c·d_o/(4e_n)', faFormula: 'f_a = U(1,25 f_c + 0,25 f_h)·E_h/E_c' },
   // mêmes symboles dans la notation de ui/math.js
   tex: { fh: 'f_f', fa: 'f_a', faFormula: String.raw`f_a = U (1,25 f_c + 0,25 f_h) \frac{E_h}{E_c}` },
   eq: {
-    sus: { id: 's1', ref: '(12.3.2-1)', name: 'σ₁', label: 'σ₁ charges permanentes (12.3.2-1)', formula: 'σ₁ = p_c·d_o/(4e_n) + 0,75i·M_A/Z ≤ f_f', math: String.raw`\sigma_1 = \frac{p_c d_o}{4 e_n} + \frac{0,75 i M_A}{Z} \le f_f` },
-    occ: { id: 's2', ref: '(12.3.3-1)', name: 'σ₂', label: 'σ₂ charges occasionnelles (12.3.3-1)', formula: 'σ₂ = p_c·d_o/(4e_n) + 0,75i·M_A/Z + 0,75i·M_B/Z ≤ k·f_f', math: String.raw`\sigma_2 = \frac{p_c d_o}{4 e_n} + \frac{0,75 i M_A}{Z} + \frac{0,75 i M_B}{Z} \le k f_f` },
-    exp: { id: 's3', ref: '(12.3.4-1)', name: 'σ₃', label: 'σ₃ étendue de dilatation (12.3.4-1)', formula: 'σ₃ = i·M_C/Z ≤ f_a = U(1,25 f_c + 0,25 f_h)·E_h/E_c', math: String.raw`\sigma_3 = \frac{i M_C}{Z} \le f_a` },
-    comb: { id: 's4', ref: '(12.3.4-2)', name: 'σ₄', label: 'σ₄ permanentes + dilatation (12.3.4-2)', formula: 'σ₄ = p_c·d_o/(4e_n) + 0,75i·M_A/Z + i·M_C/Z ≤ f_f + f_a', math: String.raw`\sigma_4 = \frac{p_c d_o}{4 e_n} + \frac{0,75 i M_A}{Z} + \frac{i M_C}{Z} \le f_f + f_a` },
+    sus: { id: 's1', ref: '(12.3.2-1)', name: 'σ₁', label: t('σ₁ charges permanentes (12.3.2-1)'), formula: 'σ₁ = p_c·d_o/(4e_n) + 0,75i·M_A/Z ≤ f_f', math: String.raw`\sigma_1 = \frac{p_c d_o}{4 e_n} + \frac{0,75 i M_A}{Z} \le f_f` },
+    occ: { id: 's2', ref: '(12.3.3-1)', name: 'σ₂', label: t('σ₂ charges occasionnelles (12.3.3-1)'), formula: 'σ₂ = p_c·d_o/(4e_n) + 0,75i·M_A/Z + 0,75i·M_B/Z ≤ k·f_f', math: String.raw`\sigma_2 = \frac{p_c d_o}{4 e_n} + \frac{0,75 i M_A}{Z} + \frac{0,75 i M_B}{Z} \le k f_f` },
+    exp: { id: 's3', ref: '(12.3.4-1)', name: 'σ₃', label: t('σ₃ étendue de dilatation (12.3.4-1)'), formula: 'σ₃ = i·M_C/Z ≤ f_a = U(1,25 f_c + 0,25 f_h)·E_h/E_c', math: String.raw`\sigma_3 = \frac{i M_C}{Z} \le f_a` },
+    comb: { id: 's4', ref: '(12.3.4-2)', name: 'σ₄', label: t('σ₄ permanentes + dilatation (12.3.4-2)'), formula: 'σ₄ = p_c·d_o/(4e_n) + 0,75i·M_A/Z + i·M_C/Z ≤ f_f + f_a', math: String.raw`\sigma_4 = \frac{p_c d_o}{4 e_n} + \frac{0,75 i M_A}{Z} + \frac{i M_C}{Z} \le f_f + f_a` },
   },
   rangeFactor: (params) => rangeReductionFactor(+params.cycles || 7000),
   levelsFor,
@@ -171,45 +172,45 @@ const spec = {
   modulus,
   rangeAllowable,
   notes: [
-    'Colonne S des matériaux : contrainte de calcul f de l’EN 13480-3 §5.2, à saisir pour la nuance et l’édition applicables (f_c plafonnée à R_m/3).',
-    'Fluage σ₅ (12.3.5-1) et mouvement d’ancrage unique non répété σ₆ (12.3.6-1) : non vérifiés.',
+    t('Colonne S des matériaux : contrainte de calcul f de l’EN 13480-3 §5.2, à saisir pour la nuance et l’édition applicables (f_c plafonnée à R_m/3).'),
+    t('Fluage σ₅ (12.3.5-1) et mouvement d’ancrage unique non répété σ₆ (12.3.6-1) : non vérifiés.'),
   ],
 };
 
 export const en13480 = {
   id: 'en13480-3',
-  label: 'EN 13480-3:2017 (V1, décembre 2017)',
+  label: t('EN 13480-3:2017 (V1, décembre 2017)'),
   short: 'EN 13480-3:2017',
-  reference: 'EN 13480-3:2017 (F), version 1 (décembre 2017), article 12 — équations (12.3.2-1), (12.3.3-1), (12.3.4-1), (12.3.4-2) ; coefficients de l’annexe H (tableaux H.1 et H.3)',
+  reference: t('EN 13480-3:2017 (F), version 1 (décembre 2017), article 12 — équations (12.3.2-1), (12.3.3-1), (12.3.4-1), (12.3.4-2) ; coefficients de l’annexe H (tableaux H.1 et H.3)'),
   defaults: DEFAULT_PARAMS,
-  materialHelp: 'Colonne S : contrainte de calcul f de l’EN 13480-3 (§5.2 : min(Rp0,2/t / 1,5 ; Rm / 2,4) pour les aciers non austénitiques, Rp1,0/t / 1,5 pour les austénitiques à A ≥ 35 %) ; les valeurs par défaut de la bibliothèque sont indicatives et établies pour le RCC-M.',
+  materialHelp: t('Colonne S : contrainte de calcul f de l’EN 13480-3 (§5.2 : min(Rp0,2/t / 1,5 ; Rm / 2,4) pour les aciers non austénitiques, Rp1,0/t / 1,5 pour les austénitiques à A ≥ 35 %) ; les valeurs par défaut de la bibliothèque sont indicatives et établies pour le RCC-M.'),
   params: [
-    { key: 'cycles', label: 'Nombre de cycles équivalents N', type: 'number', title: 'Détermine le facteur de réduction U de f_a (tableau 12.1.3-1)' },
-    { key: 'method', label: 'Méthode de calcul des contraintes', type: 'select', options: () => Object.keys(METHODS), optionLabel: (v) => METHODS[v], title: 'Méthode générale (moment résultant et coefficient i du tableau H.1) ou autre méthode du §12.3.8 (moments dans le plan et hors plan, coefficients i_i et i_o du tableau H.3)' },
-    { key: 'pressureCorrection', label: 'Correction de pression sur k_B et i des coudes', type: 'checkbox', title: 'Tableaux H.1 (notes h, i) et H.3 (notes c, j) : grand diamètre, petite épaisseur' },
+    { key: 'cycles', label: t('Nombre de cycles équivalents N'), type: 'number', title: t('Détermine le facteur de réduction U de f_a (tableau 12.1.3-1)') },
+    { key: 'method', label: t('Méthode de calcul des contraintes'), type: 'select', options: () => Object.keys(METHODS), optionLabel: (v) => METHODS[v], title: t('Méthode générale (moment résultant et coefficient i du tableau H.1) ou autre méthode du §12.3.8 (moments dans le plan et hors plan, coefficients i_i et i_o du tableau H.3)') },
+    { key: 'pressureCorrection', label: t('Correction de pression sur k_B et i des coudes'), type: 'checkbox', title: t('Tableaux H.1 (notes h, i) et H.3 (notes c, j) : grand diamètre, petite épaisseur') },
     ...kParams('(12.3.3-1)'),
   ],
   componentFactors,
-  eqName: (eq) => ({ s1: 'σ₁', s2B: 'σ₂ niveau 1', s2C: 'σ₂ niveau 2', s2D: 'σ₂ niveau 3', s3: 'σ₃', s4: 'σ₄' })[eq] ?? eq,
+  eqName: (eq) => ({ s1: 'σ₁', s2B: t('σ₂ niveau 1'), s2C: t('σ₂ niveau 2'), s2D: t('σ₂ niveau 3'), s3: 'σ₃', s4: 'σ₄' })[eq] ?? eq,
   levelsFor,
-  levelsTitle: 'Niveaux sismiques vérifiés (σ₂, éq. 12.3.3-1)',
-  levelsHelp: 'Le coefficient k de l’admissible de chaque niveau se choisit dans l’onglet Code.',
+  levelsTitle: t('Niveaux sismiques vérifiés (σ₂, éq. 12.3.3-1)'),
+  levelsHelp: t('Le coefficient k de l’admissible de chaque niveau se choisit dans l’onglet Code.'),
   equations: [
-    { ref: spec.eq.sus.ref, name: 'Charges permanentes : poids + pression', formula: `${spec.eq.sus.formula}   (0,75i ≥ 1)`, math: [spec.eq.sus.math], where: [String.raw`0,75 i \ge 1`] },
-    { ref: spec.eq.occ.ref, name: 'Charges occasionnelles ou exceptionnelles : séisme', formula: `${spec.eq.occ.formula} ; M_B = séisme × coefficient du niveau`, math: [spec.eq.occ.math], note: '$M_B$ : moment du séisme, multiplié par le coefficient du niveau ; $k$ : coefficient du niveau (onglet Chargements).' },
-    { ref: spec.eq.exp.ref, name: 'Étendue de contrainte de dilatation', formula: spec.eq.exp.formula, math: [spec.eq.exp.math], where: [spec.tex.faFormula] },
+    { ref: spec.eq.sus.ref, name: t('Charges permanentes : poids + pression'), formula: `${spec.eq.sus.formula}   (0,75i ≥ 1)`, math: [spec.eq.sus.math], where: [String.raw`0,75 i \ge 1`] },
+    { ref: spec.eq.occ.ref, name: t('Charges occasionnelles ou exceptionnelles : séisme'), formula: t('{formula} ; M_B = séisme × coefficient du niveau', { formula: spec.eq.occ.formula }), math: [spec.eq.occ.math], note: t('$M_B$ : moment du séisme, multiplié par le coefficient du niveau ; $k$ : coefficient du niveau (onglet Chargements).') },
+    { ref: spec.eq.exp.ref, name: t('Étendue de contrainte de dilatation'), formula: spec.eq.exp.formula, math: [spec.eq.exp.math], where: [spec.tex.faFormula] },
     { ref: spec.eq.comb.ref, name: String.raw`Permanentes + dilatation, si $\sigma_3 > f_a$`, formula: spec.eq.comb.formula, math: [spec.eq.comb.math] },
   ],
   help: [
-    'Module Z = π(d_o⁴ − d_i⁴)/(32d_o) ; tubulure réduite : π/4·d_m,b²·e_x, e_x = min(e_n ; i·e_n,b). Moments résultants √(Mx² + My² + Mz²) à la jonction, branche par branche. M_C : étendue calculée aux modules des températures correspondantes (module à chaud), E_h/E_c porté par f_a. Corrosion (§12.3.1) : si l’option « tolérance et corrosion » du projet est cochée, les contraintes et les coefficients i sont calculés avec e_n − c₀.',
-    'Annexe H (tableau H.1) : coudes h = 4R·e_n/d_m², k_B = 1,65/h, i = 0,9/h^⅔ (≥ 1). Tés : i = 0,9/h^⅔ avec h = 8,8e_n/d_m (forgé), 2(e_n + e_pl/2)^2,5/(d_m·e_n^1,5) (anneau de renfort, compté jusqu’à e_pl = e_n), 2e_n/d_m (tubulure posée, pénétrante ou extrudée). Réduction forgée : i = 0,5 + α/100·√(d_o/e_n) ≤ 2. Soudure bout à bout : 1,0, ou 1,8 si e_n < 5 mm ou désalignement > 0,1e_n (colonne « Soudures » des réductions).',
-    'Autre méthode (§12.3.8), au choix ci-dessus : les termes i·M/Z deviennent σ = √[(i_i·M_i)² + (i_o·M_o)² + M_t²]/Z avec les coefficients du tableau H.3 (coude i_o = 0,75/h^⅔, i_i = 0,9/h^⅔ ; tés i_o = 0,9/h^⅔, i_i = 0,75·i_o + 0,25), 0,75·i_i et 0,75·i_o ≥ 1 pour σ₁ et σ₂.',
-    'f_f : contrainte de calcul f du matériau (colonne S) à la température de calcul ; f_c à froid, f_h = min(f_c ; f à chaud). Non repris : brides aux extrémités des coudes (note c), coudes à sections, fluage σ₅ (12.3.5-1), mouvement d’ancrage non répété σ₆ (12.3.6-1), amendements postérieurs à la version 1.',
+    t('Module Z = π(d_o⁴ − d_i⁴)/(32d_o) ; tubulure réduite : π/4·d_m,b²·e_x, e_x = min(e_n ; i·e_n,b). Moments résultants √(Mx² + My² + Mz²) à la jonction, branche par branche. M_C : étendue calculée aux modules des températures correspondantes (module à chaud), E_h/E_c porté par f_a. Corrosion (§12.3.1) : si l’option « tolérance et corrosion » du projet est cochée, les contraintes et les coefficients i sont calculés avec e_n − c₀.'),
+    t('Annexe H (tableau H.1) : coudes h = 4R·e_n/d_m², k_B = 1,65/h, i = 0,9/h^⅔ (≥ 1). Tés : i = 0,9/h^⅔ avec h = 8,8e_n/d_m (forgé), 2(e_n + e_pl/2)^2,5/(d_m·e_n^1,5) (anneau de renfort, compté jusqu’à e_pl = e_n), 2e_n/d_m (tubulure posée, pénétrante ou extrudée). Réduction forgée : i = 0,5 + α/100·√(d_o/e_n) ≤ 2. Soudure bout à bout : 1,0, ou 1,8 si e_n < 5 mm ou désalignement > 0,1e_n (colonne « Soudures » des réductions).'),
+    t('Autre méthode (§12.3.8), au choix ci-dessus : les termes i·M/Z deviennent σ = √[(i_i·M_i)² + (i_o·M_o)² + M_t²]/Z avec les coefficients du tableau H.3 (coude i_o = 0,75/h^⅔, i_i = 0,9/h^⅔ ; tés i_o = 0,9/h^⅔, i_i = 0,75·i_o + 0,25), 0,75·i_i et 0,75·i_o ≥ 1 pour σ₁ et σ₂.'),
+    t('f_f : contrainte de calcul f du matériau (colonne S) à la température de calcul ; f_c à froid, f_h = min(f_c ; f à chaud). Non repris : brides aux extrémités des coudes (note c), coudes à sections, fluage σ₅ (12.3.5-1), mouvement d’ancrage non répété σ₆ (12.3.6-1), amendements postérieurs à la version 1.'),
   ],
 
   thickness: {
     ref: 'EN 13480-3 §6.1',
-    formula: 'e = p_c·D_o/(2f·z + p_c) + c ≤ e_n(1 − tol) ; intrados des coudes : e·(R/D_o − 0,25)/(R/D_o − 0,5) ; z = 1',
+    formula: t('e = p_c·D_o/(2f·z + p_c) + c ≤ e_n(1 − tol) ; intrados des coudes : e·(R/D_o − 0,25)/(R/D_o − 0,5) ; z = 1'),
     math: [String.raw`e = \frac{p_c D_o}{2 f z + p_c} + c \le e_n (1 - \text{tol})`],
     where: [String.raw`e_{int} = e \cdot \frac{R/D_o - 0,25}{R/D_o - 0,5} \text{ à l’intrados des coudes}`, 'z = 1'],
     compute(e, model) {
@@ -231,22 +232,22 @@ export const en13480 = {
         tAvail,
         detail: { I, P: e.Pd, S: f, c },
         calc: {
-          formula: 'e = p_c·D_o/(2f·z + p_c) ; coude (intrados) : e_int = e·(R/D_o − 0,25)/(R/D_o − 0,5) ; e + c ≤ e_n·(1 − tol)',
+          formula: t('e = p_c·D_o/(2f·z + p_c) ; coude (intrados) : e_int = e·(R/D_o − 0,25)/(R/D_o − 0,5) ; e + c ≤ e_n·(1 − tol)'),
           items: [
-            ['Diamètre extérieur D_o', Do, 'mm'],
-            ['Pression p_c', e.Pd, 'MPa'],
-            ['f à T', f, 'MPa'],
-            ['Épaisseur du tube droit e', e0, 'mm'],
-            ['Facteur d’intrados', I, ''],
-            ['Surépaisseur de corrosion c', c, 'mm'],
-            ['Épaisseur minimale requise', tm, 'mm'],
+            [t('Diamètre extérieur D_o'), Do, 'mm'],
+            [t('Pression p_c'), e.Pd, 'MPa'],
+            [t('f à T'), f, 'MPa'],
+            [t('Épaisseur du tube droit e'), e0, 'mm'],
+            [t('Facteur d’intrados'), I, ''],
+            [t('Surépaisseur de corrosion c'), c, 'mm'],
+            [t('Épaisseur minimale requise'), tm, 'mm'],
           ],
           allow: [
-            ['Épaisseur nominale e_n', e.sec.t, 'mm'],
-            ['Tolérance de fabrication', tol, '%'],
-            ['Épaisseur disponible e_n·(1 − tol)', tAvail, 'mm'],
+            [t('Épaisseur nominale e_n'), e.sec.t, 'mm'],
+            [t('Tolérance de fabrication'), tol, '%'],
+            [t('Épaisseur disponible e_n·(1 − tol)'), tAvail, 'mm'],
           ],
-          note: allow ? null : 'Tolérance de fabrication et corrosion non prises en compte (option du projet désactivée).',
+          note: allow ? null : t('Tolérance de fabrication et corrosion non prises en compte (option du projet désactivée).'),
         },
       };
     },

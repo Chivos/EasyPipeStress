@@ -1,7 +1,8 @@
 // Petits utilitaires DOM et éditeurs génériques pilotés par des descriptions
 // de champs ({ key, label, type, unit, options, optionLabel, placeholder, title }).
 // Les libellés, textes d'option et textes d'attente des descriptions sont écrits en
-// français et traduits ici, à l'affichage (voir src/i18n.js).
+// français et traduits ici, à l'affichage (voir src/i18n.js). h() traduit aussi les
+// attributs title, placeholder et aria-label : les infobulles restent écrites en français.
 
 import { t } from '../i18n.js';
 
@@ -14,6 +15,7 @@ export function h(tag, attrs = {}, ...children) {
     else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2).toLowerCase(), v);
     else if (k === 'dataset') Object.assign(el.dataset, v);
     else if (k === 'value' && tag === 'textarea') el.value = v; // un textarea n'a pas d'attribut value
+    else if ((k === 'title' || k === 'placeholder' || k === 'aria-label') && typeof v === 'string') el.setAttribute(k, t(v));
     else if (k in el && typeof v !== 'string') el[k] = v;
     else el.setAttribute(k, v === true ? '' : v);
   }
@@ -72,7 +74,7 @@ export function fieldForm(fields, obj, onChange, opts = {}) {
       h(
         'label',
         { class: f.type === 'checkbox' ? 'row check' : 'row' },
-        h('span', { class: 'lbl', title: f.title }, t(f.label), f.unit ? h('small', {}, ` (${f.unit})`) : null),
+        h('span', { class: 'lbl', title: f.title }, t(f.label), f.unit ? h('small', {}, ` (${t(f.unit)})`) : null),
         fieldInput(f, obj[f.key], (v) => onChange(f.key, v), { ...opts, focusKey: opts.focusPrefix ? `${opts.focusPrefix}:${f.key}` : undefined }),
       ),
     ),
@@ -84,7 +86,7 @@ export function editableTable({ columns, rows, model, onEdit, onDelete, onAdd, a
   const table = h(
     'table',
     { class: 'grid' },
-    h('thead', {}, h('tr', {}, columns.map((c) => h('th', { class: c.type === 'number' ? 'num' : '', title: c.title, style: c.width ? { minWidth: `${c.width}px` } : undefined }, t(c.label), c.unit ? h('small', {}, h('br'), c.unit) : null)), onDelete ? h('th', {}) : null)),
+    h('thead', {}, h('tr', {}, columns.map((c) => h('th', { class: c.type === 'number' ? 'num' : '', title: c.title, style: c.width ? { minWidth: `${c.width}px` } : undefined }, t(c.label), c.unit ? h('small', {}, h('br'), t(c.unit)) : null)), onDelete ? h('th', {}) : null)),
     h(
       'tbody',
       {},

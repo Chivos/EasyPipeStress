@@ -21,6 +21,7 @@
 import { FeSystem } from './system.js';
 import { zoneOf, branch, contactForce, contactStatus, frictionUnits, slipFrame, FRICTION } from './contact.js';
 import { solveFriction } from './friction.js';
+import { t } from '../i18n.js';
 
 export class NonlinearError extends Error {}
 
@@ -49,8 +50,8 @@ export function solveContactState({ mesh, shear = true, loads, contacts, baseSpr
   let rounds = 0; // résolutions du frottement de suite, sans changement de zone
   const seen = new Set();
   let single = false; // après un cycle : une seule correction par itération (contact le plus en défaut)
-  const where = name ? ` (état ${name})` : '';
-  const label = (c) => mesh.supports[c.support]?.label ?? `nœud ${mesh.nodes[c.node]?.label}`;
+  const where = name ? t(' (état {name})', { name }) : '';
+  const label = (c) => mesh.supports[c.support]?.label ?? t('nœud {node}', { node: mesh.nodes[c.node]?.label });
   const atNode = new Map(); // contacts de chaque nœud qui porte un contact frottant
   for (const un of units) if (!atNode.has(un.node)) atNode.set(un.node, contacts.map((c, i) => (c.node === un.node ? i : -1)).filter((i) => i >= 0));
   /**
@@ -87,7 +88,7 @@ export function solveContactState({ mesh, shear = true, loads, contacts, baseSpr
     } catch (err) {
       const open = contacts.filter((c, i) => br[i].k === 0).map(label);
       throw new NonlinearError(
-        `Calcul non linéaire${where} : la tuyauterie n'est plus retenue${open.length ? ` quand ces supports n'agissent pas : ${[...new Set(open)].join(', ')}` : ''}. ${err.message}`,
+        `${open.length ? t('Calcul non linéaire{where} : la tuyauterie n’est plus retenue quand ces supports n’agissent pas : {supports}.', { where, supports: [...new Set(open)].join(', ') }) : t('Calcul non linéaire{where} : la tuyauterie n’est plus retenue.', { where })} ${err.message}`,
       );
     }
     const r = sys.solveStatic({ F, elemEq: loads.elemEq ?? null, imposed: loads.imposed ?? null });
@@ -150,19 +151,19 @@ export function solveContactState({ mesh, shear = true, loads, contacts, baseSpr
 
     if (!wrong.length) {
       // zones cohérentes, frottement à corriger : résolution condensée aux nœuds frottants
-      const named = () => [...new Set(sliding.map((j) => mesh.supports[units[j].support]?.label ?? `nœud ${mesh.nodes[units[j].node]?.label}`))].join(', ');
+      const named = () => [...new Set(sliding.map((j) => mesh.supports[units[j].support]?.label ?? t('nœud {node}', { node: mesh.nodes[units[j].node]?.label })))].join(', ');
       const active = units
         .map((un, j) => ({ index: j, node: un.node, mu: un.mu, x0: kf[j], free: fdm[j].free, offset: fdm[j].offset, imp: fr[j].imp, normals: [{ n: contacts[un.contact].dir, k: br[un.contact].k, f0: br[un.contact].f0 }] }))
         .filter((un, j) => fr[j].active);
       const solved = ++rounds <= 6 ? solveFriction({ sys, u: r.u, units: active }) : null;
-      if (!solved) throw new NonlinearError(`Calcul non linéaire${where} : le frottement ne converge pas. Supports concernés : ${named()}.`);
+      if (!solved) throw new NonlinearError(t('Calcul non linéaire{where} : le frottement ne converge pas. Supports concernés : {x}.', { where, x: named() }));
       kf = kf.map((k, j) => solved.get(j) ?? 0);
       continue;
     }
     // correction : toutes les zones fausses, ou la plus en défaut après un cycle
     const key = rubbing ? `${zones.join('')}|${kf.map((k) => k.toPrecision(3)).join(',')}` : zones.join('');
     if (seen.has(key)) {
-      if (single) throw new NonlinearError(`Calcul non linéaire${where} : l'état des contacts ne se stabilise pas (cycle après ${iter} itérations). Supports concernés : ${[...new Set(wrong.map((i) => label(contacts[i])))].join(', ')}.`);
+      if (single) throw new NonlinearError(t('Calcul non linéaire{where} : l\'état des contacts ne se stabilise pas (cycle après {iter} itérations). Supports concernés : {list}.', { where, iter, list: [...new Set(wrong.map((i) => label(contacts[i])))].join(', ') }));
       single = true;
       seen.clear();
     }
@@ -177,7 +178,7 @@ export function solveContactState({ mesh, shear = true, loads, contacts, baseSpr
     zones = next;
   }
   if (rubbing) {
-    throw new NonlinearError(`Calcul non linéaire${where} : pas de convergence de l'état des contacts et du frottement en ${maxIter} itérations. Supports à frottement : ${[...new Set(contacts.filter((c) => c.mu > 0).map(label))].join(', ')}.`);
+    throw new NonlinearError(t('Calcul non linéaire{where} : pas de convergence de l\'état des contacts et du frottement en {maxIter} itérations. Supports à frottement : {list}.', { where, maxIter, list: [...new Set(contacts.filter((c) => c.mu > 0).map(label))].join(', ') }));
   }
-  throw new NonlinearError(`Calcul non linéaire${where} : pas de convergence de l'état des contacts en ${maxIter} itérations.`);
+  throw new NonlinearError(t('Calcul non linéaire{where} : pas de convergence de l\'état des contacts en {maxIter} itérations.', { where, maxIter }));
 }

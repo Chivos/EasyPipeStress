@@ -1,3 +1,4 @@
+import { t } from '../i18n.js';
 // Catalogue de tubes et de coudes normalisés ASME (valeurs en mm).
 //  - ASME B36.10M : tubes en acier carbone et faiblement allié (soudés et sans soudure) ;
 //  - ASME B36.19M : tubes en acier inoxydable (schedules « S ») ;
@@ -74,8 +75,8 @@ export const BEND_RADIUS_TYPES = {
   LR: 'LR 1,5D (B16.9)',
   SR: 'SR 1D (B16.9)',
   '3D': '3D (B16.9)',
-  '5D': '5D cintré',
-  manual: 'Manuel',
+  '5D': t('5D cintré'),
+  manual: t('Manuel'),
 };
 
 /**
@@ -85,9 +86,9 @@ export const BEND_RADIUS_TYPES = {
 export function elbowRadius(type, od) {
   if (!type) return { R: Math.round(1.5 * od) };
   const size = sizeFromOD(od);
-  if (!size) return { R: null, reason: `diamètre ${od} mm absent du catalogue ASME B36.10M/B36.19M` };
+  if (!size) return { R: null, reason: t('diamètre {od} mm absent du catalogue ASME B36.10M/B36.19M', { od }) };
   const table = { LR: B169_LR, SR: B169_SR, '3D': B169_3D }[type];
   const R = table ? table[size.nps] : type === '5D' ? Math.round(5 * npsInches(size.nps) * 25.4) : undefined;
-  if (!(R > 0)) return { R: null, reason: `coude ${BEND_RADIUS_TYPES[type] ?? type} non défini pour le NPS ${size.nps}` };
+  if (!(R > 0)) return { R: null, reason: t('coude {x} non défini pour le NPS {nps}', { x: BEND_RADIUS_TYPES[type] ?? type, nps: size.nps }) };
   return { R, size };
 }

@@ -7,6 +7,7 @@
 
 import { vec } from '../core/linalg.js';
 import { BEND_RADIUS_TYPES, elbowRadius } from '../core/pipeCatalog.js';
+import { t } from '../i18n.js';
 
 /**
  * Rayon de cintrage retenu pour un coude sur un tube de diamètre extérieur od.
@@ -18,12 +19,12 @@ export function bendRadius(comp, od) {
   if (typed > 0) return { R: typed, manual: true };
   if (comp.radiusType === 'manual') {
     const R = Math.round(1.5 * od);
-    return { R, manual: true, warning: `type de rayon Manuel sans rayon saisi ; rayon pris égal à 1,5 De = ${R} mm` };
+    return { R, manual: true, warning: t('type de rayon Manuel sans rayon saisi ; rayon pris égal à 1,5 De = {R} mm', { R }) };
   }
   const std = elbowRadius(comp.radiusType ?? '', od);
   if (std.R) return { R: std.R, manual: false };
   const R = Math.round(1.5 * od);
-  return { R, manual: false, warning: `${std.reason} ; rayon pris égal à 1,5 De = ${R} mm` };
+  return { R, manual: false, warning: t('{reason} ; rayon pris égal à 1,5 De = {R} mm', { reason: std.reason, R }) };
 }
 
 /**
@@ -38,22 +39,22 @@ export function bendPipeOD(model, comp) {
 
 export const bend = {
   id: 'bend',
-  label: 'Coude',
+  label: t('Coude'),
   phase: 'corner',
   fields: [
-    { key: 'node', label: 'Sommet', type: 'node', width: 60 },
+    { key: 'node', label: t('Sommet'), type: 'node', width: 60 },
     {
       key: 'radiusType',
-      label: 'Type de rayon',
+      label: t('Type de rayon'),
       type: 'select',
       width: 130,
       options: () => Object.keys(BEND_RADIUS_TYPES),
       optionLabel: (o) => BEND_RADIUS_TYPES[o],
-      title: 'Rayon de cintrage : 1,5 De, ou coude normalisé ASME B16.9 d’après le NPS du tube (SR petit rayon 1D, LR grand rayon 1,5D, 3D), ou coude cintré 5D, ou Manuel : rayon saisi. Saisir un rayon fait passer le type à Manuel.',
+      title: t('Rayon de cintrage : 1,5 De, ou coude normalisé ASME B16.9 d’après le NPS du tube (SR petit rayon 1D, LR grand rayon 1,5D, 3D), ou coude cintré 5D, ou Manuel : rayon saisi. Saisir un rayon fait passer le type à Manuel.'),
     },
-    { key: 'radius', label: 'Rayon', unit: 'mm', type: 'number', width: 70, placeholder: 'selon type', title: 'Rayon de cintrage retenu. Avec un type normalisé, il est calculé d’après le diamètre du tube et affiché ici ; le modifier fait passer le type à Manuel.' },
-    { key: 't', label: 'Épaisseur', unit: 'mm', type: 'number', width: 70, placeholder: 'tube', title: 'Épaisseur nominale du coude (vide = celle du tube)' },
-    { key: 'divisions', label: 'Divisions', type: 'number', width: 60, placeholder: 'auto' },
+    { key: 'radius', label: t('Rayon'), unit: 'mm', type: 'number', width: 70, placeholder: t('selon type'), title: t('Rayon de cintrage retenu. Avec un type normalisé, il est calculé d’après le diamètre du tube et affiché ici ; le modifier fait passer le type à Manuel.') },
+    { key: 't', label: t('Épaisseur'), unit: 'mm', type: 'number', width: 70, placeholder: 'tube', title: t('Épaisseur nominale du coude (vide = celle du tube)') },
+    { key: 'divisions', label: t('Divisions'), type: 'number', width: 60, placeholder: 'auto' },
   ],
 
   create(model, { node, radius } = {}) {
@@ -65,15 +66,15 @@ export const bend = {
     const B = String(comp.node);
     const segs = ctx.segmentsAt(B);
     if (segs.some((s) => s.kind === 'valve')) {
-      ctx.error(`Coude au nœud ${B} : un coude ne peut pas être placé directement contre un robinet (ajouter un tube entre les deux).`);
+      ctx.error(t('Coude au nœud {B} : un coude ne peut pas être placé directement contre un robinet (ajouter un tube entre les deux).', { B }));
       return;
     }
     if (segs.some((s) => s.kind === 'reducer')) {
-      ctx.error(`Coude au nœud ${B} : un coude ne peut pas être placé directement contre une réduction (ajouter un tube entre les deux).`);
+      ctx.error(t('Coude au nœud {B} : un coude ne peut pas être placé directement contre une réduction (ajouter un tube entre les deux).', { B }));
       return;
     }
     if (segs.length !== 2) {
-      ctx.error(`Coude au nœud ${B} : le sommet doit relier exactement deux tubes (trouvé ${segs.length}).`);
+      ctx.error(t('Coude au nœud {B} : le sommet doit relier exactement deux tubes (trouvé {n}).', { B, n: segs.length }));
       return;
     }
     const pB = ctx.coord(B);
@@ -85,22 +86,22 @@ export const bend = {
     const cosT = Math.max(-1, Math.min(1, vec.dot(d1, d2)));
     const theta = Math.acos(cosT);
     if (theta < 1e-3) {
-      ctx.warn(`Coude au nœud ${B} : tubes alignés, coude ignoré.`);
+      ctx.warn(t('Coude au nœud {B} : tubes alignés, coude ignoré.', { B }));
       return;
     }
     if (theta > Math.PI - 1e-3) {
-      ctx.error(`Coude au nœud ${B} : demi-tour (180°) impossible.`);
+      ctx.error(t('Coude au nœud {B} : demi-tour (180°) impossible.', { B }));
       return;
     }
     const props = { ...ends[0].seg.props };
     const sec = ctx.section(props.section);
     const { R, warning } = bendRadius(comp, sec?.od ?? 100);
-    if (warning) ctx.warn(`Coude au nœud ${B} : ${warning}.`);
+    if (warning) ctx.warn(t('Coude au nœud {B} : {warning}.', { B, warning }));
     const Lt = R * Math.tan(theta / 2);
     for (const { seg, other } of ends) {
       const avail = vec.norm(vec.sub(other, pB)); // extrémité opposée déjà rognée si coude
       if (Lt > avail + 1e-6) {
-        ctx.error(`Coude au nœud ${B} : longueur de tangente ${Lt.toFixed(0)} mm supérieure à la longueur disponible du tube ${seg.a}-${seg.b} (${avail.toFixed(0)} mm).`);
+        ctx.error(t('Coude au nœud {B} : longueur de tangente {value} mm supérieure à la longueur disponible du tube {a}-{b} ({value2} mm).', { B, value: Lt.toFixed(0), a: seg.a, b: seg.b, value2: avail.toFixed(0) }));
         return;
       }
     }

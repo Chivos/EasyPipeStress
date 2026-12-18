@@ -318,29 +318,35 @@ THEORIE § 1.5), qui en donne le moment de poids et l'inertie m·e².
 
 L'interface se traduit par `t('texte français')` (`src/i18n.js`), avec la table
 anglaise `src/i18n/en.js` ; le test `tests/i18n.test.mjs` refuse une phrase
-sans traduction ou une traduction inutilisée. Faite en décembre 2026 (étape 1) :
-bouton FR / EN, langue du navigateur au premier chargement, onglets, boutons,
-en-têtes de tableaux, libellés des champs et des listes, fenêtres (catalogue,
-division et transformation de tube, export), titres et légendes des résultats,
-états des contacts.
+sans traduction ou une traduction inutilisée. Il relève les phrases écrites
+`t('…')`, `help('…')`, `title: '…'`, `placeholder: '…'`, les deux branches
+d'une condition (`t(cond ? '…' : '…')`) et les libellés des définitions
+(composants, supports, chargements, codes, exemples).
 
-Restent en français :
+Fait en décembre 2026 :
 
-- **Étape 2 — aides et avertissements** : textes d'aide (bouton « i ») et
-  infobulles longues des panneaux et des définitions de champs ; messages
-  courts en bas de l'écran ; avertissements et erreurs du calcul (`analysis.js`,
-  solveurs, `diagnostics.js`, lecture des fichiers) ; contenu des codes affiché
-  dans l'interface : intitulés et notes des équations, cumuls, références,
-  remarques (`codes/*.js`) ; textes explicatifs des cartes de résultats
-  (analyse modale, contacts, solveur temporel, fenêtres de résultats au nœud).
-  Les messages produits hors de l'interface (calcul, tests) devront passer par
-  `t()` sans changer les tests, qui restent en français.
+- **Étape 1** : bouton FR / EN, langue du navigateur au premier chargement,
+  onglets, boutons, en-têtes de tableaux, libellés des champs et des listes,
+  fenêtres (catalogue, division et transformation de tube, export), titres et
+  légendes des résultats, états des contacts.
+- **Étape 2** : textes d'aide et infobulles ; messages courts en bas de
+  l'écran ; avertissements et erreurs du calcul (analyse, solveurs, contrôles,
+  lecture des fichiers) ; contenu des codes affiché (intitulés, formules et
+  notes des équations, cumuls, références) ; textes des cartes de résultats ;
+  titres et descriptions des exemples. Les formules s'affichent avec le point
+  décimal en anglais. Les messages d'un calcul restent dans la langue où il a
+  été lancé : changer de langue après un calcul affiche un message invitant à
+  le relancer.
+
+Reste en français :
+
 - **Étape 3 — note de calcul et export Excel** (`ui/report.js`, `ui/export.js`) :
-  titres, tableaux, formules détaillées et noms des feuilles. Les noms des cas
-  générés (« Service », combinaisons) sont à traiter avec eux.
+  titres, tableaux, formules détaillées et noms des feuilles, ainsi que le
+  titre du fichier d'export des accélérogrammes.
 
-Les noms saisis par l'utilisateur (cas de charge, repères, titre) ne se
-traduisent pas ; les références aux codes (« éq. (10) », « C 3650 ») non plus.
+Les noms saisis par l'utilisateur (cas de charge, repères, titre, noms des
+supports des exemples) ne se traduisent pas ; les références aux codes
+(« éq. (10) », « C 3650 ») et leurs notations (f_chaud du CODETI) non plus.
 
 # B. Choix faits, révisables
 

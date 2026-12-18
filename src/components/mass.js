@@ -2,15 +2,16 @@
 // à l'inertie sismique dans les trois directions de translation.
 
 import { kgToT } from '../core/units.js';
+import { t } from '../i18n.js';
 
 export const mass = {
   id: 'mass',
-  label: 'Masse ponctuelle',
+  label: t('Masse ponctuelle'),
   phase: 'point',
   fields: [
     { key: 'node', label: 'Nœud', type: 'node', width: 60 },
-    { key: 'mass', label: 'Masse', unit: 'kg', type: 'number', width: 80 },
-    { key: 'label', label: 'Désignation', type: 'text', width: 140 },
+    { key: 'mass', label: t('Masse'), unit: 'kg', type: 'number', width: 80 },
+    { key: 'label', label: t('Désignation'), type: 'text', width: 140 },
   ],
 
   create(model, { node } = {}) {
@@ -18,11 +19,11 @@ export const mass = {
   },
 
   mesh(comp, ctx) {
-    const idx = ctx.nodeIndex(comp.node, `Masse « ${comp.label || comp.id} »`);
+    const idx = ctx.nodeIndex(comp.node, t('Masse « {label} »', { label: comp.label || comp.id }));
     if (idx < 0) return;
     const m = kgToT(+comp.mass || 0);
     if (m <= 0) {
-      ctx.warn(`Masse au nœud ${comp.node} nulle ou négative : ignorée.`);
+      ctx.warn(t('Masse au nœud {node} nulle ou négative : ignorée.', { node: comp.node }));
       return;
     }
     ctx.addPointMass({ node: idx, m, comp: comp.id, label: comp.label });
