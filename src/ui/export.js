@@ -7,17 +7,18 @@ import { h, download } from './dom.js';
 import { buildXlsx } from '../core/xlsx.js';
 import { displayCases, pointResults, supportPoint, supportGroups, nodeSupportsPoint, forcePoint, modalSums, modalSetsOf, showModal, frameAxes, LOCAL_FRAME_HELP } from './results.js';
 import { SUPPORT_KINDS } from '../components/support.js';
+import { t } from '../i18n.js';
 
 /** Contenus exportables : [clé, libellé, disponible ?] */
 export function exportChoices(r) {
   return [
-    ['summary', 'Synthèse (projet, taux maximaux par critère, avertissements)', true],
-    ['code', 'Vérification du code : contraintes et taux (une feuille par équation)', !!r.check?.rows.length],
-    ['supports', 'Efforts sur supports : une feuille par support (cas, combinaisons, enveloppe)', r.mesh.supports.length > 0],
-    ['supportsCases', 'Efforts sur supports : une feuille par cas (tous les supports)', r.mesh.supports.length > 0],
-    ['disp', 'Déplacements : une feuille par cas', true],
-    ['forces', 'Efforts internes : une feuille par cas', true],
-    ['modes', 'Modes propres et masses modales', !!r.modal],
+    ['summary', t('Synthèse (projet, taux maximaux par critère, avertissements)'), true],
+    ['code', t('Vérification du code : contraintes et taux (une feuille par équation)'), !!r.check?.rows.length],
+    ['supports', t('Efforts sur supports : une feuille par support (cas, combinaisons, enveloppe)'), r.mesh.supports.length > 0],
+    ['supportsCases', t('Efforts sur supports : une feuille par cas (tous les supports)'), r.mesh.supports.length > 0],
+    ['disp', t('Déplacements : une feuille par cas'), true],
+    ['forces', t('Efforts internes : une feuille par cas'), true],
+    ['modes', t('Modes propres et masses modales'), !!r.modal],
   ];
 }
 
@@ -223,20 +224,20 @@ export function openExportDialog(state) {
   };
   const all = (v) => boxes.forEach((b) => !b.input.disabled && (b.input.checked = v));
   showModal(
-    'Export Excel des résultats',
+    t('Export Excel des résultats'),
     [
-      h('p', { class: 'muted' }, 'Choisir les résultats à exporter : chaque donnée est placée dans une feuille du classeur (.xlsx).'),
+      h('p', { class: 'muted' }, t('Choisir les résultats à exporter : chaque donnée est placée dans une feuille du classeur (.xlsx).')),
       h('div', { class: 'export-list' }, boxes.map((b) => b.el)),
-      h('label', { class: 'check block', title: LOCAL_FRAME_HELP }, frameBox, ' Déplacements et efforts sur supports en repère local (U, V, W) des nœuds'),
+      h('label', { class: 'check block', title: LOCAL_FRAME_HELP }, frameBox, ` ${t('Déplacements et efforts sur supports en repère local (U, V, W) des nœuds')}`),
       h(
         'div',
         { class: 'toolbar' },
-        h('button', { class: 'small ghost', onclick: () => all(true) }, 'Tout cocher'),
-        h('button', { class: 'small ghost', onclick: () => all(false) }, 'Tout décocher'),
+        h('button', { class: 'small ghost', onclick: () => all(true) }, t('Tout cocher')),
+        h('button', { class: 'small ghost', onclick: () => all(false) }, t('Tout décocher')),
         h('span', { style: { flex: 1 } }),
-        h('button', { class: 'primary', onclick: go }, 'Exporter (.xlsx)'),
+        h('button', { class: 'primary', onclick: go }, t('Exporter (.xlsx)')),
       ),
     ],
-    { label: 'Export Excel' },
+    { label: t('Export Excel') },
   );
 }

@@ -43,6 +43,7 @@ catégories, sous le même numéro.
 | 12 ter | Support à ressort en butée sous séisme | B |
 | 13 | Cas de la littérature à ajouter | A – évolution |
 | 13 bis | Inertie de rotation des masses | A – à décider |
+| 14 | Interface en anglais : étapes restantes | A – en cours |
 
 # A. En cours
 
@@ -310,6 +311,36 @@ THEORIE § 1.5), qui en donne le moment de poids et l'inertie m·e².
   tube, inertie d'un actionneur autour de son propre centre de gravité) ?
 - **Enjeu** : les fréquences et réponses sismiques de tous les modèles
   bougeraient un peu ; à faire en option, ou avec comparaison sur les exemples.
+
+## Interface
+
+### 14. Interface en anglais : étapes restantes — en cours
+
+L'interface se traduit par `t('texte français')` (`src/i18n.js`), avec la table
+anglaise `src/i18n/en.js` ; le test `tests/i18n.test.mjs` refuse une phrase
+sans traduction ou une traduction inutilisée. Faite en décembre 2026 (étape 1) :
+bouton FR / EN, langue du navigateur au premier chargement, onglets, boutons,
+en-têtes de tableaux, libellés des champs et des listes, fenêtres (catalogue,
+division et transformation de tube, export), titres et légendes des résultats,
+états des contacts.
+
+Restent en français :
+
+- **Étape 2 — aides et avertissements** : textes d'aide (bouton « i ») et
+  infobulles longues des panneaux et des définitions de champs ; messages
+  courts en bas de l'écran ; avertissements et erreurs du calcul (`analysis.js`,
+  solveurs, `diagnostics.js`, lecture des fichiers) ; contenu des codes affiché
+  dans l'interface : intitulés et notes des équations, cumuls, références,
+  remarques (`codes/*.js`) ; textes explicatifs des cartes de résultats
+  (analyse modale, contacts, solveur temporel, fenêtres de résultats au nœud).
+  Les messages produits hors de l'interface (calcul, tests) devront passer par
+  `t()` sans changer les tests, qui restent en français.
+- **Étape 3 — note de calcul et export Excel** (`ui/report.js`, `ui/export.js`) :
+  titres, tableaux, formules détaillées et noms des feuilles. Les noms des cas
+  générés (« Service », combinaisons) sont à traiter avec eux.
+
+Les noms saisis par l'utilisateur (cas de charge, repères, titre) ne se
+traduisent pas ; les références aux codes (« éq. (10) », « C 3650 ») non plus.
 
 # B. Choix faits, révisables
 

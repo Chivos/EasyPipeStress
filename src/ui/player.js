@@ -2,6 +2,7 @@
 // transient.js) : déplacements de la tuyauterie et état des contacts à un instant donné.
 // Le déplacement affiché est le déplacement total : état statique de départ + mouvement sismique,
 // u(t) = u₀ + Σ qᵢ(t)·vᵢ, les coordonnées qᵢ étant interpolées entre deux images enregistrées.
+import { t } from '../i18n.js';
 
 /** Avance avant un choc, pour le voir arriver (s). */
 const LEAD = 0.004;
@@ -73,16 +74,16 @@ export class SeismicPlayer {
   }
 
   /** Déplacements et contacts à l'instant t. */
-  compute(t) {
+  compute(time) {
     const { frames, stride, data, m, vectors, u0 } = this.run;
     const n = u0.length;
     const nc = stride - 1 - m;
-    const a = this.frameBefore(t);
+    const a = this.frameBefore(time);
     const b = Math.min(frames - 1, a + 1);
     // avant la première image : départ au repos à t = 0
     const ta = a < 0 ? 0 : data[a * stride];
     const tb = data[b * stride];
-    const w = tb > ta ? Math.min(1, Math.max(0, (t - ta) / (tb - ta))) : 0;
+    const w = tb > ta ? Math.min(1, Math.max(0, (time - ta) / (tb - ta))) : 0;
     this.u.set(u0);
     for (let i = 0; i < m; i++) {
       const qa = a < 0 ? 0 : data[a * stride + 1 + i];
@@ -99,7 +100,7 @@ export class SeismicPlayer {
       if (force !== 0) this.contacts.push({ ...this.history.contacts[c], side: Math.sign(force), force: Math.abs(force) });
     }
     this.notes.length = 0;
-    this.notes.push(`t = ${t.toFixed(3)} s`, this.contacts.length ? `${this.contacts.length} contact(s) actif(s)` : 'aucun contact actif');
+    this.notes.push(`t = ${time.toFixed(3)} s`, this.contacts.length ? t('{n} contact(s) actif(s)', { n: this.contacts.length }) : t('aucun contact actif'));
   }
 
   seek(t) {
