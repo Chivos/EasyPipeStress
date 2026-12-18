@@ -21,6 +21,8 @@ import { splitPipe, proposeLabels, SPLIT_TOL, convertPipe, conversionBlockers, d
 import { showModal } from './results.js';
 import { mathNode, mathTextNode } from './math.js';
 import { TRANSIENT, accelerogramCount, lowCountWarning } from '../transient.js';
+import { openCatalogDialog } from './catalog.js';
+import { materialFitsCode, sourceText, CODE_LABELS } from '../core/catalog.js';
 
 const section = (title, ...content) => h('section', { class: 'card' }, h('h3', {}, title), ...content);
 // Texte d'aide : masqué par défaut, affiché par le bouton (i) du titre qui le précède (tuckHelp).
@@ -279,6 +281,19 @@ function catalogPicker(app) {
   );
 }
 
+/** Origine d'un matériau tiré du catalogue, et avertissement s'il n'est pas établi pour le code du projet. */
+function originNote(mat, m) {
+  if (!mat.origin) return null;
+  const fits = materialFitsCode(mat, m.code?.id);
+  const valid = (mat.origin.codes ?? []).map((c) => CODE_LABELS[c] ?? c).join(', ');
+  return h(
+    'p',
+    { class: fits === false ? 'warn-text' : 'muted', dataset: { keep: '' } },
+    `Source : ${sourceText(mat.origin)} (catalogue) — colonne S valable pour ${valid}.`,
+    fits === false ? ` Le code du projet est ${codes.get(m.code.id)?.short ?? m.code.id} : contrainte admissible à vérifier.` : '',
+  );
+}
+
 function renderMaterials(app) {
   const m = app.state.model;
   const st = app.state;
@@ -297,12 +312,14 @@ function renderMaterials(app) {
         m.materials.map((x) => h('option', { value: x.id, selected: x.id === st.matSel }, x.id)),
       ),
       h('button', { class: 'small', onclick: () => app.update((mm) => { const c = structuredClone(mat ?? mm.materials[0]); c.id = `${c.id}-copie`; mm.materials.push(c); st.matSel = c.id; }) }, 'Dupliquer'),
+      h('button', { class: 'small', title: 'Catalogue privé de matériaux chargé depuis vos fichiers CSV', onclick: () => openCatalogDialog(app) }, 'Catalogue…'),
       mat && m.materials.length > 1 ? h('button', { class: 'small danger', onclick: () => app.update((mm) => mm.materials.splice(mi, 1)) }, 'Supprimer') : null,
     ),
     mat
       ? h(
           'div',
           {},
+          originNote(mat, m),
           fieldForm(
             [
               { key: 'id', label: 'Repère', type: 'text' },

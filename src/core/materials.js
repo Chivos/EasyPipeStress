@@ -31,11 +31,20 @@ export function interpTable(table, T, key) {
   return rows[rows.length - 1][key];
 }
 
-/** Propriétés du matériau à la température T. */
+const given = (v) => v !== '' && v != null && Number.isFinite(+v);
+
+/**
+ * Propriétés du matériau à la température T. Une cellule vide est ignorée : la valeur
+ * est interpolée entre les températures où elle est donnée (NaN si elle ne l'est
+ * nulle part — cas de Sy, facultative, qui ne sert qu'au RCC-M).
+ */
 export function materialAt(mat, T) {
   const table = [...mat.table].sort((a, b) => a.T - b.T);
   const out = {};
-  for (const key of ['E', 'alpha', 'S', 'Sy']) out[key] = interpTable(table, T, key);
+  for (const key of ['E', 'alpha', 'S', 'Sy']) {
+    const rows = table.filter((r) => given(r[key])).map((r) => ({ T: r.T, [key]: +r[key] }));
+    out[key] = interpTable(rows, T, key);
+  }
   out.alpha *= 1e-6;
   out.outOfRange = T < table[0].T - 1e-9 || T > table[table.length - 1].T + 1e-9;
   return out;

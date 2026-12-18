@@ -11,6 +11,7 @@ import { localResponses, planeMoments } from './core/frames.js';
 import { runNonlinearStatics } from './nonlinear.js';
 import { runTimeHistory } from './transient.js';
 import { seismicDiagnostics, resultDiagnostics, contactFindings } from './diagnostics.js';
+import { materialFitsCode, CODE_LABELS } from './core/catalog.js';
 
 /**
  * @param options.history  { pending, results, record } : calcul temporel en deux temps (transient.js),
@@ -116,6 +117,14 @@ export function runAnalysis(model, options = {}) {
   }
   // code dont l'implémentation n'a pas pu être contrôlée sur le texte : rappel à chaque calcul
   if (code?.caveat) warnings.push(`${code.short ?? code.label} : ${code.caveat}`);
+  // matériau du catalogue établi pour un autre code : la colonne S n'est pas la même grandeur
+  if (code) {
+    for (const mat of new Set(mesh.elements.map((e) => e.mat))) {
+      if (materialFitsCode(mat, code.id) === false) {
+        warnings.push(`Matériau ${mat.id} : valeurs S établies pour ${mat.origin.codes.map((c) => CODE_LABELS[c] ?? c).join(', ')} (${mat.origin.source}), pas pour ${code.short ?? code.label} — contrainte admissible à vérifier.`);
+      }
+    }
+  }
   // épaisseur minimale (pression seule) : option du projet, formule fournie par le code
   if (check && model.settings.checkThickness === true) {
     if (code.thickness) {
