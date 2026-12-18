@@ -6,13 +6,14 @@
 // Évolutions prévues : allongement de Bourdon, poussée sur compensateurs.
 
 import { emptyResponse } from './common.js';
+import { t } from '../i18n.js';
 
 export const pressure = {
   id: 'pressure',
-  label: 'Pression',
-  description: 'Pression intérieure définie par tube (colonne « P » de l’onglet Géométrie). Utilisée par les équations du code.',
+  label: t('Pression'),
+  description: t('Pression intérieure définie par tube (colonne « P » de l’onglet Géométrie). Utilisée par les équations du code.'),
   fields: [],
-  create: () => ({ type: 'pressure', label: 'Pression', enabled: true }),
+  create: () => ({ type: 'pressure', label: t('Pression'), enabled: true }),
 
   run(ctx) {
     const pmax = Math.max(0, ...ctx.sys.mesh.elements.map((e) => e.P1));

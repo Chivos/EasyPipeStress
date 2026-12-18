@@ -23,6 +23,7 @@ import { summarize } from './common.js';
 import { pipeSection } from '../core/sections.js';
 import { reducerSif } from '../components/reducer.js';
 import { resultant, torsion, planeBending, momentRow, planeMomentRow, ecOverEh, checkPoint, loadSets, activeLoads } from './shared.js';
+import { t } from '../i18n.js';
 
 /** Section des contraintes : épaisseur nominale, corrosion déduite si l'option du projet est cochée. */
 export function corrodedSection(sec, e, model) {
@@ -53,8 +54,8 @@ export const corrodedFactors = (componentFactors) => (pt, e, sec, params) => {
   return pt.fac;
 };
 
-const PLANE_COLS = ['M_t (torsion)', 'M_i (dans le plan)', 'M_o (hors plan)', 'Résultant'];
-const PLANE_TITLE = 'Moments à l’extrémité de l’élément (plan du coude ou du té, N·m)';
+const PLANE_COLS = ['M_t (torsion)', t('M_i (dans le plan)'), t('M_o (hors plan)'), t('Résultant')];
+const PLANE_TITLE = t('Moments à l’extrémité de l’élément (plan du coude ou du té, N·m)');
 
 export function momentCheck(spec, { model, mesh, cases }) {
   const params = { ...spec.defaults, ...(model.code?.params ?? {}) };
@@ -67,7 +68,7 @@ export function momentCheck(spec, { model, mesh, cases }) {
   const s = spec.sym;
   const rows = [];
   const notes = [`${s.U} = ${+U.toFixed(3)} (N = ${+params.cycles || 7000} cycles).`];
-  if (!weight.length) notes.push('Aucun cas de poids propre actif : M_A = 0.');
+  if (!weight.length) notes.push(t('Aucun cas de poids propre actif : M_A = 0.'));
   let thin = 0;
 
   mesh.elements.forEach((e, ie) => {
@@ -104,18 +105,18 @@ export function momentCheck(spec, { model, mesh, cases }) {
       const MA = weight.reduce((a, c) => a + resultant(c.elemForces, ie, end), 0);
       const sA = weight.reduce((a, c) => a + bend(c, true), 0);
       const geom = [
-        [`Diamètre extérieur ${s.D}`, sec.od, 'mm'],
-        [`${sec.c > 0 ? 'Épaisseur de référence (corrosion déduite)' : 'Épaisseur nominale'} ${s.e}`, sec.t, 'mm'],
+        [t('Diamètre extérieur {D}', { D: s.D }), sec.od, 'mm'],
+        [`${sec.c > 0 ? 'Épaisseur de référence (corrosion déduite)' : t('Épaisseur nominale')} ${s.e}`, sec.t, 'mm'],
         ...zItems,
-        ...(alt ? [['Facteur dans le plan i_i', ii, ''], ['Facteur hors plan i_o', io, '']] : [['Facteur d’intensification i', fac.i, '']]),
-        ...(fac.h != null && !fac.weld ? [['Caractéristique h', fac.h, '']] : []),
-        ...(fac.weld ? [['Soudure bout à bout brute de soudage (extrémité de réduction)', pt.weldI, '']] : []),
+        ...(alt ? [[t('Facteur dans le plan i_i'), ii, ''], [t('Facteur hors plan i_o'), io, '']] : [[t('Facteur d’intensification i'), fac.i, '']]),
+        ...(fac.h != null && !fac.weld ? [[t('Caractéristique h'), fac.h, '']] : []),
+        ...(fac.weld ? [[t('Soudure bout à bout brute de soudage (extrémité de réduction)'), pt.weldI, '']] : []),
       ];
       const i75Items = alt ? [['0,75i_i (≥ 1)', Math.max(1, 0.75 * ii), ''], ['0,75i_o (≥ 1)', Math.max(1, 0.75 * io), '']] : [['0,75i (≥ 1)', i75, '']];
       const momA = weight.map((c) => mRow(`M_A — ${c.id}`, c));
       const pItems = (P) => [
-        ['Pression P', P, 'MPa'],
-        [`Contrainte de pression ${s.pTerm}`, pTerm(P), 'MPa'],
+        [t('Pression P'), P, 'MPa'],
+        [t('Contrainte de pression {pTerm}', { pTerm: s.pTerm }), pTerm(P), 'MPa'],
       ];
       const detail = alt ? { i: fac.i, ii, io } : { i: fac.i, i75 };
       // charges permanentes
@@ -125,10 +126,10 @@ export function momentCheck(spec, { model, mesh, cases }) {
         detail: { ...detail, P: e.Pd, MA, Z, S: fh },
         calc: {
           formula: q.sus.formula,
-          items: [...geom, ...i75Items, ...pItems(e.Pd), ['Moment résultant M_A', MA / 1000, 'N·m'], [`Contrainte de moment ${primLabel} (M_A)`, sA, 'MPa']],
+          items: [...geom, ...i75Items, ...pItems(e.Pd), [t('Moment résultant M_A'), MA / 1000, 'N·m'], [t('Contrainte de moment {primLabel} (M_A)', { primLabel }), sA, 'MPa']],
           moments: momA,
           ...momExtra,
-          allow: [['Température T', e.Td, '°C'], [`${s.fh} à T`, fh, 'MPa']],
+          allow: [[t('Température T'), e.Td, '°C'], [t('{fh} à T', { fh: s.fh }), fh, 'MPa']],
         },
       });
       // étendue de dilatation, puis permanentes + dilatation où elle est dépassée
@@ -150,9 +151,9 @@ export function momentCheck(spec, { model, mesh, cases }) {
         const { fa, items: faItems } = spec.rangeAllowable({ U, fc: atC.S, fh: atH.S, ratio, hot: coldRange || hot, params });
         const momC = mRow(`M_C — ${tc.id}${kM !== 1 ? ' (× E_c/E_h)' : ''}`, tc, kM);
         const cItems = [
-          ...(kM !== 1 ? [['Rapport E_c/E_h (moments calculés à chaud, ramenés au module à froid)', kM, '']] : []),
-          [`Moment résultant M_C (module ${coldRange || !hot ? 'à froid' : 'à chaud'})`, MC / 1000, 'N·m'],
-          [`Contrainte ${rangeLabel}`, s3, 'MPa'],
+          ...(kM !== 1 ? [[t('Rapport E_c/E_h (moments calculés à chaud, ramenés au module à froid)'), kM, '']] : []),
+          [coldRange || !hot ? t('Moment résultant M_C (module à froid)') : t('Moment résultant M_C (module à chaud)'), MC / 1000, 'N·m'],
+          [t('Contrainte {rangeLabel}', { rangeLabel }), s3, 'MPa'],
         ];
         rows.push({
           ...base, eq: q.exp.id, order: 3, eqLabel: q.exp.label, case: tc.id, stress: s3, allow: fa, ratio: s3 / fa,
@@ -167,10 +168,10 @@ export function momentCheck(spec, { model, mesh, cases }) {
             detail: { ...detail, MA, MC, Z },
             calc: {
               formula: q.comb.formula,
-              items: [...geom, ...i75Items, ...pItems(e.Pd), [`Contrainte ${primLabel} (M_A)`, sA, 'MPa'], ...cItems],
+              items: [...geom, ...i75Items, ...pItems(e.Pd), [t('Contrainte {primLabel} (M_A)', { primLabel }), sA, 'MPa'], ...cItems],
               moments: [...momA, momC],
               ...momExtra,
-              allow: [...faItems, [`Admissible ${s.fhot} + ${s.fa}`, allow4, 'MPa']],
+              allow: [...faItems, [t('Admissible {fhot} + {fa}', { fhot: s.fhot, fa: s.fa }), allow4, 'MPa']],
             },
           });
         }
@@ -190,13 +191,13 @@ export function momentCheck(spec, { model, mesh, cases }) {
             formula: q.occ.formula,
             items: [
               ...geom, ...i75Items, ...pItems(e.P1),
-              ['Moment résultant M_A', MA / 1000, 'N·m'], ['Moment résultant M_B (séisme × coefficient)', MB / 1000, 'N·m'],
-              ['Coefficient sur le séisme', sc.factor ?? 1, ''],
-              [`Contrainte ${primLabel} (M_A)`, sA, 'MPa'], [`Contrainte ${primLabel} (M_B)`, sB, 'MPa'],
+              [t('Moment résultant M_A'), MA / 1000, 'N·m'], [t('Moment résultant M_B (séisme × coefficient)'), MB / 1000, 'N·m'],
+              [t('Coefficient sur le séisme'), sc.factor ?? 1, ''],
+              [t('Contrainte {primLabel} (M_A)', { primLabel }), sA, 'MPa'], [t('Contrainte {primLabel} (M_B)', { primLabel }), sB, 'MPa'],
             ],
             moments: [...momA, mRow(`M_B — ${sc.id} (enveloppe)`, sc)],
             ...momExtra,
-            allow: [['Température T', e.Td, '°C'], [`${s.fh} à T`, fh, 'MPa'], [`k (${lv.label})`, lv.k, ''], [`Admissible k·${s.fh}`, allow, 'MPa']],
+            allow: [[t('Température T'), e.Td, '°C'], [t('{fh} à T', { fh: s.fh }), fh, 'MPa'], [`k (${lv.label})`, lv.k, ''], [t('Admissible k·{fh}', { fh: s.fh }), allow, 'MPa']],
           },
         });
       }
@@ -214,13 +215,13 @@ export function momentCheck(spec, { model, mesh, cases }) {
 
   notes.push(
     alt
-      ? 'Méthode à moments séparés : flexions dans le plan et hors plan des coudes et des tés (séisme : projection mode par mode avant les combinaisons), torsion non intensifiée.'
-      : 'Moments résultants aux extrémités des éléments ; facteur i du coude appliqué sur les éléments du coude.',
+      ? t('Méthode à moments séparés : flexions dans le plan et hors plan des coudes et des tés (séisme : projection mode par mode avant les combinaisons), torsion non intensifiée.')
+      : t('Moments résultants aux extrémités des éléments ; facteur i du coude appliqué sur les éléments du coude.'),
   );
-  notes.push(`${q.comb.name} évaluée seulement aux points où ${q.exp.name} n’est pas satisfaite.`);
-  if (thin) notes.push(`${thin} point(s) vérifié(s) avec un rapport diamètre moyen / épaisseur ≥ ${spec.maxDmOverE} : hors du domaine de validité des coefficients d’intensification du code.`);
+  notes.push(t('{name} évaluée seulement aux points où {name2} n’est pas satisfaite.', { name: q.comb.name, name2: q.exp.name }));
+  if (thin) notes.push(t('{thin} point(s) vérifié(s) avec un rapport diamètre moyen / épaisseur ≥ {maxDmOverE} : hors du domaine de validité des coefficients d’intensification du code.', { thin, maxDmOverE: spec.maxDmOverE }));
   notes.push(...(spec.notes ?? []));
-  const warnings = thin ? [`${spec.short ?? 'Code'} : ${thin} point(s) avec D_m/e ≥ ${spec.maxDmOverE}, hors du domaine de validité des coefficients d’intensification.`] : [];
+  const warnings = thin ? [t('{x} : {thin} point(s) avec D_m/e ≥ {maxDmOverE}, hors du domaine de validité des coefficients d’intensification.', { x: spec.short ?? t('Code'), thin, maxDmOverE: spec.maxDmOverE })] : [];
   return { rows, summary: summarize(rows), notes, warnings, f: U };
 }
 
@@ -229,19 +230,19 @@ export function momentCombinations(spec, { model }, code) {
   const params = { ...spec.defaults, ...(model.code?.params ?? {}) };
   const levels = spec.levelsFor(params);
   const alt = spec.alternative?.(params) === true;
-  const m = (x) => (alt ? `contrainte du moment ${x} à flexions séparées dans le plan / hors plan` : `${x} = moment résultant`);
+  const m = (x) => (alt ? t('contrainte du moment {x} à flexions séparées dans le plan / hors plan', { x }) : t('{x} = moment résultant', { x }));
   const { w, T, S } = activeLoads(model);
   const q = spec.eq;
   const s = spec.sym;
-  const t = spec.tex ?? {};
-  const out = [{ eq: q.sus.ref, name: 'Charges permanentes : poids + pression', loads: `${w} ; pression P`, rule: `${m('M_A')} du poids propre ; terme de pression ${s.pTerm}`, allow: s.fh, allowMath: t.fh }];
+  const tex = spec.tex ?? {};
+  const out = [{ eq: q.sus.ref, name: t('Charges permanentes : poids + pression'), loads: t('{w} ; pression P', { w }), rule: t('{x} du poids propre ; terme de pression {pTerm}', { x: m('M_A'), pTerm: s.pTerm }), allow: s.fh, allowMath: tex.fh }];
   for (const x of S(code)) {
     const lv = levels[x.lv.level];
-    out.push({ eq: q.occ.ref, name: `Charges occasionnelles — ${lv.label}`, loads: `${w} + P + ${x.id} (= ${x.factor} × ${x.s.id})`, rule: `contraintes de M_A et de M_B additionnées ; M_B = ${x.rule}`, allow: `${String(lv.k).replace('.', ',')}·${s.fh}`, allowMath: t.fh && `${String(lv.k).replace('.', ',')} ${t.fh}` });
+    out.push({ eq: q.occ.ref, name: t('Charges occasionnelles — {label}', { label: lv.label }), loads: t('{w} + P + {id} (= {factor} × {id2})', { w, id: x.id, factor: x.factor, id2: x.s.id }), rule: t('contraintes de M_A et de M_B additionnées ; M_B = {rule}', { rule: x.rule }), allow: `${String(lv.k).replace('.', ',')}·${s.fh}`, allowMath: tex.fh && `${String(lv.k).replace('.', ',')} ${tex.fh}` });
   }
   for (const tc of T) {
-    out.push({ eq: q.exp.ref, name: 'Étendue de dilatation', loads: `${tc} (étendue depuis l’état froid, déplacements imposés compris)`, rule: `${m('M_C')} de l’étendue de dilatation, sans poids ni pression`, allow: s.faFormula, allowMath: t.faFormula });
-    out.push({ eq: q.comb.ref, name: `Permanentes + dilatation, si ${q.exp.name} non satisfaite`, loads: `${w} + P + ${tc}`, rule: 'contraintes des charges permanentes et de la dilatation additionnées', allow: `${s.fhot} + ${s.fa}`, allowMath: t.fh && `${t.fh} + ${t.fa}` });
+    out.push({ eq: q.exp.ref, name: t('Étendue de dilatation'), loads: t('{tc} (étendue depuis l’état froid, déplacements imposés compris)', { tc }), rule: t('{x} de l’étendue de dilatation, sans poids ni pression', { x: m('M_C') }), allow: s.faFormula, allowMath: tex.faFormula });
+    out.push({ eq: q.comb.ref, name: t('Permanentes + dilatation, si {name} non satisfaite', { name: q.exp.name }), loads: `${w} + P + ${tc}`, rule: t('contraintes des charges permanentes et de la dilatation additionnées'), allow: `${s.fhot} + ${s.fa}`, allowMath: tex.fh && `${tex.fh} + ${tex.fa}` });
   }
   return out;
 }

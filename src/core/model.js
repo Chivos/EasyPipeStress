@@ -5,6 +5,7 @@ import { DEFAULT_MATERIALS } from './materials.js';
 import { DEFAULT_SECTIONS } from './sections.js';
 import { DEFAULT_PARAMS as RCCM_C_PARAMS } from '../codes/rccm-c.js';
 import { codes } from '../codes/index.js';
+import { t } from '../i18n.js';
 
 export const MODEL_VERSION = 1;
 
@@ -39,13 +40,13 @@ export const DEFAULT_SPECTRUM = [
 
 export function defaultLoadCases() {
   return [
-    { id: 'W', type: 'weight', label: 'Poids propre', enabled: true, fluid: true, insulation: true },
-    { id: 'P', type: 'pressure', label: 'Pression', enabled: true },
-    { id: 'T1', type: 'thermal', label: 'Dilatation thermique', enabled: true },
+    { id: 'W', type: 'weight', label: t('Poids propre'), enabled: true, fluid: true, insulation: true },
+    { id: 'P', type: 'pressure', label: t('Pression'), enabled: true },
+    { id: 'T1', type: 'thermal', label: t('Dilatation thermique'), enabled: true },
     {
       id: 'S1',
       type: 'seismic',
-      label: 'Séisme',
+      label: t('Séisme'),
       enabled: true,
       levels: [
         { level: 'B', enabled: true, factor: 1 },
@@ -73,7 +74,7 @@ export function defaultLoadCases() {
 export function emptyModel() {
   return {
     version: MODEL_VERSION,
-    meta: { title: 'Nouvelle étude', author: '', notes: '' },
+    meta: { title: t('Nouvelle étude'), author: '', notes: '' },
     // réglage sans saisie dans l'interface : bodyLoads = 'lumped' concentre le poids et les masses aux
     // nœuds (comparaisons avec un logiciel qui procède ainsi, voir loads/common.js) ; absent : poids réparti
     settings: { vertical: 'Z', tRef: 20, meshMaxLength: 500, bendDivisionAngle: 10, shear: true, checkThickness: false, allowances: false, bendInnerPoints: true, thermalModulus: 'hot', modalModulus: 'cold', teeRigidBranch: true, solver: 'linear' },
@@ -89,7 +90,7 @@ export function emptyModel() {
 /** Exemple : ligne DN150 inox entre deux piquages, trois coudes, une vanne. */
 export function exampleModel() {
   const m = emptyModel();
-  m.meta.title = 'Exemple – ligne DN150 inox entre deux piquages';
+  m.meta.title = t('Exemple – ligne DN150 inox entre deux piquages');
   const base = { section: 'DN150-40S', material: 'Z2CN18-10', T1: 250, P1: 4 };
   const pipes = [
     ['10', '15', 1500, 0, 0],
@@ -105,14 +106,14 @@ export function exampleModel() {
   m.components.push({ type: 'pipe', n1: '15', n2: '55', dx: 0, dy: -2500, dz: 0, ...base, section: 'DN100-40S' });
   m.components.push({ type: 'pipe', n1: '55', n2: '60', dx: 0, dy: 0, dz: -2500, ...base, section: 'DN100-40S' });
   m.components.push({ type: 'bend', node: '55', radiusType: 'LR', radius: '', t: '', divisions: '' });
-  m.components.push({ type: 'tee', node: '15', teeType: 'welding', pad: '', sif: '', label: 'Té DN150×100' });
+  m.components.push({ type: 'tee', node: '15', teeType: 'welding', pad: '', sif: '', label: t('Té DN150×100') });
   for (const node of ['20', '30', '40']) m.components.push({ type: 'bend', node, radiusType: 'LR', radius: '', t: '', divisions: '' });
-  m.components.push({ type: 'valve', n1: '45', n2: '46', dx: 400, dy: 0, dz: 0, mass: 180, stiffFactor: 10, section: 'DN150-40S', label: 'Robinet DN150' });
-  m.components.push({ type: 'mass', node: '35', mass: 25, label: 'Instrument' });
-  m.components.push({ type: 'support', node: '10', kind: 'anchor', stiffness: '', dofs: '', imposed: '', label: 'Piquage A' });
+  m.components.push({ type: 'valve', n1: '45', n2: '46', dx: 400, dy: 0, dz: 0, mass: 180, stiffFactor: 10, section: 'DN150-40S', label: t('Robinet DN150') });
+  m.components.push({ type: 'mass', node: '35', mass: 25, label: t('Instrument') });
+  m.components.push({ type: 'support', node: '10', kind: 'anchor', stiffness: '', dofs: '', imposed: '', label: t('Piquage A') });
   m.components.push({ type: 'support', node: '35', kind: 'clampguide', stiffness: '', dofs: '', imposed: '', label: 'S1' });
-  m.components.push({ type: 'support', node: '50', kind: 'anchor', stiffness: '', dofs: '', imposed: '0 0 3', label: 'Piquage B' });
-  m.components.push({ type: 'support', node: '60', kind: 'anchor', stiffness: '', dofs: '', imposed: '', label: 'Piquage C' });
+  m.components.push({ type: 'support', node: '50', kind: 'anchor', stiffness: '', dofs: '', imposed: '0 0 3', label: t('Piquage B') });
+  m.components.push({ type: 'support', node: '60', kind: 'anchor', stiffness: '', dofs: '', imposed: '', label: t('Piquage C') });
   return ensureIds(m);
 }
 
@@ -157,16 +158,16 @@ export function resolveCoordinates(model, lineTypes = ['pipe']) {
     const a = String(c.n1 ?? '').trim();
     const b = String(c.n2 ?? '').trim();
     if (!a || !b) {
-      errors.push(`Tube ${c.id} : nœuds de départ et d'arrivée obligatoires.`);
+      errors.push(t('Tube {id} : nœuds de départ et d\'arrivée obligatoires.', { id: c.id }));
       continue;
     }
     if (a === b) {
-      errors.push(`Tube ${c.id} : nœuds de départ et d'arrivée identiques (${a}).`);
+      errors.push(t('Tube {id} : nœuds de départ et d\'arrivée identiques ({a}).', { id: c.id, a }));
       continue;
     }
     const d = [+c.dx || 0, +c.dy || 0, +c.dz || 0];
     if (Math.hypot(...d) < 1e-6) {
-      errors.push(`Tube ${a}-${b} : longueur nulle.`);
+      errors.push(t('Tube {a}-{b} : longueur nulle.', { a, b }));
       continue;
     }
     link(a, b, d);
@@ -190,7 +191,7 @@ export function resolveCoordinates(model, lineTypes = ['pipe']) {
         } else {
           const q = coords.get(to);
           if (Math.hypot(q[0] - pb[0], q[1] - pb[1], q[2] - pb[2]) > 1) {
-            errors.push(`Incohérence géométrique au nœud ${to} (boucle non fermée ou coordonnée imposée contradictoire).`);
+            errors.push(t('Incohérence géométrique au nœud {to} (boucle non fermée ou coordonnée imposée contradictoire).', { to }));
           }
         }
       }

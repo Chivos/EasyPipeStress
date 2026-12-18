@@ -13,6 +13,7 @@ import { bodyForceLoads, pack, unpack } from './common.js';
 import { FeSystem } from '../fem/system.js';
 import { hotMesh } from './thermal.js';
 import { spectrumAt, zpa, combineModal, combineDirectional, srss2, guptaAlpha } from '../fem/spectral.js';
+import { t } from '../i18n.js';
 
 const DIRS = ['X', 'Y', 'Z'];
 
@@ -64,77 +65,77 @@ const damped = (lc, m) => lc.modal !== 'SRSS' || m?.settings?.solver === 'transi
 
 export const seismic = {
   id: 'seismic',
-  label: 'Séisme',
-  description: 'Effets d’inertie du séisme, par analyse spectrale (recommandée) ou statique équivalente.',
+  label: t('Séisme'),
+  description: t('Effets d’inertie du séisme, par analyse spectrale (recommandée) ou statique équivalente.'),
   fields: [
-    { key: 'method', label: 'Méthode', type: 'select', options: () => ['spectral', 'static'], optionLabel: (v) => (v === 'spectral' ? 'Spectrale (modale)' : 'Statique équivalente') },
+    { key: 'method', label: t('Méthode'), type: 'select', options: () => ['spectral', 'static'], optionLabel: (v) => (v === 'spectral' ? 'Spectrale (modale)' : t('Statique équivalente')) },
     {
       key: 'dampingLaw',
-      label: 'Amortissement (combinaison CQC)',
+      label: t('Amortissement (combinaison CQC)'),
       type: 'select',
       options: () => ['constant', 'variable'],
       default: 'constant',
-      optionLabel: (v) => (v === 'variable' ? 'Variable selon la fréquence' : 'Constant'),
-      title: 'Amortissement associé au spectre saisi. Il ne modifie pas les accélérations (le spectre saisi les fixe) : il sert aux coefficients de corrélation de la combinaison CQC, mode par mode.',
+      optionLabel: (v) => (v === 'variable' ? 'Variable selon la fréquence' : t('Constant')),
+      title: t('Amortissement associé au spectre saisi. Il ne modifie pas les accélérations (le spectre saisi les fixe) : il sert aux coefficients de corrélation de la combinaison CQC, mode par mode.'),
       // solveur temporel : l'amortissement sert toujours, quelle que soit la combinaison modale
       transient: {
-        label: 'Amortissement',
-        title: 'Amortissement associé au spectre saisi. Solveur temporel : les accélérogrammes sont rendus compatibles avec le spectre à cet amortissement, et chaque mode est calculé avec lui.',
+        label: t('Amortissement'),
+        title: t('Amortissement associé au spectre saisi. Solveur temporel : les accélérogrammes sont rendus compatibles avec le spectre à cet amortissement, et chaque mode est calculé avec lui.'),
       },
       show: damped,
     },
     {
       key: 'damping',
-      label: 'Amortissement du spectre',
+      label: t('Amortissement du spectre'),
       unit: '%',
       type: 'number',
       // solveur temporel : amortissement de chaque mode, et du spectre sauf si « spectres donnés à un autre amortissement »
-      transient: { label: 'Amortissement des modes (et du spectre)' },
+      transient: { label: t('Amortissement des modes (et du spectre)') },
       show: (lc, m) => damped(lc, m) && lc.dampingLaw !== 'variable',
     },
-    { key: 'dampLow', label: 'Amortissement ξ₁ (basses fréquences)', unit: '%', type: 'number', placeholder: '5', show: (lc, m) => damped(lc, m) && lc.dampingLaw === 'variable' },
-    { key: 'fLow', label: 'jusqu’à f₁', unit: 'Hz', type: 'number', placeholder: '10', show: (lc, m) => damped(lc, m) && lc.dampingLaw === 'variable' },
-    { key: 'dampHigh', label: 'Amortissement ξ₂ (hautes fréquences)', unit: '%', type: 'number', placeholder: '2', show: (lc, m) => damped(lc, m) && lc.dampingLaw === 'variable' },
-    { key: 'fHigh', label: 'à partir de f₂ (variation linéaire entre f₁ et f₂)', unit: 'Hz', type: 'number', placeholder: '20', show: (lc, m) => damped(lc, m) && lc.dampingLaw === 'variable' },
+    { key: 'dampLow', label: t('Amortissement ξ₁ (basses fréquences)'), unit: '%', type: 'number', placeholder: '5', show: (lc, m) => damped(lc, m) && lc.dampingLaw === 'variable' },
+    { key: 'fLow', label: t('jusqu’à f₁'), unit: 'Hz', type: 'number', placeholder: '10', show: (lc, m) => damped(lc, m) && lc.dampingLaw === 'variable' },
+    { key: 'dampHigh', label: t('Amortissement ξ₂ (hautes fréquences)'), unit: '%', type: 'number', placeholder: '2', show: (lc, m) => damped(lc, m) && lc.dampingLaw === 'variable' },
+    { key: 'fHigh', label: t('à partir de f₂ (variation linéaire entre f₁ et f₂)'), unit: 'Hz', type: 'number', placeholder: '20', show: (lc, m) => damped(lc, m) && lc.dampingLaw === 'variable' },
     // solveur temporel : origine des accélérogrammes et amortissement auquel les spectres sont donnés
     {
       key: 'signals',
-      label: 'Accélérogrammes',
+      label: t('Accélérogrammes'),
       type: 'select',
       options: () => ['generated', 'imported'],
       default: 'generated',
-      optionLabel: (v) => (v === 'imported' ? 'Importés (fichiers texte ou CSV)' : 'Générés, compatibles avec les spectres'),
-      title: 'Générés : jeux artificiels rendus compatibles avec les spectres du cas (USNRC SRP 3.7.1), préparés dès la saisie. Importés : accélérogrammes fournis (génie civil, enregistrements recalés), un jeu par fichier ou plusieurs jeux par fichier ; ils sont contrôlés par rapport aux spectres du cas, s’ils sont donnés.',
+      optionLabel: (v) => (v === 'imported' ? 'Importés (fichiers texte ou CSV)' : t('Générés, compatibles avec les spectres')),
+      title: t('Générés : jeux artificiels rendus compatibles avec les spectres du cas (USNRC SRP 3.7.1), préparés dès la saisie. Importés : accélérogrammes fournis (génie civil, enregistrements recalés), un jeu par fichier ou plusieurs jeux par fichier ; ils sont contrôlés par rapport aux spectres du cas, s’ils sont donnés.'),
       show: (lc, m) => m?.settings?.solver === 'transient',
     },
     {
       key: 'fitDamping',
-      label: 'Spectres saisis donnés à un autre amortissement',
+      label: t('Spectres saisis donnés à un autre amortissement'),
       unit: '%',
       type: 'number',
-      placeholder: 'celui du cas',
-      title: 'Solveur temporel : amortissement auquel les spectres saisis sont donnés, s’il diffère de celui de la tuyauterie (USNRC SRP 3.7.1 : signaux ajustés au spectre à 5 %, structure calculée avec son propre amortissement). Les accélérogrammes sont ajustés et contrôlés à cet amortissement ; chaque mode est calculé avec l’amortissement du cas. Vide : celui du cas.',
+      placeholder: t('celui du cas'),
+      title: t('Solveur temporel : amortissement auquel les spectres saisis sont donnés, s’il diffère de celui de la tuyauterie (USNRC SRP 3.7.1 : signaux ajustés au spectre à 5 %, structure calculée avec son propre amortissement). Les accélérogrammes sont ajustés et contrôlés à cet amortissement ; chaque mode est calculé avec l’amortissement du cas. Vide : celui du cas.'),
       show: (lc, m) => m?.settings?.solver === 'transient',
     },
-    { key: 'cutoff', label: 'Fréquence de coupure', unit: 'Hz', type: 'number' },
-    { key: 'maxModes', label: 'Nombre maximal de modes', type: 'number' },
-    { key: 'modal', label: 'Combinaison modale', type: 'select', options: () => ['CQC', 'SRSS'] },
-    { key: 'directional', label: 'Combinaison directionnelle', type: 'select', options: () => ['SRSS', '100-40-40'] },
-    { key: 'rigid', label: 'Réponse rigide des modes', type: 'select', options: () => ['gupta', 'none'],
-      default: 'gupta', optionLabel: (v) => (v === 'gupta' ? 'Méthode de Gupta (RG 1.92 rév. 3)' : 'Aucune (tous les modes périodiques)'), title: 'Part rigide des modes entre f1 et f_ZPA, cumulée algébriquement avec la masse manquante' },
+    { key: 'cutoff', label: t('Fréquence de coupure'), unit: 'Hz', type: 'number' },
+    { key: 'maxModes', label: t('Nombre maximal de modes'), type: 'number' },
+    { key: 'modal', label: t('Combinaison modale'), type: 'select', options: () => ['CQC', 'SRSS'] },
+    { key: 'directional', label: t('Combinaison directionnelle'), type: 'select', options: () => ['SRSS', '100-40-40'] },
+    { key: 'rigid', label: t('Réponse rigide des modes'), type: 'select', options: () => ['gupta', 'none'],
+      default: 'gupta', optionLabel: (v) => (v === 'gupta' ? 'Méthode de Gupta (RG 1.92 rév. 3)' : t('Aucune (tous les modes périodiques)')), title: t('Part rigide des modes entre f1 et f_ZPA, cumulée algébriquement avec la masse manquante') },
     {
       key: 'interp',
-      label: 'Interpolation du spectre',
+      label: t('Interpolation du spectre'),
       type: 'select',
       options: () => ['loglog', 'linear', 'period'],
       default: 'loglog',
       optionLabel: (v) => (v === 'linear' ? 'Linéaire (fréquence, accélération)' : v === 'period' ? 'Linéaire (période, accélération)' : 'Log-log'),
-      title: 'Interpolation de l’accélération entre deux points du spectre : log-log (usuelle), linéaire en fréquence et en accélération, ou linéaire en période et en accélération (spectres tabulés en période).',
+      title: t('Interpolation de l’accélération entre deux points du spectre : log-log (usuelle), linéaire en fréquence et en accélération, ou linéaire en période et en accélération (spectres tabulés en période).'),
     },
-    { key: 'sameHorizontal', label: 'Même spectre pour les deux directions horizontales', type: 'checkbox', default: true },
-    { key: 'missingMass', label: 'Correction de masse manquante (ZPA)', type: 'checkbox', default: true },
+    { key: 'sameHorizontal', label: t('Même spectre pour les deux directions horizontales'), type: 'checkbox', default: true },
+    { key: 'missingMass', label: t('Correction de masse manquante (ZPA)'), type: 'checkbox', default: true },
   ],
-  create: () => ({ type: 'seismic', label: 'Séisme', enabled: true, rigid: 'gupta', levels: defaultLevels() }),
+  create: () => ({ type: 'seismic', label: t('Séisme'), enabled: true, rigid: 'gupta', levels: defaultLevels() }),
 
   run(ctx, lc) {
     // système dynamique : avec les dispositifs auto-bloquants et les directions à jeu (fermées), au
@@ -158,7 +159,7 @@ function runStatic(sys, lc) {
     perDir[d] = v;
     vectors.push(v);
   }
-  if (!vectors.length) throw new Error(`Séisme « ${lc.label} » : aucune accélération statique définie.`);
+  if (!vectors.length) throw new Error(t('Séisme « {label} » : aucune accélération statique définie.', { label: lc.label }));
   const comb = combineDirectional(vectors, lc.directional);
   return { signed: false, ...unpack(comb, sys), info: { method: 'static', directions: Object.keys(perDir) } };
 }
@@ -238,7 +239,7 @@ function runSpectral(sys, lc) {
     dirResults.push(resp);
     dirInfo[d] = { modes: used.length, captured: total > 0 ? captured / total : 0, missing: massMissingFrac };
   }
-  if (!dirResults.length) throw new Error(`Séisme « ${lc.label} » : aucun spectre défini.`);
+  if (!dirResults.length) throw new Error(t('Séisme « {label} » : aucun spectre défini.', { label: lc.label }));
   const comb = combineDirectional(dirResults, lc.directional);
   return {
     signed: false,

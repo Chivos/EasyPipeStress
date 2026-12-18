@@ -12,6 +12,7 @@ import { runNonlinearStatics } from './nonlinear.js';
 import { runTimeHistory } from './transient.js';
 import { seismicDiagnostics, resultDiagnostics, contactFindings } from './diagnostics.js';
 import { materialFitsCode, CODE_LABELS } from './core/catalog.js';
+import { t } from './i18n.js';
 
 /**
  * @param options.history  { pending, results, record } : calcul temporel en deux temps (transient.js),
@@ -33,7 +34,8 @@ export function runAnalysis(model, options = {}) {
   // frottement : pris en compte par le solveur non linéaire seulement
   const rubbing = mesh.supports.filter((s) => s.mu > 0);
   if (!nonlinear && rubbing.length) {
-    warnings.push(`Frottement saisi sur ${rubbing.length} support(s) (${rubbing.map((s) => `${s.label}, nœud ${mesh.nodes[s.node].label}`).join(' ; ')}) : ignoré par le solveur linéaire. Choisir le solveur non linéaire (onglet Projet) pour en tenir compte.`);
+    const list = rubbing.map((s) => t('{support}, nœud {node}', { support: s.label, node: mesh.nodes[s.node].label })).join(' ; ');
+    warnings.push(t('Frottement saisi sur {n} support(s) ({list}) : ignoré par le solveur linéaire. Choisir le solveur non linéaire (onglet Projet) pour en tenir compte.', { n: rubbing.length, list }));
   }
   for (const lc of model.loadCases) {
     if (lc.enabled === false) continue;
@@ -43,9 +45,10 @@ export function runAnalysis(model, options = {}) {
     const factorOf = (lv) => (Number.isFinite(+lv.factor) && lv.factor !== '' ? +lv.factor : 1);
     const history = transient && lc.type === 'seismic' && lc.method !== 'static' ? timeHistoryRuns(ctx, lc, nonlinear, levels.map(({ lv }) => factorOf(lv)), { collector: options.history ?? null, record: options.history?.record ?? options.record ?? false }) : null;
     const run = history?.reference ?? nonlinear?.cases.get(lc.id) ?? type.run(ctx, lc);
-    if (transient && lc.type === 'seismic' && !history) warnings.push(`Cas ${lc.id}${lc.label ? ` (${lc.label})` : ''} : méthode statique équivalente, calculée en linéaire tous supports actifs ; le solveur temporel ne s’applique qu’à un séisme défini par ses spectres (méthode spectrale).`);
-    if (nonlinear?.contacts.length && lc.type === 'forces') warnings.push(`Cas ${lc.id}${lc.label ? ` (${lc.label})` : ''} : forces nodales calculées en linéaire, hors des états du solveur non linéaire (appuis simples bilatéraux, jeux ouverts).`);
-    if (lc.type === 'forces' && code) warnings.push(`Cas ${lc.id}${lc.label ? ` (${lc.label})` : ''} : forces nodales non attribuées à un chargement du code (poids, dilatation, séisme), sans effet sur les équations de ${code.label}.`);
+    const caseName = t('Cas {id}', { id: lc.id }) + (lc.label ? ` (${lc.label})` : '');
+    if (transient && lc.type === 'seismic' && !history) warnings.push(t('{case} : méthode statique équivalente, calculée en linéaire tous supports actifs ; le solveur temporel ne s’applique qu’à un séisme défini par ses spectres (méthode spectrale).', { case: caseName }));
+    if (nonlinear?.contacts.length && lc.type === 'forces') warnings.push(t('{case} : forces nodales calculées en linéaire, hors des états du solveur non linéaire (appuis simples bilatéraux, jeux ouverts).', { case: caseName }));
+    if (lc.type === 'forces' && code) warnings.push(t('{case} : forces nodales non attribuées à un chargement du code (poids, dilatation, séisme), sans effet sur les équations de {code}.', { case: caseName, code: t(code.label) }));
     // déplacements et efforts sur supports en repères locaux (déjà combinés pour le séisme)
     const r0 = run.uLocal ? run : { ...run, ...localResponses(run, mesh) };
     // moments dans le plan / hors plan des coudes et tés (codes à facteurs i séparés)
@@ -65,7 +68,7 @@ export function runAnalysis(model, options = {}) {
         cases.push({
           ...rk,
           id: `${lc.id}-${suffix}`,
-          label: `${lc.label || type.label}${name ? ` ${name}` : ''} — ${code?.levels || code?.levelsFor || code?.singleLevel ? info.label : `niveau ${lv.level}`} (× ${k})`,
+          label: `${lc.label || t(type.label)}${name ? ` ${name}` : ''} — ${code?.levels || code?.levelsFor || code?.singleLevel ? t(info.label) : t('niveau {level}', { level: lv.level })} (× ${k})`,
           levelName: name,
           type: lc.type,
           level: lv.level,
@@ -86,7 +89,7 @@ export function runAnalysis(model, options = {}) {
     if ((r.info?.method === 'spectral' || r.info?.method === 'timeHistory') && r.modal) {
       const last = r.modal.modes[r.modal.modes.length - 1];
       if (last && last.freq < (r.info.cutoff ?? 33) && r.modal.modes.length >= (+lc.maxModes || 60)) {
-        warnings.push(`${lc.label} : le nombre maximal de modes (${+lc.maxModes || 60}) est atteint avant la fréquence de coupure (${last.freq.toFixed(1)} Hz < ${r.info.cutoff} Hz) ; augmenter le nombre de modes.`);
+        warnings.push(t('{label} : le nombre maximal de modes ({x}) est atteint avant la fréquence de coupure ({f} Hz < {cutoff} Hz) ; augmenter le nombre de modes.', { label: lc.label, x: +lc.maxModes || 60, f: last.freq.toFixed(1), cutoff: r.info.cutoff }));
       }
     }
     if (lc.type === 'seismic') warnings.push(...seismicDiagnostics(lc, r, mesh));
@@ -97,7 +100,7 @@ export function runAnalysis(model, options = {}) {
   for (const cf of nonlinear?.configurations ?? []) {
     const run = { signed: true, u: cf.u, elemForces: cf.elemForces, supportLoads: cf.supportLoads, info: { nonlinear: true, configuration: cf.states } };
     const r = { ...run, ...localResponses(run, mesh) };
-    const c = { id: cf.id, label: `Poids propre — configuration de service ${cf.states.join(', ')}`, type: 'sustained', fe: true, weight: cf.weight, ...r, elemPlane: planeMoments(r.elemForces, mesh) };
+    const c = { id: cf.id, label: t('Poids propre — configuration de service {list}', { list: cf.states.join(', ') }), type: 'sustained', fe: true, weight: cf.weight, ...r, elemPlane: planeMoments(r.elemForces, mesh) };
     cases.push(c);
     configCases.push(c);
   }
@@ -121,7 +124,7 @@ export function runAnalysis(model, options = {}) {
   if (code) {
     for (const mat of new Set(mesh.elements.map((e) => e.mat))) {
       if (materialFitsCode(mat, code.id) === false) {
-        warnings.push(`Matériau ${mat.id} : valeurs S établies pour ${mat.origin.codes.map((c) => CODE_LABELS[c] ?? c).join(', ')} (${mat.origin.source}), pas pour ${code.short ?? code.label} — contrainte admissible à vérifier.`);
+        warnings.push(t('Matériau {id} : valeurs S établies pour {list} ({source}), pas pour {label} — contrainte admissible à vérifier.', { id: mat.id, list: mat.origin.codes.map((c) => CODE_LABELS[c] ?? c).join(', '), source: mat.origin.source, label: code.short ?? code.label }));
       }
     }
   }
@@ -131,7 +134,7 @@ export function runAnalysis(model, options = {}) {
       const rows = [...thicknessRows(code, { model, mesh }), ...check.rows];
       check = { ...check, rows, summary: summarize(rows) };
     } else {
-      warnings.push(`Le code « ${code.label} » ne fournit pas de formule d’épaisseur minimale : vérification non faite.`);
+      warnings.push(t('Le code « {label} » ne fournit pas de formule d’épaisseur minimale : vérification non faite.', { label: code.label }));
     }
   }
   const configurations = (nonlinear?.configurations ?? []).map(({ id, weight, states, thermal, changes }) => ({ id, weight, states, thermal, changes }));

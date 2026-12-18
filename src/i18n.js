@@ -33,6 +33,11 @@ export function detectLang(stored, languages = []) {
   return /^fr\b/i.test(languages[0] ?? '') ? 'fr' : 'en';
 }
 
+/** Formule écrite en français (virgule décimale) : point décimal en anglais. */
+export function decimals(s) {
+  return lang === 'en' && typeof s === 'string' ? s.replace(/(\d),(\d)/g, '$1.$2') : s;
+}
+
 /** Texte dans la langue courante, variables {nom} remplacées. */
 export function t(text, vars) {
   if (typeof text !== 'string') return text;

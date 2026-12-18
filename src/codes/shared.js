@@ -4,6 +4,7 @@
 
 import { seismicLevels } from '../loads/seismic.js';
 import { verifiedLevels } from './common.js';
+import { t } from '../i18n.js';
 
 /** Moment résultant √(Mt² + My² + Mz²) à une extrémité d'élément (N·mm). */
 export function resultant(f, ie, end) {
@@ -55,14 +56,14 @@ export function checkPoint(e, ie, end, mesh, model, { weld = true } = {}) {
   const fac = w > fac0.i ? { ...fac0, i: w, ii: w, io: w, weld: true } : fac0;
   const atTee = fac === local;
   const comp = fac.weld
-    ? `Soudure réduction ${node}`
+    ? t('Soudure réduction {node}', { node })
     : atTee
-      ? `Té ${node}`
+      ? t('Té {node}', { node })
       : e.kind === 'bend'
-        ? `Coude ${e.bend.node}`
+        ? t('Coude {node}', { node: e.bend.node })
         : e.kind === 'reducer'
-          ? `${e.reducer.type === 'eccentric' ? 'Réduction exc.' : 'Réduction'} ${e.reducer.label.replace('Réduction ', '')}`
-          : 'Tube';
+          ? `${e.reducer.type === 'eccentric' ? 'Réduction exc.' : t('Réduction')} ${e.reducer.label.replace('Réduction ', '')}`
+          : t('Tube');
   return { node, sec, local, fac, weldI: w, atTee, base: { node, elem: e.label, ie, end, comp, kind: atTee ? 'tee' : e.kind } };
 }
 
@@ -81,7 +82,7 @@ export function activeLoads(model) {
   const num = (v, d) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
   const W = active.filter((c) => c.type === 'weight').map((c) => c.id);
   return {
-    w: W.join(' + ') || '(aucun poids)',
+    w: W.join(' + ') || t('(aucun poids)'),
     T: active.filter((c) => c.type === 'thermal').map((c) => c.id),
     /** [{ s, lv, id, factor, rule }] : un élément par niveau sismique vérifié par le code */
     S(code) {
@@ -93,7 +94,7 @@ export function activeLoads(model) {
             lv,
             id: `${s.id}-${String(lv.name ?? '').trim() || lv.level}`,
             factor: num(lv.factor, 1),
-            rule: `réponse sismique ${s.method === 'static' ? 'statique équivalente' : `spectrale ${s.modal ?? 'CQC'}`}, directions ${s.directional ?? 'SRSS'}, × ${num(lv.factor, 1)}`,
+            rule: t(s.method === 'static' ? 'réponse sismique statique équivalente, directions {dirs}, × {factor}' : 'réponse sismique spectrale {modal}, directions {dirs}, × {factor}', { modal: s.modal ?? 'CQC', dirs: s.directional ?? 'SRSS', factor: num(lv.factor, 1) }),
           });
         }
       }

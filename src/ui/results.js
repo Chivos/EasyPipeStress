@@ -41,7 +41,7 @@ export function displayCases(result) {
   const w = result.cases.find((c) => c.type === 'weight');
   for (const tc of result.cases.filter((c) => c.type === 'thermal')) {
     if (w) {
-      const ope = combineSigned(result.cases, [w.id, tc.id], `Service (${w.id} + ${tc.id})`);
+      const ope = combineSigned(result.cases, [w.id, tc.id], t('Service ({w} + {t})', { w: w.id, t: tc.id }));
       if (ope) list.push(ope);
     }
   }
@@ -333,9 +333,9 @@ export function renderResultsPanel(app) {
         { class: 'card' },
         h('h3', {}, t('Analyse modale')),
         h('p', {}, h('b', {}, t('Masse globale du système : {m} kg', { m: fmt(tot[0] * 1000, 0) })), h('small', { class: 'muted' }, ` ${t('(tube, fluide, calorifuge et masses ponctuelles)')}`)),
-        h('p', { class: 'muted' }, 'Les % sont les masses modales effectives (masses participantes) de chaque mode, rapportées à la masse globale, pour chaque direction d’excitation.'),
-        seis ? h('p', { class: 'muted' }, `${seis.info.modesUsed} mode(s) sous ${seis.info.cutoff} Hz retenus ; ${Object.entries(seis.info.directions).map(([d, v]) => `${d} : ${fmt(100 * v.captured, 0)} % de masse modale`).join(', ')}.`) : null,
-        r.modalSets ? h('p', { class: 'help' }, TRANSIENT_MODES_HELP) : null,
+        h('p', { class: 'muted' }, t('Les % sont les masses modales effectives (masses participantes) de chaque mode, rapportées à la masse globale, pour chaque direction d’excitation.')),
+        seis ? h('p', { class: 'muted' }, t('{n} mode(s) sous {f} Hz retenus ; {dirs}.', { n: seis.info.modesUsed, f: seis.info.cutoff, dirs: Object.entries(seis.info.directions).map(([d, v]) => t('{d} : {p} % de masse modale', { d, p: fmt(100 * v.captured, 0) })).join(', ') })) : null,
+        r.modalSets ? h('p', { class: 'help' }, t(TRANSIENT_MODES_HELP)) : null,
         sets.flatMap((set) => [set.label ? h('p', {}, h('b', {}, t('Modes — {set}', { set: set.label }))) : null, tableOf(set)]),
       ),
     );
@@ -483,8 +483,8 @@ export function renderBottom(app) {
       return h(
         'div',
         {},
-        h('p', {}, h('b', {}, t('Masse globale du système : {m} kg', { m: fmt(tot[0] * 1000, 0) })), h('span', { class: 'muted' }, MODES_NOTE)),
-        r.modalSets ? h('p', { class: 'help' }, TRANSIENT_MODES_HELP) : null,
+        h('p', {}, h('b', {}, t('Masse globale du système : {m} kg', { m: fmt(tot[0] * 1000, 0) })), h('span', { class: 'muted' }, ` — ${t(MODES_NOTE)}`)),
+        r.modalSets ? h('p', { class: 'help' }, t(TRANSIENT_MODES_HELP)) : null,
         modalSetsOf(r).flatMap((set) => [set.label ? h('p', {}, h('b', {}, t('Modes — {set}', { set: set.label }))) : null, tableOf(set)]),
       );
     }
@@ -506,7 +506,7 @@ export function contactStateText(c, st) {
       // jeu du côté où se fait le déplacement ; un côté sans butée reste libre
       const limit = st.d >= 0 ? c.d2 : -c.d1;
       if (!Number.isFinite(limit)) return t('libre de ce côté ({d})', { d: mm(st.d) });
-      return `ouvert (${mm(st.d)} sur ${mm(limit)}${c.d2 === -c.d1 ? '' : ` côté ${st.d >= 0 ? '+' : '−'}`})`;
+      return c.d2 === -c.d1 ? t('ouvert ({d} sur {lim})', { d: mm(st.d), lim: mm(limit) }) : t('ouvert ({d} sur {lim} côté {side})', { d: mm(st.d), lim: mm(limit), side: st.d >= 0 ? '+' : '−' });
     }
     case 'closedPlus':
       return t('fermé côté + ({f})', { f: N(st.force) });
@@ -581,23 +581,23 @@ export function configurationTexts(r) {
     const c = contacts[contact];
     switch (to) {
       case 'lifted':
-        return `${name(c)} retiré (décollé)`;
+        return t('{s} retiré (décollé)', { s: name(c) });
       case 'open':
-        return `${name(c)} retiré (jeu ouvert)`;
+        return t('{s} retiré (jeu ouvert)', { s: name(c) });
       case 'closedPlus':
       case 'closedMinus':
-        return `${name(c)} actif (jeu fermé)`;
+        return t('{s} actif (jeu fermé)', { s: name(c) });
       case 'contact':
-        return `${name(c)} actif (en contact)`;
+        return t('{s} actif (en contact)', { s: name(c) });
       case 'stopHigh':
-        return `${name(c)} en butée haute`;
+        return t('{s} en butée haute', { s: name(c) });
       case 'stopLow':
-        return `${name(c)} en butée basse`;
+        return t('{s} en butée basse', { s: name(c) });
       default:
-        return `${name(c)} hors butée`;
+        return t('{s} hors butée', { s: name(c) });
     }
   };
-  return configurations.map((cf) => `${cf.id} : poids seul, supports dans leur état de ${cf.states.join(', ')} — ${cf.changes.map(change).join(', ')}`);
+  return configurations.map((cf) => t('{id} : poids seul, supports dans leur état de {states} — {changes}', { id: cf.id, states: cf.states.join(', '), changes: cf.changes.map(change).join(', ') }));
 }
 
 /**
@@ -609,10 +609,12 @@ export function timingText(r) {
   if (!runs.length) return '';
   const s = (ms) => `${fmt(ms / 1000, 1)} s`;
   const sets = runs.reduce((n, i) => n + i.accelerograms, 0);
-  const work = `Solveur temporel : ${sets} jeu(x), ${s(runs.reduce((acc, i) => acc + i.timing.signals, 0))} de génération des accélérogrammes et ${s(runs.reduce((acc, i) => acc + i.timing.integration, 0))} d’intégration (temps cumulés des jeux)`;
+  const work = t('Solveur temporel : {n} jeu(x), {gen} de génération des accélérogrammes et {int} d’intégration (temps cumulés des jeux)', { n: sets, gen: s(runs.reduce((acc, i) => acc + i.timing.signals, 0)), int: s(runs.reduce((acc, i) => acc + i.timing.integration, 0)) });
   const b = r.background;
   if (!b) return `${work}.`;
-  return b.tasks > 0 ? `${work} ; ${b.tasks} tâche(s) de fond menée(s) de front, ${b.cores || '?'} cœur(s) annoncé(s) par le navigateur.` : `${work} ; calculés sur la page, les tâches de fond n’étant pas disponibles dans ce navigateur.`;
+  return b.tasks > 0
+    ? `${work} ; ${t('{n} tâche(s) de fond menée(s) de front, {cores} cœur(s) annoncé(s) par le navigateur.', { n: b.tasks, cores: b.cores || '?' })}`
+    : `${work} ; ${t('calculés sur la page, les tâches de fond n’étant pas disponibles dans ce navigateur.')}`;
 }
 
 /**
@@ -625,37 +627,39 @@ export function timeHistorySummary(r, c) {
   const n = i.accelerograms;
   const states = i.states.flat();
   const imported = i.source === 'imported';
+  const factor = i.factor !== 1 ? fmt(i.factor, 3) : null;
   const origin = imported
-    ? `${n} jeu(x) d’accélérogrammes importés (${(i.names ?? []).join(' ; ')}), composantes appliquées ensemble (corrélation ≤ ${fmt(i.correlation, 2)})${i.factor !== 1 ? `, multipliés par ${fmt(i.factor, 3)}` : ''}, calcul sur ${fmt(i.duration, 1)} s (le plus long signal suivi de quelques secondes de sol immobile). `
-    : `${n} jeux d’accélérogrammes artificiels de ${fmt(i.duration, 0)} s, à trois composantes indépendantes appliquées ensemble (corrélation ≤ ${fmt(i.correlation, 2)}), compatibles avec les spectres du cas${i.factor !== 1 ? ` multipliés par ${fmt(i.factor, 3)}` : ''}. `;
-  const fit = i.fitDamping ? `Spectres donnés à ${fmt(i.fitDamping, 1)} % d’amortissement : signaux ${imported ? 'contrôlés' : 'ajustés et contrôlés'} à cet amortissement, modes calculés avec celui du cas. ` : '';
+    ? t(factor ? '{n} jeu(x) d’accélérogrammes importés ({names}), composantes appliquées ensemble (corrélation ≤ {corr}), multipliés par {factor}, calcul sur {dur} s (le plus long signal suivi de quelques secondes de sol immobile).' : '{n} jeu(x) d’accélérogrammes importés ({names}), composantes appliquées ensemble (corrélation ≤ {corr}), calcul sur {dur} s (le plus long signal suivi de quelques secondes de sol immobile).', { n, names: (i.names ?? []).join(' ; '), corr: fmt(i.correlation, 2), factor, dur: fmt(i.duration, 1) })
+    : t(factor ? '{n} jeux d’accélérogrammes artificiels de {dur} s, à trois composantes indépendantes appliquées ensemble (corrélation ≤ {corr}), compatibles avec les spectres du cas multipliés par {factor}.' : '{n} jeux d’accélérogrammes artificiels de {dur} s, à trois composantes indépendantes appliquées ensemble (corrélation ≤ {corr}), compatibles avec les spectres du cas.', { n, dur: fmt(i.duration, 0), corr: fmt(i.correlation, 2), factor });
+  const fit = i.fitDamping
+    ? ` ${t(imported ? 'Spectres donnés à {xi} % d’amortissement : signaux contrôlés à cet amortissement, modes calculés avec celui du cas.' : 'Spectres donnés à {xi} % d’amortissement : signaux ajustés et contrôlés à cet amortissement, modes calculés avec celui du cas.', { xi: fmt(i.fitDamping, 1) })}`
+    : '';
+  const result = t(i.rule === 'mean' ? 'Résultat : moyenne des maxima des {n} jeux' : 'Résultat : valeur la plus défavorable des {n} jeux', { n });
   const text =
-    `Expérimental. ${origin}${fit}` +
-    `Résultat : ${i.rule === 'mean' ? `moyenne des maxima des ${n} jeux` : `valeur la plus défavorable des ${n} jeux`}` +
-    (states.length > 1 ? `, enveloppe des séismes partant de chaque état statique (${states.join(', ')})` : '') +
-    '. C’est la variation maximale autour de l’état de départ, sans signe : elle se cumule au poids comme une réponse spectrale. Sans frottement.';
+    `${t('Expérimental.')} ${origin}${fit} ${result}` +
+    (states.length > 1 ? t(', enveloppe des séismes partant de chaque état statique ({states})', { states: states.join(', ') }) : '') +
+    t('. C’est la variation maximale autour de l’état de départ, sans signe : elle se cumule au poids comme une réponse spectrale. Sans frottement.');
   const base =
-    `Base de calcul : ${i.modesUsed} mode(s) sous ${fmt(i.cutoff, 0)} Hz de la tuyauterie dans son état de départ (contacts dans leur état statique) et ${i.corrections} vecteur(s) de correction (réponse statique des modes non retenus, réponse locale aux chocs) ; ` +
-    `amortissement modal du cas ; pas de temps ${fmt(1000 * i.dt, 2)} ms` +
-    (i.substeps > 1 ? `, ${i.substeps} fois plus fin pendant les changements d’état des contacts (${i.refined} intervalle(s) repris).` : '.') +
-    (i.contacts.some((s) => s.rigid) ? ` Support à contact rigide (sans raideur saisie) : raideur de contact de ${fmt(Math.max(...i.contacts.filter((s) => s.rigid).map((s) => s.stiffness)), 0)} N/mm sous séisme.` : '');
+    t('Base de calcul : {modes} mode(s) sous {cutoff} Hz de la tuyauterie dans son état de départ (contacts dans leur état statique) et {corr} vecteur(s) de correction (réponse statique des modes non retenus, réponse locale aux chocs) ; amortissement modal du cas ; pas de temps {dt} ms', { modes: i.modesUsed, cutoff: fmt(i.cutoff, 0), corr: i.corrections, dt: fmt(1000 * i.dt, 2) }) +
+    (i.substeps > 1 ? t(', {n} fois plus fin pendant les changements d’état des contacts ({k} intervalle(s) repris).', { n: i.substeps, k: i.refined }) : '.') +
+    (i.contacts.some((s) => s.rigid) ? ` ${t('Support à contact rigide (sans raideur saisie) : raideur de contact de {k} N/mm sous séisme.', { k: fmt(Math.max(...i.contacts.filter((s) => s.rigid).map((s) => s.stiffness)), 0) })}` : '');
   // rapport maximal : sa fréquence est donnée quand il dépasse la valeur visée
   const hz = (f) => `${fmt(f, f < 10 ? 1 : 0)} Hz`;
   const directions = Object.entries(i.directions).map(([d, v]) =>
     v.checked === false
-      ? [d, `${fmt(100 * v.captured, 0)} %`, '—', fmt(v.pga, 3), 'non contrôlé (pas de spectre)', '—', '—']
+      ? [d, `${fmt(100 * v.captured, 0)} %`, '—', fmt(v.pga, 3), t('non contrôlé (pas de spectre)'), '—', '—']
       : [
           d,
           `${fmt(100 * v.captured, 0)} %`,
           fmt(v.zpa, 3),
           fmt(v.pga, 3),
-          `${fmt(v.ratioMin, 2)} / ${fmt(v.ratioMean, 2)} / ${fmt(v.ratioMax, 2)}${v.ratioMax > MATCH.maxRatio + 0.005 && v.ratioAt ? ` (vers ${hz(v.ratioAt)})` : ''}`,
-          v.average ? `${fmt(v.average.min, 2)} / ${fmt(v.average.max, 2)}${v.average.run > MATCH.window - 1 ? ` (${v.average.run} fréq. de suite sous le spectre)` : ''}` : '—',
-          v.psdMean != null ? `${fmt(v.psdMean, 2)}${v.psdMean < PSD.ratio ? ` (vers ${hz(v.psdMeanAt)})` : ''} — pire signal ${fmt(v.psdMin, 2)}` : '—',
+          `${fmt(v.ratioMin, 2)} / ${fmt(v.ratioMean, 2)} / ${fmt(v.ratioMax, 2)}${v.ratioMax > MATCH.maxRatio + 0.005 && v.ratioAt ? ` ${t('(vers {f})', { f: hz(v.ratioAt) })}` : ''}`,
+          v.average ? `${fmt(v.average.min, 2)} / ${fmt(v.average.max, 2)}${v.average.run > MATCH.window - 1 ? ` ${t('({n} fréq. de suite sous le spectre)', { n: v.average.run })}` : ''}` : '—',
+          v.psdMean != null ? `${fmt(v.psdMean, 2)}${v.psdMean < PSD.ratio ? ` ${t('(vers {f})', { f: hz(v.psdMeanAt) })}` : ''} — ${t('pire signal {r}', { r: fmt(v.psdMin, 2) })}` : '—',
         ],
   );
   // caractéristiques des signaux (SRP 3.7.1) : phase forte, rapports V/A et AD/V², vitesse et déplacement
-  const range = (x, dec) => (x ? (Math.abs(x[1] - x[0]) < 0.5 * 10 ** -dec ? fmt(x[0], dec) : `${fmt(x[0], dec)} à ${fmt(x[1], dec)}`) : '—');
+  const range = (x, dec) => (x ? (Math.abs(x[1] - x[0]) < 0.5 * 10 ** -dec ? fmt(x[0], dec) : t('{a} à {b}', { a: fmt(x[0], dec), b: fmt(x[1], dec) })) : '—');
   const motions = Object.entries(i.directions)
     .filter(([, v]) => v.strongMin != null)
     .map(([d, v]) => [
@@ -673,9 +677,9 @@ export function timeHistorySummary(r, c) {
   const cut = Object.entries(byDir).filter(([, f]) => f > i.band[0] * 1.001);
   const outside = Object.entries(i.directions).filter(([d, v]) => v.ratioMaxAll > Math.max(MATCH.maxRatio, v.ratioMax) + 0.005 && v.ratioAtAll < (byDir[d] ?? i.band[0]));
   const bandNote = cut.length
-    ? ` Minimum : de ${fmt(i.band[0], 1)} à ${fmt(i.band[1], 0)} Hz. Moyenne et maximum : sur la bande utile, à partir de ${cut.map(([d, f]) => `${hz(f)} en ${d}`).join(', ')} : en dessous, le spectre demandé décroît plus vite qu’un signal ne peut le suivre.` +
-      (outside.length ? ` Il y est dépassé jusqu’à ${fmt(Math.max(...outside.map(([, v]) => v.ratioMaxAll)), 1)} fois.` : '')
-    : ` De ${fmt(i.band[0], 1)} à ${fmt(i.band[1], 0)} Hz.`;
+    ? ` ${t('Minimum : de {a} à {b} Hz. Moyenne et maximum : sur la bande utile, à partir de {from} : en dessous, le spectre demandé décroît plus vite qu’un signal ne peut le suivre.', { a: fmt(i.band[0], 1), b: fmt(i.band[1], 0), from: cut.map(([d, f]) => t('{f} en {d}', { f: hz(f), d })).join(', ') })}` +
+      (outside.length ? ` ${t('Il y est dépassé jusqu’à {r} fois.', { r: fmt(Math.max(...outside.map(([, v]) => v.ratioMaxAll)), 1) })}` : '')
+    : ` ${t('De {a} à {b} Hz.', { a: fmt(i.band[0], 1), b: fmt(i.band[1], 0) })}`;
   const contacts = i.contacts.map((s) => {
     const law = r.nonlinear?.contacts[s.index];
     return [name(s.support), law ? contactKindText(law) : t(CONTACT_KINDS[s.kind]), [...new Set(s.status0.map((st) => (STATUS_TEXT[st] ? t(STATUS_TEXT[st]) : st)))].join(' / '), s.changes ? String(s.changes) : t('aucun'), `${fmt(s.maxForce, 0)} N`];
@@ -687,16 +691,16 @@ export function timeHistorySummary(r, c) {
     directionHead: [t('Dir.'), t('Masse modale'), 'ZPA (g)', 'Max. (g)', t('Spectre obtenu / demandé, par signal'), t('Spectre moyen des jeux / demandé (min. / max.)'), t('Densité / cible (min., moyenne des jeux)')],
     motionHead: [t('Dir.'), t('Phase forte (s)'), t('V/A (cm/s par g)'), 'AD/V²', t('Vitesse max. (cm/s)'), t('Déplacement max. (cm)'), t('Durée / Nyquist (min.)')],
     motions,
-    motionNote:
-      'Caractéristiques des signaux (USNRC SRP 3.7.1) : phase forte, de 5 à 75 % de l’intensité d’Arias (6 s au moins) ; rapports V/A et AD/V² (A, V, D : accélération, vitesse et déplacement maximaux du sol), à comparer aux valeurs caractéristiques des séismes de contrôle (RG 1.208, annexe D) ; ' +
-      'durée totale (20 s au moins) et fréquence de Nyquist (50 Hz au moins) des signaux. Le calcul n’utilise que l’accélération : vitesse et déplacement sont donnés pour contrôle.',
+    motionNote: t('Caractéristiques des signaux (USNRC SRP 3.7.1) : phase forte, de 5 à 75 % de l’intensité d’Arias (6 s au moins) ; rapports V/A et AD/V² (A, V, D : accélération, vitesse et déplacement maximaux du sol), à comparer aux valeurs caractéristiques des séismes de contrôle (RG 1.208, annexe D) ; durée totale (20 s au moins) et fréquence de Nyquist (50 Hz au moins) des signaux. Le calcul n’utilise que l’accélération : vitesse et déplacement sont donnés pour contrôle.'),
     directionNote:
-      `ZPA : accélération à période nulle du spectre demandé. Max. : plus grande accélération des signaux. Spectre obtenu / demandé : spectre de réponse des signaux rapporté au spectre demandé (minimum / moyenne / maximum), contrôlé sur 100 fréquences par décade ; ` +
+      t('ZPA : accélération à période nulle du spectre demandé. Max. : plus grande accélération des signaux. Spectre obtenu / demandé : spectre de réponse des signaux rapporté au spectre demandé (minimum / moyenne / maximum), contrôlé sur 100 fréquences par décade ;') +
+      ' ' +
       (imported
-        ? `critères : jamais plus de 10 % sous le spectre demandé, ni sous lui sur plus de ${MATCH.window - 1} fréquences de suite, au plus ${Math.round(100 * (MATCH.maxRatio - 1))} % au-dessus.${bandNote}`
-        : `le spectre des signaux n’est jamais plus de 10 % sous le spectre demandé, ni sous lui sur plus de ${MATCH.window - 1} fréquences de suite.${bandNote}`) +
-      ` Spectre moyen des jeux : moyenne, fréquence par fréquence, des spectres des signaux ; avec quatre jeux ou plus, ces critères peuvent porter sur lui (USNRC SRP 3.7.1, option 2) ; maximum compté là où la tuyauterie répond.` +
-      ` Densité / cible : plus petit rapport de la densité spectrale de puissance des signaux (phase forte, moyenne sur ±20 % en fréquence) à une densité cible compatible avec le spectre, de ${psdBandText(i)}, pour la moyenne des jeux ; ${Math.round(100 * PSD.ratio)} % au moins demandés (USNRC SRP 3.7.1, annexe B ; avec plusieurs jeux, le critère porte sur leur moyenne, option 2). Le pire signal est donné pour information.`,
+        ? t('critères : jamais plus de 10 % sous le spectre demandé, ni sous lui sur plus de {n} fréquences de suite, au plus {p} % au-dessus.', { n: MATCH.window - 1, p: Math.round(100 * (MATCH.maxRatio - 1)) })
+        : t('le spectre des signaux n’est jamais plus de 10 % sous le spectre demandé, ni sous lui sur plus de {n} fréquences de suite.', { n: MATCH.window - 1 })) +
+      bandNote +
+      ` ${t('Spectre moyen des jeux : moyenne, fréquence par fréquence, des spectres des signaux ; avec quatre jeux ou plus, ces critères peuvent porter sur lui (USNRC SRP 3.7.1, option 2) ; maximum compté là où la tuyauterie répond.')}` +
+      ` ${t('Densité / cible : plus petit rapport de la densité spectrale de puissance des signaux (phase forte, moyenne sur ±20 % en fréquence) à une densité cible compatible avec le spectre, de {band}, pour la moyenne des jeux ; {p} % au moins demandés (USNRC SRP 3.7.1, annexe B ; avec plusieurs jeux, le critère porte sur leur moyenne, option 2). Le pire signal est donné pour information.', { band: psdBandText(i), p: Math.round(100 * PSD.ratio) })}`,
     directions,
     contactHead: [t('Support'), t('Contact'), t('Au départ'), t('Changements d’état'), t('Effort max. (statique + séisme)')],
     contacts,
@@ -705,9 +709,9 @@ export function timeHistorySummary(r, c) {
 
 /** Bande du contrôle de densité, par direction si elle diffère. */
 function psdBandText(i) {
-  const bands = Object.entries(i.directions).filter(([, v]) => v.psdBand).map(([d, v]) => [d, `${fmt(v.psdBand[0], 1)} à ${fmt(v.psdBand[1], 0)} Hz`]);
-  const same = new Set(bands.map(([, t]) => t)).size <= 1;
-  return same ? bands[0]?.[1] ?? '—' : bands.map(([d, txt]) => `${txt} en ${d}`).join(', ');
+  const bands = Object.entries(i.directions).filter(([, v]) => v.psdBand).map(([d, v]) => [d, t('{a} à {b} Hz', { a: fmt(v.psdBand[0], 1), b: fmt(v.psdBand[1], 0) })]);
+  const same = new Set(bands.map(([, txt]) => txt)).size <= 1;
+  return same ? bands[0]?.[1] ?? '—' : bands.map(([d, txt]) => t('{f} en {d}', { f: txt, d })).join(', ');
 }
 
 // traduit à l'affichage
@@ -738,7 +742,7 @@ function contactCard(r) {
   const rubbing = (states[0]?.friction ?? []).length > 0;
   // solveur temporel : le séisme part de ces états, chaque contact gardant sa loi
   const history = r.cases.some((c) => c.info?.method === 'timeHistory');
-  const seismic = history ? 'séisme calculé dans le temps à partir de ces états (carte suivante), sans frottement' : rubbing ? 'séisme linéaire, tous supports actifs, sans frottement' : 'séisme linéaire, tous supports actifs';
+  const seismic = history ? t('séisme calculé dans le temps à partir de ces états (carte suivante), sans frottement') : rubbing ? t('séisme linéaire, tous supports actifs, sans frottement') : t('séisme linéaire, tous supports actifs');
   return h(
     'section',
     { class: 'card' },
@@ -746,8 +750,9 @@ function contactCard(r) {
     h(
       'p',
       { class: 'help' },
-      `Expérimental. États calculés : ${states.map((st) => `${st.name} (${st.iterations} itération${st.iterations > 1 ? 's' : ''})`).join(', ')}. ` +
-        (rubbing ? `Frottement : force opposée au déplacement depuis la position de montage, μ fois la réaction du support quand il glisse ; ${seismic}.` : `Sans frottement ; ${seismic}.`),
+      t('Expérimental. États calculés : {states}.', { states: states.map((st) => t(st.iterations > 1 ? '{name} ({n} itérations)' : '{name} ({n} itération)', { name: st.name, n: st.iterations })).join(', ') }) +
+        ' ' +
+        (rubbing ? t('Frottement : force opposée au déplacement depuis la position de montage, μ fois la réaction du support quand il glisse ; {seismic}.', { seismic }) : t('Sans frottement ; {seismic}.', { seismic })),
     ),
     contacts.length
       ? h(
@@ -762,7 +767,7 @@ function contactCard(r) {
           h(
             'p',
             { class: 'help' },
-            'Le supportage change entre l’état froid et le service : les équations du code où le poids intervient sont vérifiées aussi avec le poids recalculé dans la configuration de service (contacts figés, effets thermiques exclus, sans frottement).',
+            t('Le supportage change entre l’état froid et le service : les équations du code où le poids intervient sont vérifiées aussi avec le poids recalculé dans la configuration de service (contacts figés, effets thermiques exclus, sans frottement).'),
           ),
           h('ul', { class: 'help' }, configurationTexts(r).map((x) => h('li', {}, x))),
         ]
@@ -821,7 +826,7 @@ function detailText(x) {
   if (d.ii !== undefined && d.io !== undefined) parts.push(`i_i ${fmt(d.ii, 3)} · i_o ${fmt(d.io, 3)}`);
   else if (d.i !== undefined) parts.push(`i ${fmt(d.i, 3)}`);
   if (d.i75 !== undefined) parts.push(`0,75i ${fmt(d.i75, 3)}`);
-  if (d.factor !== undefined && d.factor !== 1) parts.push(`séisme × ${fmt(d.factor, 2)}`);
+  if (d.factor !== undefined && d.factor !== 1) parts.push(t('séisme × {f}', { f: fmt(d.factor, 2) }));
   if (d.MA !== undefined) parts.push(`MA ${fmt(d.MA / 1000, 0)} N·m`);
   if (d.MB !== undefined) parts.push(`MB ${fmt(d.MB / 1000, 0)} N·m`);
   if (d.MC !== undefined) parts.push(`MC ${fmt(d.MC / 1000, 0)} N·m`);
@@ -829,7 +834,7 @@ function detailText(x) {
   return parts.join(' · ');
 }
 
-const MODES_NOTE = ' — %X, %Y, %Z : masse modale effective (participante) de chaque mode rapportée à la masse globale ; ΣX… : cumul. La masse portée par les supports rigides ne participe à aucun mode : elle est prise en compte par la correction de masse manquante.';
+const MODES_NOTE = t('%X, %Y, %Z : masse modale effective (participante) de chaque mode rapportée à la masse globale ; ΣX… : cumul. La masse portée par les supports rigides ne participe à aucun mode : elle est prise en compte par la correction de masse manquante.');
 
 /**
  * Jeux de modes propres à afficher : [{ label, prefix, modal }]. Un seul en général ; avec le solveur
@@ -839,11 +844,12 @@ export function modalSetsOf(r) {
   if (!r?.modal) return [];
   if (!r.modalSets) return [{ label: '', prefix: '', modal: r.modal }];
   const many = r.modalSets.length > 1;
-  return r.modalSets.map((s, j) => ({ label: s.states.length ? `séisme parti de ${s.states.join(', ')}` : '', prefix: many ? `${j}.` : '', modal: s.modal }));
+  return r.modalSets.map((s, j) => ({ label: s.states.length ? t('séisme parti de {states}', { states: s.states.join(', ') }) : '', states: s.states, prefix: many ? `${j}.` : '', modal: s.modal }));
 }
 /** Texte d'accompagnement des modes du solveur temporel. */
-export const TRANSIENT_MODES_HELP =
-  'Solveur temporel : modes de la tuyauterie dans chaque état d’où part le séisme, contacts dans leur état statique (appui en contact ou décollé, jeu ouvert ou fermé). Ce sont les modes utilisés par le calcul. Quand un contact change d’état pendant le séisme, les modes ne sont pas recalculés : le contact agit par son effort.';
+export const TRANSIENT_MODES_HELP = t(
+  'Solveur temporel : modes de la tuyauterie dans chaque état d’où part le séisme, contacts dans leur état statique (appui en contact ou décollé, jeu ouvert ou fermé). Ce sont les modes utilisés par le calcul. Quand un contact change d’état pendant le séisme, les modes ne sont pas recalculés : le contact agit par son effort.',
+);
 
 /** Sommes des masses modales effectives (tous modes calculés) et masse sur supports rigides. */
 export function modalSums(modal) {
@@ -867,14 +873,14 @@ export function openRowDetail(row) {
       c?.items ? [h('h4', {}, t('Données et termes du calcul')), kv(c.items)] : null,
       c?.moments?.length
         ? [
-            h('h4', {}, c.momentTitle ?? t('Moments à l’extrémité de l’élément (repère local, N·m)')),
+            h('h4', {}, c.momentTitle ? t(c.momentTitle) : t('Moments à l’extrémité de l’élément (repère local, N·m)')),
             h(
               'table',
               { class: 'grid compact' },
-              h('thead', {}, h('tr', {}, th(t('Cas')), ...(c.momentCols ?? [t('Mt (torsion)'), 'Mf,y', 'Mf,z', t('Résultant')]).map((col) => th(col, true)))),
+              h('thead', {}, h('tr', {}, th(t('Cas')), ...(c.momentCols ?? [t('Mt (torsion)'), 'Mf,y', 'Mf,z', t('Résultant')]).map((col) => th(t(col), true)))),
               h('tbody', {}, c.moments.map((mo) => h('tr', {}, h('td', {}, mo.name), [mo.mt, mo.my, mo.mz, mo.res].map((v) => h('td', { class: 'num' }, fmt(v, 1)))))),
             ),
-            c.moments.some((mo) => !mo.signed) ? h('p', { class: 'help' }, 'Séisme : composantes enveloppes (non signées) après combinaisons modale et directionnelle ; résultant calculé sur ces composantes.') : null,
+            c.moments.some((mo) => !mo.signed) ? h('p', { class: 'help' }, t('Séisme : composantes enveloppes (non signées) après combinaisons modale et directionnelle ; résultant calculé sur ces composantes.')) : null,
           ]
         : null,
       c?.allow ? [h('h4', {}, t('Admissible')), kv(c.allow)] : null,
@@ -1002,10 +1008,11 @@ function openPointResults(title, subtitle, r, columns, values, derived, digits) 
         'p',
         { class: 'help' },
         combos.some((row) => row.exact)
-          ? 'Séisme calculé dans le temps : la ligne du cas élémentaire est l’enveloppe non signée (±), tous états de départ confondus ; pour chaque combinaison, min et max sont les valeurs extrêmes du total pendant le séisme parti de cet état (poids seul, ou poids + dilatation), composante par composante. '
-          : 'Séisme : réponse enveloppe non signée (±). Pour chaque combinaison avec séisme, min = combinaison − |séisme| et max = combinaison + |séisme|, composante par composante. ',
-        derived.length ? 'Résultantes avec séisme : borne haute obtenue en cumulant les composantes en valeur absolue (affichée sur la ligne max). ' : '',
-        'La pression ne crée pas d’effort dans le modèle de poutre (pas d’effet de fond).',
+          ? t('Séisme calculé dans le temps : la ligne du cas élémentaire est l’enveloppe non signée (±), tous états de départ confondus ; pour chaque combinaison, min et max sont les valeurs extrêmes du total pendant le séisme parti de cet état (poids seul, ou poids + dilatation), composante par composante.')
+          : t('Séisme : réponse enveloppe non signée (±). Pour chaque combinaison avec séisme, min = combinaison − |séisme| et max = combinaison + |séisme|, composante par composante.'),
+        ' ',
+        derived.length ? `${t('Résultantes avec séisme : borne haute obtenue en cumulant les composantes en valeur absolue (affichée sur la ligne max).')} ` : '',
+        t('La pression ne crée pas d’effort dans le modèle de poutre (pas d’effet de fond).'),
       ),
     ],
     { label: t('Résultats au nœud'), wide: true },
@@ -1029,11 +1036,12 @@ function hangerText(r, k) {
   const h = hangerInfo(r, k);
   if (!h) return '';
   const sup = r.mesh.supports[k];
-  const parts = [` Précharge P = ${fmt(h.preload, 0)} N`];
-  if (sup.kind === 'variable') parts.push(`raideur k = ${fmt(h.k, 1)} N/mm`);
-  if (h.cold != null) parts.push(`effort vertical sous poids propre ${fmt(h.cold, 0)} N`);
-  for (const tc of h.thermal) parts.push(`${tc.id} : ΔF = ${fmt(tc.dF, 0)} N${tc.v != null ? `, variabilité ${fmt(100 * tc.v, 1)} %` : ''}`);
-  if (sup.travelUp != null || sup.travelDown != null) parts.push(`course disponible ${sup.travelUp != null ? `${fmt(sup.travelUp, 1)} mm vers le haut` : ''}${sup.travelUp != null && sup.travelDown != null ? ', ' : ''}${sup.travelDown != null ? `${fmt(sup.travelDown, 1)} mm vers le bas` : ''}`);
+  const parts = [` ${t('Précharge P = {p} N', { p: fmt(h.preload, 0) })}`];
+  if (sup.kind === 'variable') parts.push(t('raideur k = {k} N/mm', { k: fmt(h.k, 1) }));
+  if (h.cold != null) parts.push(t('effort vertical sous poids propre {f} N', { f: fmt(h.cold, 0) }));
+  for (const tc of h.thermal) parts.push(tc.v != null ? t('{id} : ΔF = {f} N, variabilité {v} %', { id: tc.id, f: fmt(tc.dF, 0), v: fmt(100 * tc.v, 1) }) : t('{id} : ΔF = {f} N', { id: tc.id, f: fmt(tc.dF, 0) }));
+  const travel = [sup.travelUp != null ? t('{d} mm vers le haut', { d: fmt(sup.travelUp, 1) }) : null, sup.travelDown != null ? t('{d} mm vers le bas', { d: fmt(sup.travelDown, 1) }) : null].filter(Boolean);
+  if (travel.length) parts.push(t('course disponible {travel}', { travel: travel.join(', ') }));
   return ` ${parts.join(' ; ')}.`;
 }
 
@@ -1047,13 +1055,13 @@ function contactText(r, k) {
   if (r.nonlinear) {
     const mine = r.nonlinear.contacts.map((c, i) => ({ c, i })).filter(({ c }) => c.support === k);
     const snub = r.mesh.springs.some((s) => s.support === k && s.dynamicOnly && !s.gapped);
-    if (!mine.length) return snub ? ' Libre en poids et en dilatation, bloqué en séisme.' : '';
-    const kinds = { ...CONTACT_KINDS, stop: 'butées' };
+    if (!mine.length) return snub ? ` ${t('Libre en poids et en dilatation, bloqué en séisme.')}` : '';
+    const kinds = { ...CONTACT_KINDS, stop: t('butées') };
     const rubs = (r.nonlinear.states[0]?.friction ?? []).map((f, n) => ({ f, n })).filter(({ f }) => f.support === k);
     const rub = rubs
-      .map(({ f, n }) => ` ; frottement${rubs.length > 1 ? ` (${contactKindText(r.nonlinear.contacts[f.contact], kinds)})` : ''} μ = ${fmt(f.mu, 2)} : ${r.nonlinear.states.map((st) => `${frictionStateText(st.friction[n])} sous ${st.name}`).join(', ')}`)
+      .map(({ f, n }) => ` ; ${t('frottement')}${rubs.length > 1 ? ` (${contactKindText(r.nonlinear.contacts[f.contact], kinds)})` : ''} μ = ${fmt(f.mu, 2)} : ${r.nonlinear.states.map((st) => t('{state} sous {name}', { state: frictionStateText(st.friction[n]), name: st.name })).join(', ')}`)
       .join('');
-    const statics = `${mine.map(({ c, i }) => `${contactKindText(c, kinds)} : ${r.nonlinear.states.map((st) => `${contactStateText(c, st.contacts[i])} sous ${st.name}`).join(', ')}`).join(' ; ')}${rub}`;
+    const statics = `${mine.map(({ c, i }) => `${contactKindText(c, kinds)} : ${r.nonlinear.states.map((st) => t('{state} sous {name}', { state: contactStateText(c, st.contacts[i]), name: st.name })).join(', ')}`).join(' ; ')}${rub}`;
     // solveur temporel : sous séisme, chaque contact garde sa loi (butée atteinte, jeu fermé, appui décollé)
     const runs = [...new Set(r.cases.filter((c) => c.info?.method === 'timeHistory').map((c) => c.info))];
     if (runs.length) {
@@ -1062,12 +1070,12 @@ function contactText(r, k) {
         const ids = r.cases.filter((c) => c.info === info).map((c) => c.id).join(', ');
         const what = info.contacts
           .filter((x) => mine.some(({ i }) => i === x.index))
-          .map((x) => `${kinds[x.kind]} ${x.changes ? `${x.changes} changement(s) d’état` : 'sans changement d’état'}, effort maximal du contact ${fmt(x.maxForce, 0)} N${x.rigid ? ` (raideur de contact ${fmt(x.stiffness, 0)} N/mm)` : ''}`);
+          .map((x) => `${t(kinds[x.kind])} ${x.changes ? t('{n} changement(s) d’état', { n: x.changes }) : t('sans changement d’état')}, ${t('effort maximal du contact {f} N', { f: fmt(x.maxForce, 0) })}${x.rigid ? ` ${t('(raideur de contact {k} N/mm)', { k: fmt(x.stiffness, 0) })}` : ''}`);
         return `${ids} : ${what.join(' ; ')}`;
       });
-      return ` États statiques — ${statics}. Sous séisme calculé dans le temps, chaque contact garde sa loi, sans frottement — ${seismic.join(' ; ')}.`;
+      return ` ${t('États statiques — {statics}. Sous séisme calculé dans le temps, chaque contact garde sa loi, sans frottement — {seismic}.', { statics, seismic: seismic.join(' ; ') })}`;
     }
-    return ` Solveur non linéaire — ${statics}. Sous séisme, le support est compté actif${rubs.length ? ', sans frottement' : ''}.`;
+    return ` ${t(rubs.length ? 'Solveur non linéaire — {statics}. Sous séisme, le support est compté actif, sans frottement.' : 'Solveur non linéaire — {statics}. Sous séisme, le support est compté actif.', { statics })}`;
   }
   const sup = r.mesh.supports[k];
   const springs = r.mesh.springs.filter((s) => s.support === k && s.dynamicOnly);
@@ -1077,15 +1085,16 @@ function contactText(r, k) {
   const along = (list, d) => list.reduce((a, c) => a + c.u[sup.node * 6] * d[0] + c.u[sup.node * 6 + 1] * d[1] + c.u[sup.node * 6 + 2] * d[2], 0);
   const dirName = (d) => `(${d.map((x) => fmt(Math.abs(x) < 5e-4 ? 0 : x, 2)).join(' ; ')})`;
   const parts = springs.map((s) => {
-    const moves = [['poids', along(W, s.dir)], ...T.map((tc) => [`poids + ${tc.id}`, along([...W, tc], s.dir)])];
-    const text = moves.map(([n, d]) => `${fmt(d, 2)} mm sous ${n}`).join(', ');
-    return s.gapped ? `direction ${dirName(s.dir)}, jeu ${gapText(s.gapMinus, s.gapPlus)} : déplacement libre ${text}` : `direction ${dirName(s.dir)} : déplacement libre (course) ${text}`;
+    const moves = [[t('poids'), along(W, s.dir)], ...T.map((tc) => [t('poids + {id}', { id: tc.id }), along([...W, tc], s.dir)])];
+    const text = moves.map(([n, d]) => t('{d} mm sous {name}', { d: fmt(d, 2), name: n })).join(', ');
+    return s.gapped ? t('direction {dir}, jeu {gap} : déplacement libre {text}', { dir: dirName(s.dir), gap: gapText(s.gapMinus, s.gapPlus), text }) : t('direction {dir} : déplacement libre (course) {text}', { dir: dirName(s.dir), text });
   });
-  return ` Libre en poids et en dilatation, bloqué en séisme — ${parts.join(' ; ')}.`;
+  return ` ${t('Libre en poids et en dilatation, bloqué en séisme — {parts}.', { parts: parts.join(' ; ') })}`;
 }
 
-export const LOCAL_FRAME_HELP =
-  'Repère local (U, V, W) d’un nœud : W suivant l’axe du tube qui y arrive (tube droit de préférence), V dans le plan (W, verticale) au plus près de la verticale, U = V × W. Tube vertical : U suivant X (Y si X est vertical).';
+export const LOCAL_FRAME_HELP = t(
+  'Repère local (U, V, W) d’un nœud : W suivant l’axe du tube qui y arrive (tube droit de préférence), V dans le plan (W, verticale) au plus près de la verticale, U = V × W. Tube vertical : U suivant X (Y si X est vertical).',
+);
 
 /** Noms des axes du repère de présentation. */
 export const frameAxes = (local) => (local ? ['U', 'V', 'W'] : ['X', 'Y', 'Z']);
@@ -1093,9 +1102,9 @@ export const frameAxes = (local) => (local ? ['U', 'V', 'W'] : ['X', 'Y', 'Z']);
 /** Description du repère local d'un nœud (élément de référence et cosinus directeurs). */
 export function frameText(r, node) {
   const f = r.mesh.frames?.[node];
-  if (!f) return 'Repère local indisponible (nœud isolé) : repère global.';
+  if (!f) return t('Repère local indisponible (nœud isolé) : repère global.');
   const v = (a) => `(${a.map((x) => fmt(Math.abs(x) < 5e-4 ? 0 : x, 3)).join(' ; ')})`;
-  return `Repère local : W suivant l’élément ${r.mesh.elements[f.elem].label} ; U = ${v(f.U)}, V = ${v(f.V)}, W = ${v(f.W)} dans le repère global.`;
+  return t('Repère local : W suivant l’élément {e} ; U = {U}, V = {V}, W = {W} dans le repère global.', { e: r.mesh.elements[f.elem].label, U: v(f.U), V: v(f.V), W: v(f.W) });
 }
 
 /** Définition des résultats complets d'un support (repère global ou local du nœud). */
@@ -1156,7 +1165,7 @@ export function nodeSupportsPoint(r, ks, local = false) {
   const sups = ks.map((k) => r.mesh.supports[k]);
   const node = sups[0].node;
   const detail = sups.map((s, j) => `${s.label} : ${SUPPORT_KINDS[s.kind] ? t(SUPPORT_KINDS[s.kind].label) : s.kind}.${hangerText(r, ks[j])}${contactText(r, ks[j])}`).join(' ');
-  const seismic = r.cases.some((c) => !c.signed && c.fe !== false) ? ' Sous séisme, la somme porte sur les valeurs extrêmes de chaque support : elle majore l’effort total quand deux supports du nœud agissent dans la même direction.' : '';
+  const seismic = r.cases.some((c) => !c.signed && c.fe !== false) ? ` ${t('Sous séisme, la somme porte sur les valeurs extrêmes de chaque support : elle majore l’effort total quand deux supports du nœud agissent dans la même direction.')}` : '';
   return {
     ...each[0],
     title: t('Supports {labels} — nœud {node} (bilan)', { labels: sups.map((s) => s.label).join(' + '), node: r.mesh.nodes[node].label }),

@@ -18,8 +18,9 @@ import { support, SUPPORT_KINDS } from './support.js';
 import { tee, TEE_TYPES } from './tee.js';
 import { valve } from './valve.js';
 import { reducer, REDUCER_TYPES } from './reducer.js';
+import { t } from '../i18n.js';
 
-export const components = new Registry('Composant');
+export const components = new Registry(t('Composant'));
 components.register(pipe);
 components.register(bend);
 components.register(reducer);

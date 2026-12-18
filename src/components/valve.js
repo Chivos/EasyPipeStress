@@ -25,31 +25,32 @@
 import { refTemperature } from '../core/materials.js';
 import { elementFrame } from '../fem/beam3d.js';
 import { vec } from '../core/linalg.js';
+import { t } from '../i18n.js';
 
 /** Excentrement saisi (mm), null si le robinet est centré. */
 export const valveEccentricity = (comp) => (+comp.ecc > 0 ? +comp.ecc : null);
 
 export const valve = {
   id: 'valve',
-  label: 'Robinet',
+  label: t('Robinet'),
   phase: 'line',
   fields: [
     { key: 'n1', label: 'De', type: 'node', width: 52 },
-    { key: 'n2', label: 'À', type: 'node', width: 52 },
+    { key: 'n2', label: t('À'), type: 'node', width: 52 },
     { key: 'dx', label: 'DX', unit: 'mm', type: 'number', width: 70 },
     { key: 'dy', label: 'DY', unit: 'mm', type: 'number', width: 70 },
     { key: 'dz', label: 'DZ', unit: 'mm', type: 'number', width: 70 },
-    { key: 'mass', label: 'Masse', unit: 'kg', type: 'number', width: 70, title: 'Masse du robinet vide (corps, chapeau, actionneur, calorifuge), répartie sur sa longueur ; le fluide contenu est ajouté automatiquement' },
-    { key: 'stiffFactor', label: 'Rigidité', unit: '× tube', type: 'number', width: 64, placeholder: '10', title: 'Raideur du robinet en multiple de celle du tube raccordé (10 recommandé)' },
-    { key: 'section', label: 'Raccord.', type: 'select', options: (m) => m.sections.map((s) => s.id), width: 100, title: 'Section du tube de raccordement (base de la raideur)' },
-    { key: 'label', label: 'Repère', type: 'text', width: 90 },
+    { key: 'mass', label: t('Masse'), unit: 'kg', type: 'number', width: 70, title: t('Masse du robinet vide (corps, chapeau, actionneur, calorifuge), répartie sur sa longueur ; le fluide contenu est ajouté automatiquement') },
+    { key: 'stiffFactor', label: t('Rigidité'), unit: t('× tube'), type: 'number', width: 64, placeholder: '10', title: t('Raideur du robinet en multiple de celle du tube raccordé (10 recommandé)') },
+    { key: 'section', label: t('Raccord.'), type: 'select', options: (m) => m.sections.map((s) => s.id), width: 100, title: t('Section du tube de raccordement (base de la raideur)') },
+    { key: 'label', label: t('Repère'), type: 'text', width: 90 },
   ],
   // réglages avancés (affichés à la demande, d'office dès qu'une ligne en utilise un)
-  advancedLabel: 'centre de gravité excentré',
+  advancedLabel: t('centre de gravité excentré'),
   advanced: [
-    { key: 'ecc', label: 'Excentr.', unit: 'mm', type: 'number', width: 70, placeholder: '—', title: 'Distance de l’axe du robinet à son centre de gravité (actionneur, volant décalés), mesurée au milieu du robinet ; vide = centre de gravité sur l’axe' },
-    { key: 'eccAngle', label: 'Angle', unit: '°', type: 'number', width: 56, placeholder: '0', title: 'Direction du centre de gravité autour de l’axe du robinet : 0° vers le haut, 90° horizontal, 180° vers le bas ; sens positif autour de l’axe De → À (main droite). Robinet d’axe vertical : 0° vers +X (vers +Y si son axe est X)' },
-    { key: 'eccMass', label: 'Masse exc.', unit: 'kg', type: 'number', width: 70, placeholder: 'toute', title: 'Part de la masse placée au centre de gravité excentré (actionneur seul, par exemple) ; le reste est réparti sur le corps. Vide = toute la masse' },
+    { key: 'ecc', label: t('Excentr.'), unit: 'mm', type: 'number', width: 70, placeholder: '—', title: t('Distance de l’axe du robinet à son centre de gravité (actionneur, volant décalés), mesurée au milieu du robinet ; vide = centre de gravité sur l’axe') },
+    { key: 'eccAngle', label: t('Angle'), unit: '°', type: 'number', width: 56, placeholder: '0', title: t('Direction du centre de gravité autour de l’axe du robinet : 0° vers le haut, 90° horizontal, 180° vers le bas ; sens positif autour de l’axe De → À (main droite). Robinet d’axe vertical : 0° vers +X (vers +Y si son axe est X)') },
+    { key: 'eccMass', label: t('Masse exc.'), unit: 'kg', type: 'number', width: 70, placeholder: 'toute', title: t('Part de la masse placée au centre de gravité excentré (actionneur seul, par exemple) ; le reste est réparti sur le corps. Vide = toute la masse') },
   ],
 
   create(model, { from, to, dx = 0, dy = 0, dz = 0, mass = 100 } = {}) {
@@ -62,7 +63,7 @@ export const valve = {
     const b = String(comp.n2);
     // conditions (matériau, T, P) reprises du tube raccordé
     const adj = ctx.model.components.find((c) => c.type === 'pipe' && [String(c.n1), String(c.n2)].some((n) => n === a || n === b));
-    if (!adj) ctx.warn(`Robinet ${comp.label || `${a}-${b}`} : aucun tube raccordé, matériau et température par défaut.`);
+    if (!adj) ctx.warn(t('Robinet {valve} : aucun tube raccordé, matériau et température par défaut.', { valve: comp.label || `${a}-${b}` }));
     // température du tube raccordé (0 °C valide), sinon température de référence
     const T = adj && Number.isFinite(+adj.T1) && adj.T1 !== '' ? +adj.T1 : refTemperature(ctx.model.settings);
     const P = +adj?.P1 || 0;
@@ -81,7 +82,7 @@ export const valve = {
     const pb = ctx.coord(b);
     if (ecc) {
       const L = vec.norm(vec.sub(pb, pa));
-      if (!(L >= 2)) return ctx.error(`Robinet ${comp.label || `${a}-${b}`} : longueur nulle, excentrement impossible.`);
+      if (!(L >= 2)) return ctx.error(t('Robinet {valve} : longueur nulle, excentrement impossible.', { valve: comp.label || `${a}-${b}` }));
       const { R } = elementFrame(pa, pb, ctx.up);
       const th = ((+comp.eccAngle || 0) * Math.PI) / 180;
       const dir = vec.add(vec.scale(R.slice(3, 6), Math.cos(th)), vec.scale(R.slice(6, 9), Math.sin(th)));
@@ -91,7 +92,7 @@ export const valve = {
       const g = `${a}>${b}.G`; // centre de gravité
       const given = String(comp.eccMass ?? '').trim() !== '' && Number.isFinite(+comp.eccMass);
       const cgMass = given ? Math.min(mass, Math.max(0, +comp.eccMass)) : mass;
-      if (given && +comp.eccMass > mass) ctx.warn(`Robinet ${comp.label || `${a}-${b}`} : masse excentrée (${+comp.eccMass} kg) supérieure à la masse du robinet ; limitée à ${mass} kg.`);
+      if (given && +comp.eccMass > mass) ctx.warn(t('Robinet {valve} : masse excentrée ({ecc} kg) supérieure à la masse du robinet ; limitée à {mass} kg.', { valve: comp.label || `${a}-${b}`, ecc: +comp.eccMass, mass }));
       // corps en deux moitiés : la masse restante répartie sur toute la longueur
       const body = { mass: mass - cgMass, length: L, stiffFactor, label: comp.label };
       const half = (x, y, px, py, kinds) => ctx.addSegment({ comp: comp.id, kind: 'valve', a: x, b: y, pa: px, pb: py, subdivide: false, nodeKinds: kinds, props: { ...props, valve: { ...body, part: 'body' } } });

@@ -2,6 +2,8 @@
 // hors de la page, plusieurs à la fois, par transient-worker.js. La page reste utilisable et le
 // temps d'attente est divisé par le nombre de jeux menés de front.
 
+import { t, getLang } from '../i18n.js';
+
 let slots = null;
 let nextId = 0;
 
@@ -36,12 +38,12 @@ function call(slot, shared, set, plan = null, fetch = false) {
     };
     const fail = (e) => {
       stop();
-      reject(new Error(e.message || 'tâche de fond interrompue'));
+      reject(new Error(e.message || t('tâche de fond interrompue')));
     };
     slot.worker.addEventListener('message', done);
     slot.worker.addEventListener('error', fail);
     slot.worker.addEventListener('messageerror', fail);
-    slot.worker.postMessage(plan ? { id, plan, set, fetch } : { id, shared, set });
+    slot.worker.postMessage(plan ? { id, plan, set, fetch, lang: getLang() } : { id, shared, set, lang: getLang() });
   });
 }
 

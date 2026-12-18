@@ -18,8 +18,9 @@ import { rccmC } from './rccm-c.js';
 import { b313 } from './b31-3.js';
 import { en13480 } from './en13480.js';
 import { codeti } from './codeti.js';
+import { t } from '../i18n.js';
 
-export const codes = new Registry('Code de vérification');
+export const codes = new Registry(t('Code de vérification'));
 codes.register(rccmC); // premier inscrit : code par défaut des nouveaux projets
 codes.register(codeti);
 codes.register(en13480);

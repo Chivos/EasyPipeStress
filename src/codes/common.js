@@ -1,3 +1,4 @@
+import { t } from '../i18n.js';
 // Outils communs aux codes de vérification.
 
 /**
@@ -29,17 +30,17 @@ export function summarize(rows) {
 
 /** Nom court d'une équation pour les listes et messages : fourni par le code, « Éq. (n) » à défaut. */
 export function eqName(code, eq) {
-  if (eq === 'e') return 'Épaisseur';
-  return code?.eqName?.(eq) ?? `Éq. (${eq})`;
+  if (eq === 'e') return t('Épaisseur');
+  return code?.eqName?.(eq) ?? t('Éq. ({eq})', { eq });
 }
 
 /** Phrase « éq. (7) dépassée en n point(s), où l'éq. (8) est satisfaite » de la synthèse. */
 export function coveredText(code, summary) {
   // numérotation par défaut : « éq. (7) … l’éq. (8) » ; sinon le nom donné par le code
-  const name = (eq, article) => (code?.eqName ? eqName(code, eq) : `${article ? 'l’' : ''}éq. (${eq})`);
+  const name = (eq, article) => (code?.eqName ? eqName(code, eq) : article ? t('l’éq. ({eq})', { eq }) : t('éq. ({eq})', { eq }));
   const pairs = summary.coveredPairs ?? [];
   if (!pairs.length) return '';
-  return pairs.map((p) => `${name(p.eq, false)} dépassée en ${p.n} point(s), où ${name(p.by, true)} est satisfaite`).join(' ; ');
+  return pairs.map((p) => t('{name} dépassée en {n} point(s), où {name2} est satisfaite', { name: name(p.eq, false), n: p.n, name2: name(p.by, true) })).join(' ; ');
 }
 
 /**
@@ -79,10 +80,10 @@ export function thicknessRows(code, { model, mesh }) {
       elem: e.label,
       ie: e.index,
       end: null,
-      comp: e.kind === 'bend' ? `Coude ${e.bend.node}` : 'Tube',
+      comp: e.kind === 'bend' ? t('Coude {node}', { node: e.bend.node }) : t('Tube'),
       kind: e.kind,
       eq: 'e',
-      eqLabel: `Épaisseur minimale (${spec.ref})`,
+      eqLabel: t('Épaisseur minimale ({ref})', { ref: spec.ref }),
       case: 'Pd',
       stress: res.tm,
       allow: res.tAvail,

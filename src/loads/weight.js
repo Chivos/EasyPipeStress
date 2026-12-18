@@ -3,16 +3,17 @@
 
 import { G_STD } from '../core/units.js';
 import { bodyForceLoads } from './common.js';
+import { t } from '../i18n.js';
 
 export const weight = {
   id: 'weight',
-  label: 'Poids propre',
-  description: 'Poids du tube, du fluide, du calorifuge et des masses ponctuelles (pesanteur suivant –vertical).',
+  label: t('Poids propre'),
+  description: t('Poids du tube, du fluide, du calorifuge et des masses ponctuelles (pesanteur suivant –vertical).'),
   fields: [
-    { key: 'fluid', label: 'Inclure le fluide', type: 'checkbox', default: true },
-    { key: 'insulation', label: 'Inclure le calorifuge', type: 'checkbox', default: true },
+    { key: 'fluid', label: t('Inclure le fluide'), type: 'checkbox', default: true },
+    { key: 'insulation', label: t('Inclure le calorifuge'), type: 'checkbox', default: true },
   ],
-  create: () => ({ type: 'weight', label: 'Poids propre', enabled: true, fluid: true, insulation: true }),
+  create: () => ({ type: 'weight', label: t('Poids propre'), enabled: true, fluid: true, insulation: true }),
 
   run(ctx, lc) {
     const { sys } = ctx;

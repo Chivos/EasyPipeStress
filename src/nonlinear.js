@@ -28,6 +28,7 @@ import { FeSystem } from './fem/system.js';
 import { weightLoads, applyPreload } from './loads/weight.js';
 import { thermalLoads, hotMesh } from './loads/thermal.js';
 import { refTemperature } from './core/materials.js';
+import { t } from './i18n.js';
 
 const diff = (a, b) => a.map((v, i) => v - b[i]);
 
@@ -58,7 +59,7 @@ export function runNonlinearStatics(ctx) {
   const active = model.loadCases.filter((c) => c.enabled !== false);
   const wCases = active.filter((c) => c.type === 'weight');
   const tCases = active.filter((c) => c.type === 'thermal');
-  if (wCases.length > 1) throw new Error(`Solveur non linéaire : un seul cas de poids propre actif est admis (${wCases.map((c) => c.id).join(', ')} actifs).`);
+  if (wCases.length > 1) throw new Error(t('Solveur non linéaire : un seul cas de poids propre actif est admis ({list} actifs).', { list: wCases.map((c) => c.id).join(', ') }));
   const { contacts, baseSprings } = buildContacts(mesh);
   const hot = model.settings.thermalModulus !== 'cold';
   const meshHot = hot ? hotMesh(mesh) : mesh;
@@ -75,8 +76,9 @@ export function runNonlinearStatics(ctx) {
   const states = [];
   const displacements = []; // déplacements de chaque état (départ du séisme temporel et de son animation)
   // état froid : poids seul
-  const cold = solve(mesh, wLoads, wName || 'montage');
-  states.push({ name: wName || 'montage', iterations: cold.iterations, contacts: cold.states, friction: cold.friction });
+  const coldName = wName || t('montage');
+  const cold = solve(mesh, wLoads, coldName);
+  states.push({ name: coldName, iterations: cold.iterations, contacts: cold.states, friction: cold.friction });
   displacements.push(cold.u);
   if (wc) cases.set(wc.id, { signed: true, u: cold.u, elemForces: cold.elemForces, supportLoads: cold.supportLoads, info: { nonlinear: true, iterations: cold.iterations } });
 
@@ -88,7 +90,7 @@ export function runNonlinearStatics(ctx) {
     const name = `${wName}${wName ? '+' : ''}${tc.id}`;
     const service = solve(meshHot, { F: wLoads.F, elemEq: addElemEq(wLoads.elemEq, tl.elemEq), imposed: tl.imposed }, name, cold.zones);
     // même chargement que l'état froid : ses contacts et son frottement servent de départ
-    hotW ??= hot ? solve(meshHot, wLoads, `${wName || 'montage'} au module à chaud`, cold.zones, cold.kf) : cold;
+    hotW ??= hot ? solve(meshHot, wLoads, t('{x} au module à chaud', { x: coldName }), cold.zones, cold.kf) : cold;
     states.push({ name, iterations: service.iterations, contacts: service.states, friction: service.friction });
     displacements.push(service.u);
     services.push({ name, tc, zones: service.zones, states: service.states });
@@ -116,7 +118,7 @@ export function runNonlinearStatics(ctx) {
       if (!groups.has(key)) groups.set(key, { sig, list: [] });
       groups.get(key).list.push(sv);
     }
-    const label = (c) => mesh.supports[c.support]?.label ?? `nœud ${mesh.nodes[c.node]?.label}`;
+    const label = (c) => mesh.supports[c.support]?.label ?? t('nœud {node}', { node: mesh.nodes[c.node]?.label });
     for (const { sig, list } of groups.values()) {
       const id = `${wc.id}(${list.map((sv) => sv.tc.id).join(',')})`;
       // contacts figés : un contact actif devient un blocage ordinaire dans les deux sens, un contact
@@ -129,7 +131,7 @@ export function runNonlinearStatics(ctx) {
       try {
         r = new FeSystem({ ...mesh, springs }, { shear }).solveStatic(wLoads);
       } catch (err) {
-        warnings.push(`Poids dans la configuration de service ${list.map((sv) => sv.name).join(', ')} : la tuyauterie n'est pas retenue sans les supports inactifs dans cet état ; vérification non faite. ${err.message}`);
+        warnings.push(t('Poids dans la configuration de service {list} : la tuyauterie n\'est pas retenue sans les supports inactifs dans cet état ; vérification non faite. {message}', { list: list.map((sv) => sv.name).join(', '), message: err.message }));
         continue;
       }
       applyPreload(r.supportLoads, mesh);
@@ -147,7 +149,7 @@ export function runNonlinearStatics(ctx) {
         if (((zone === 1 && d > 0) || (zone === 4 && d < 0)) && Math.abs(f) > 1) reversed.push(`${label(c)} (${Math.round(Math.abs(f))} N)`);
       });
       if (reversed.length) {
-        warnings.push(`Poids dans la configuration de service ${id} : support(s) en contact en service, mais que le poids seul solliciterait en sens inverse — ${[...new Set(reversed)].join(', ')}. Ils sont gardés actifs dans cette vérification (contacts figés).`);
+        warnings.push(t('Poids dans la configuration de service {id} : support(s) en contact en service, mais que le poids seul solliciterait en sens inverse — {list}. Ils sont gardés actifs dans cette vérification (contacts figés).', { id, list: [...new Set(reversed)].join(', ') }));
       }
       configurations.push({ id, weight: wc.id, states: list.map((sv) => sv.name), thermal: list.map((sv) => sv.tc.id), changes, u: r.u, elemForces: r.elemForces, supportLoads: r.supportLoads });
     }

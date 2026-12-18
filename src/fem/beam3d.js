@@ -3,6 +3,7 @@
 // Repère local : x suivant l'axe du tube ; y et z dans le plan de section.
 
 import { vec } from '../core/linalg.js';
+import { t } from '../i18n.js';
 
 /**
  * Repère local de l'élément. R est la matrice 3×3 (ligne majeure) dont les lignes
@@ -11,7 +12,7 @@ import { vec } from '../core/linalg.js';
 export function elementFrame(p1, p2, up) {
   const d = vec.sub(p2, p1);
   const L = vec.norm(d);
-  if (!(L > 1e-9)) throw new Error('Élément de longueur nulle');
+  if (!(L > 1e-9)) throw new Error(t('Élément de longueur nulle'));
   const x = vec.scale(d, 1 / L);
   let ref = up;
   if (Math.abs(vec.dot(x, ref)) > 0.999) ref = Math.abs(x[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];

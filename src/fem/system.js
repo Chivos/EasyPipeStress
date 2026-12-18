@@ -4,6 +4,7 @@
 import { ProfileCholesky, SingularMatrixError, symmetricEigen, countNegativePivots } from '../core/linalg.js';
 import { localStiffness, toGlobalMatrix, toLocalVector, toGlobalVector } from './beam3d.js';
 import { DOF_NAMES } from '../core/units.js';
+import { t } from '../i18n.js';
 
 const LANCZOS_THRESHOLD = 120; // DDL massiques au-delà desquels Lanczos remplace la résolution complète
 const DENSE_FALLBACK_MAX = 1500; // DDL massiques jusqu'auxquels la résolution complète sert de repli
@@ -33,7 +34,7 @@ export class FeSystem {
     } catch (err) {
       if (err instanceof SingularMatrixError) {
         const node = mesh.nodes[Math.floor(err.dof / 6)];
-        throw new Error(`Modèle instable (mécanisme) : le degré de liberté ${DOF_NAMES[err.dof % 6]} du nœud ${node?.label} n'est pas retenu. Vérifier les supports (au moins un ancrage ou des blocages suffisants dans les 6 directions).`);
+        throw new Error(t('Modèle instable (mécanisme) : le degré de liberté {x} du nœud {label} n\'est pas retenu. Vérifier les supports (au moins un ancrage ou des blocages suffisants dans les 6 directions).', { x: DOF_NAMES[err.dof % 6], label: node?.label }));
       }
       throw err;
     }

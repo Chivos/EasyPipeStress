@@ -1,3 +1,4 @@
+import { t } from '../i18n.js';
 // Catalogue privé de matériaux : fichier CSV tenu par l'utilisateur (saisi à la main
 // ou par une IA locale à partir du texte d'un code ou d'une norme), chargé dans le
 // navigateur et conservé dans son stockage local. Rien n'est publié ni envoyé :
@@ -11,34 +12,34 @@
 
 /** Colonnes du fichier, dans l'ordre du modèle. */
 export const CATALOG_COLUMNS = [
-  { key: 'repere', label: 'Repère court du matériau (devient son repère dans le projet)' },
-  { key: 'designation', label: 'Désignation complète' },
-  { key: 'famille', label: 'Famille (voir la liste)' },
-  { key: 'source', label: 'Code ou norme d’origine des valeurs' },
-  { key: 'edition', label: 'Édition, modificatif' },
-  { key: 'reference', label: 'Tableaux ou pages d’où viennent les valeurs' },
-  { key: 'codes', label: 'Codes du projet pour lesquels la colonne S est valable' },
+  { key: 'repere', label: t('Repère court du matériau (devient son repère dans le projet)') },
+  { key: 'designation', label: t('Désignation complète') },
+  { key: 'famille', label: t('Famille (voir la liste)') },
+  { key: 'source', label: t('Code ou norme d’origine des valeurs') },
+  { key: 'edition', label: t('Édition, modificatif') },
+  { key: 'reference', label: t('Tableaux ou pages d’où viennent les valeurs') },
+  { key: 'codes', label: t('Codes du projet pour lesquels la colonne S est valable') },
   { key: 'masse_volumique', label: 'kg/m³' },
-  { key: 'poisson', label: 'coefficient de Poisson (0,3 si vide)' },
+  { key: 'poisson', label: t('coefficient de Poisson (0,3 si vide)') },
   { key: 'T', label: '°C' },
   { key: 'E', label: 'MPa' },
-  { key: 'alpha', label: '10⁻⁶/°C, coefficient MOYEN entre 20 °C et T' },
-  { key: 'S', label: 'MPa, contrainte admissible du code (voir « codes »)' },
-  { key: 'Sy', label: 'MPa, limite d’élasticité (facultative)' },
-  { key: 'note', label: 'remarque libre' },
+  { key: 'alpha', label: t('10⁻⁶/°C, coefficient MOYEN entre 20 °C et T') },
+  { key: 'S', label: t('MPa, contrainte admissible du code (voir « codes »)') },
+  { key: 'Sy', label: t('MPa, limite d’élasticité (facultative)') },
+  { key: 'note', label: t('remarque libre') },
 ];
 
 const META = ['designation', 'famille', 'source', 'edition', 'reference', 'codes', 'masse_volumique', 'poisson', 'note'];
 
 /** Familles reconnues : clé du fichier → libellé. */
 export const FAMILIES = {
-  carbone: 'Acier au carbone',
-  'faiblement-allie': 'Acier faiblement allié',
-  'inox-austenitique': 'Inox austénitique',
-  'inox-austeno-ferritique': 'Inox austéno-ferritique',
-  'inox-ferritique': 'Inox ferritique ou martensitique',
-  nickel: 'Alliage de nickel',
-  autre: 'Autre',
+  carbone: t('Acier au carbone'),
+  'faiblement-allie': t('Acier faiblement allié'),
+  'inox-austenitique': t('Inox austénitique'),
+  'inox-austeno-ferritique': t('Inox austéno-ferritique'),
+  'inox-ferritique': t('Inox ferritique ou martensitique'),
+  nickel: t('Alliage de nickel'),
+  autre: t('Autre'),
 };
 
 /** Codes du projet : clé du fichier → identifiant du code dans l'application. */
@@ -122,14 +123,14 @@ export function parseCatalog(text, file = 'catalogue') {
   const errors = [];
   const warnings = [];
   const lines = String(text ?? '').replace(/^\uFEFF/, '').split(/\r\n|\n|\r/);
-  const at = (i) => `${file}, ligne ${i + 1}`;
+  const at = (i) => t('{file}, ligne {x}', { file, x: i + 1 });
   let headerIdx = lines.findIndex((l) => l.trim() !== '' && !l.trim().startsWith('#'));
-  if (headerIdx < 0) return { entries: [], errors: [`${file} : fichier vide.`], warnings };
+  if (headerIdx < 0) return { entries: [], errors: [t('{file} : fichier vide.', { file })], warnings };
   const sep = detectSeparator(lines[headerIdx]);
   const decimalComma = sep !== ',';
   const header = splitLine(lines[headerIdx], sep).map((x) => HEADER_ALIASES[norm(x)] ?? null);
   for (const k of ['repere', 'T', 'E', 'alpha', 'S']) {
-    if (!header.includes(k)) errors.push(`${file} : colonne « ${k} » absente de l’en-tête (ligne ${headerIdx + 1}).`);
+    if (!header.includes(k)) errors.push(t('{file} : colonne « {k} » absente de l’en-tête (ligne {x}).', { file, k, x: headerIdx + 1 }));
   }
   if (errors.length) return { entries: [], errors, warnings };
 
@@ -142,7 +143,7 @@ export function parseCatalog(text, file = 'catalogue') {
     const row = {};
     header.forEach((k, j) => k && (row[k] = cells[j] ?? ''));
     if (!row.repere) {
-      errors.push(`${at(i)} : repère vide.`);
+      errors.push(t('{x} : repère vide.', { x: at(i) }));
       continue;
     }
     const g = groups.get(row.repere) ?? { repere: row.repere, meta: {}, rows: [], line: i, bad: false };
@@ -151,22 +152,22 @@ export function parseCatalog(text, file = 'catalogue') {
       const v = row[k] ?? '';
       if (v === '') continue;
       if (g.meta[k] != null && g.meta[k] !== v) {
-        errors.push(`${at(i)} : « ${k} » de ${row.repere} différent de la première ligne (${g.meta[k]} / ${v}).`);
+        errors.push(t('{x} : « {k} » de {repere} différent de la première ligne ({k2} / {v}).', { x: at(i), k, repere: row.repere, k2: g.meta[k], v }));
         g.bad = true;
       } else g.meta[k] = v;
     }
-    const t = { T: num(row.T, decimalComma), E: num(row.E, decimalComma), alpha: num(row.alpha, decimalComma), S: num(row.S, decimalComma), Sy: num(row.Sy, decimalComma) };
+    const vals = { T: num(row.T, decimalComma), E: num(row.E, decimalComma), alpha: num(row.alpha, decimalComma), S: num(row.S, decimalComma), Sy: num(row.Sy, decimalComma) };
     for (const k of ['T', 'E', 'alpha', 'S']) {
-      if (t[k] == null || Number.isNaN(t[k])) {
-        errors.push(`${at(i)} : ${row.repere}, valeur ${k} ${t[k] == null ? 'manquante' : `illisible (« ${row[k]} »)`}.`);
+      if (vals[k] == null || Number.isNaN(vals[k])) {
+        errors.push(vals[k] == null ? t('{at} : {id}, valeur {col} manquante.', { at: at(i), id: row.repere, col: k }) : t('{at} : {id}, valeur {col} illisible (« {value} »).', { at: at(i), id: row.repere, col: k, value: row[k] }));
         g.bad = true;
       }
     }
-    if (Number.isNaN(t.Sy)) {
-      errors.push(`${at(i)} : ${row.repere}, valeur Sy illisible (« ${row.Sy} »).`);
+    if (Number.isNaN(vals.Sy)) {
+      errors.push(t('{x} : {repere}, valeur Sy illisible (« {Sy} »).', { x: at(i), repere: row.repere, Sy: row.Sy }));
       g.bad = true;
     }
-    g.rows.push({ ...t, line: i });
+    g.rows.push({ ...vals, line: i });
   }
 
   const entries = [];
@@ -174,42 +175,42 @@ export function parseCatalog(text, file = 'catalogue') {
     const { meta } = g;
     const where = `${file}, ${g.repere}`;
     const fam = FAMILY_KEYS[norm(meta.famille)];
-    if (!meta.famille) errors.push(`${where} : famille manquante.`), (g.bad = true);
-    else if (!fam) errors.push(`${where} : famille « ${meta.famille} » inconnue (${Object.keys(FAMILIES).join(', ')}).`), (g.bad = true);
-    if (!meta.source) errors.push(`${where} : source manquante (code ou norme d’origine des valeurs).`), (g.bad = true);
+    if (!meta.famille) errors.push(t('{where} : famille manquante.', { where })), (g.bad = true);
+    else if (!fam) errors.push(t('{where} : famille « {famille} » inconnue ({list}).', { where, famille: meta.famille, list: Object.keys(FAMILIES).join(', ') })), (g.bad = true);
+    if (!meta.source) errors.push(t('{where} : source manquante (code ou norme d’origine des valeurs).', { where })), (g.bad = true);
     const codes = [];
     for (const c of String(meta.codes ?? '').split(/[\s/;,+]+/).filter(Boolean)) {
       const id = CODE_KEYS[norm(c)];
-      if (!id) errors.push(`${where} : code « ${c} » inconnu (${Object.keys(CATALOG_CODES).join(', ')}).`), (g.bad = true);
+      if (!id) errors.push(t('{where} : code « {c} » inconnu ({list}).', { where, c, list: Object.keys(CATALOG_CODES).join(', ') })), (g.bad = true);
       else if (!codes.includes(id)) codes.push(id);
     }
-    if (!codes.length && meta.codes == null) errors.push(`${where} : colonne « codes » vide (codes du projet pour lesquels S est valable).`), (g.bad = true);
+    if (!codes.length && meta.codes == null) errors.push(t('{where} : colonne « codes » vide (codes du projet pour lesquels S est valable).', { where })), (g.bad = true);
     const density = num(meta.masse_volumique, decimalComma);
-    if (!(density > 0)) errors.push(`${where} : masse volumique ${density == null ? 'manquante' : 'invalide'}.`), (g.bad = true);
+    if (!(density > 0)) errors.push(density == null ? t('{where} : masse volumique manquante.', { where }) : t('{where} : masse volumique invalide.', { where })), (g.bad = true);
     const nu = meta.poisson ? num(meta.poisson, decimalComma) : 0.3;
-    if (!(nu > 0 && nu < 0.5)) errors.push(`${where} : coefficient de Poisson invalide (${meta.poisson}).`), (g.bad = true);
+    if (!(nu > 0 && nu < 0.5)) errors.push(t('{where} : coefficient de Poisson invalide ({poisson}).', { where, poisson: meta.poisson })), (g.bad = true);
     const table = g.rows.map(({ T, E, alpha, S, Sy }) => ({ T, E, alpha, S, Sy }));
     table.sort((a, b) => a.T - b.T);
     for (let k = 1; k < table.length; k++) {
-      if (table[k].T === table[k - 1].T) errors.push(`${where} : température ${table[k].T} °C en double.`), (g.bad = true);
+      if (table[k].T === table[k - 1].T) errors.push(t('{where} : température {k} °C en double.', { where, k: table[k].T })), (g.bad = true);
     }
     if (g.bad) continue;
     for (const r of table) {
       if (!(r.E > 0) || !(r.alpha > 0) || !(r.S > 0) || (r.Sy != null && !(r.Sy > 0))) {
-        errors.push(`${where} : valeur nulle ou négative à ${r.T} °C.`);
+        errors.push(t('{where} : valeur nulle ou négative à {T} °C.', { where, T: r.T }));
         g.bad = true;
         break;
       }
     }
     if (g.bad) continue;
     // ordres de grandeur : erreurs d'unité les plus fréquentes (GPa, 10⁻⁵, ksi…)
-    const bad = (k, lo, hi, unit) => table.some((r) => r[k] < lo || r[k] > hi) && warnings.push(`${where} : ${k} hors de ${lo}–${hi} ${unit} — unité à vérifier.`);
+    const bad = (k, lo, hi, unit) => table.some((r) => r[k] < lo || r[k] > hi) && warnings.push(t('{where} : {k} hors de {lo}–{hi} {unit} — unité à vérifier.', { where, k, lo, hi, unit }));
     bad('E', 50000, 300000, 'MPa');
     bad('alpha', 5, 30, '10⁻⁶/°C');
     bad('S', 10, 800, 'MPa');
     if (table.some((r) => r.Sy != null)) bad('Sy', 50, 1500, 'MPa');
-    if (density < 2000 || density > 10000) warnings.push(`${where} : masse volumique ${density} kg/m³ — unité à vérifier.`);
-    if (table.some((r) => r.Sy == null) && table.some((r) => r.Sy != null)) warnings.push(`${where} : Sy donnée à certaines températures seulement (interpolée entre les valeurs données).`);
+    if (density < 2000 || density > 10000) warnings.push(t('{where} : masse volumique {density} kg/m³ — unité à vérifier.', { where, density }));
+    if (table.some((r) => r.Sy == null) && table.some((r) => r.Sy != null)) warnings.push(t('{where} : Sy donnée à certaines températures seulement (interpolée entre les valeurs données).', { where }));
     entries.push({
       key: `${g.repere}|${meta.source}|${meta.edition ?? ''}`,
       repere: g.repere,

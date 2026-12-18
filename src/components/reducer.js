@@ -1,3 +1,4 @@
+import { t } from '../i18n.js';
 // Réduction concentrique ou excentrique entre deux nœuds : cône dont les
 // extrémités ont les sections des tubes raccordés (De₁, e₁ côté « De », De₂, e₂
 // côté « À »). Modélisée par des sous-éléments de poutre droits de diamètre et
@@ -14,8 +15,8 @@
 // représenter, dans les composantes DX, DY, DZ (axe du tube : droite entre nœuds).
 
 export const REDUCER_TYPES = {
-  concentric: { label: 'Concentrique' },
-  eccentric: { label: 'Excentrique' },
+  concentric: { label: t('Concentrique') },
+  eccentric: { label: t('Excentrique') },
 };
 
 export const REDUCER_DIVISIONS = 6; // sous-éléments du cône
@@ -27,8 +28,8 @@ export const REDUCER_DIVISIONS = 6; // sous-éléments du cône
 // dépasse pas 0,1·t_n, même brute de soudage ; 1,8 pour une soudure brute si t_n ≤ 4,75 mm
 // ou δ/t_n > 0,1. Le choix reste à l'utilisateur (δ n'est pas connu du modèle).
 export const REDUCER_WELDS = {
-  aswelded: { label: 'brutes (i = 1,8)', i: 1.8 },
-  flush: { label: 'arasées (i = 1,0)', i: 1.0 },
+  aswelded: { label: t('brutes (i = 1,8)'), i: 1.8 },
+  flush: { label: t('arasées (i = 1,0)'), i: 1.0 },
 };
 
 /** Angle α du cône (°) : saisi, sinon déduit des diamètres et de la longueur. */
@@ -47,20 +48,20 @@ export function reducerSif({ alpha, D2, t2, D1, t1 }) {
 
 export const reducer = {
   id: 'reducer',
-  label: 'Réduction',
+  label: t('Réduction'),
   phase: 'line',
   fields: [
     { key: 'n1', label: 'De', type: 'node', width: 52 },
-    { key: 'n2', label: 'À', type: 'node', width: 52 },
+    { key: 'n2', label: t('À'), type: 'node', width: 52 },
     { key: 'dx', label: 'DX', unit: 'mm', type: 'number', width: 70 },
     { key: 'dy', label: 'DY', unit: 'mm', type: 'number', width: 70 },
     { key: 'dz', label: 'DZ', unit: 'mm', type: 'number', width: 70 },
-    { key: 'kind', label: 'Type', type: 'select', options: () => Object.keys(REDUCER_TYPES), optionLabel: (v) => REDUCER_TYPES[v]?.label ?? v, width: 110 },
-    { key: 'section', label: 'Section « De »', type: 'select', options: (m) => m.sections.map((s) => s.id), width: 100 },
-    { key: 'section2', label: 'Section « À »', type: 'select', options: (m) => m.sections.map((s) => s.id), width: 100 },
-    { key: 'weld', label: 'Soudures', type: 'select', options: () => Object.keys(REDUCER_WELDS), optionLabel: (v) => REDUCER_WELDS[v]?.label ?? v, width: 120, title: 'Soudures bout à bout aux extrémités : brutes de soudage (i = 1,8) ou arasées (i = 1,0). RCC-M, figure C 3680.1 : une soudure brute garde i = 1,0 si l’épaisseur dépasse 4,75 mm et si le défaut d’alignement ne dépasse pas 0,1 fois l’épaisseur ; choisir alors « arasées (i = 1,0) ».' },
-    { key: 'alpha', label: 'α', unit: '°', type: 'number', width: 52, placeholder: 'auto', title: 'Demi-angle du cône (génératrice inclinée pour une excentrique). Vide : déduit des diamètres et de la longueur.' },
-    { key: 'material', label: 'Matériau', type: 'select', options: (m) => m.materials.map((s) => s.id), width: 100 },
+    { key: 'kind', label: t('Type'), type: 'select', options: () => Object.keys(REDUCER_TYPES), optionLabel: (v) => REDUCER_TYPES[v]?.label ?? v, width: 110 },
+    { key: 'section', label: t('Section « De »'), type: 'select', options: (m) => m.sections.map((s) => s.id), width: 100 },
+    { key: 'section2', label: t('Section « À »'), type: 'select', options: (m) => m.sections.map((s) => s.id), width: 100 },
+    { key: 'weld', label: t('Soudures'), type: 'select', options: () => Object.keys(REDUCER_WELDS), optionLabel: (v) => REDUCER_WELDS[v]?.label ?? v, width: 120, title: t('Soudures bout à bout aux extrémités : brutes de soudage (i = 1,8) ou arasées (i = 1,0). RCC-M, figure C 3680.1 : une soudure brute garde i = 1,0 si l’épaisseur dépasse 4,75 mm et si le défaut d’alignement ne dépasse pas 0,1 fois l’épaisseur ; choisir alors « arasées (i = 1,0) ».') },
+    { key: 'alpha', label: 'α', unit: '°', type: 'number', width: 52, placeholder: 'auto', title: t('Demi-angle du cône (génératrice inclinée pour une excentrique). Vide : déduit des diamètres et de la longueur.') },
+    { key: 'material', label: t('Matériau'), type: 'select', options: (m) => m.materials.map((s) => s.id), width: 100 },
     { key: 'T1', label: 'T', unit: '°C', type: 'number', width: 58 },
     { key: 'P1', label: 'P', unit: 'MPa', type: 'number', width: 58 },
   ],
@@ -79,18 +80,18 @@ export const reducer = {
     const pb = ctx.coord(b);
     const s1 = ctx.section(comp.section);
     const s2 = ctx.section(comp.section2 || comp.section);
-    const name = `Réduction ${a}-${b}`;
+    const name = t('Réduction {a}-{b}', { a, b });
     if (!s1 || !s2) {
-      ctx.error(`${name} : section « ${!s1 ? comp.section : comp.section2} » introuvable.`);
+      ctx.error(t('{name} : section « {x} » introuvable.', { name, x: !s1 ? comp.section : comp.section2 }));
       return;
     }
     const L = Math.hypot(pb[0] - pa[0], pb[1] - pa[1], pb[2] - pa[2]);
     const [big, small] = +s1.od >= +s2.od ? [s1, s2] : [s2, s1];
     const alpha = reducerAngle({ type: comp.kind, alpha: comp.alpha }, +big.od, +small.od, L);
     const { i, ok } = reducerSif({ alpha, D1: +big.od, t1: +big.t, D2: +small.od, t2: +small.t });
-    if (comp.kind === 'eccentric') ctx.warn(`${name} : réduction excentrique non couverte par le tableau des indices du RCC-M (C 3680) (réductions concentriques ASME B16.9 / MSS SP 43) ; formule de la concentrique appliquée avec l'angle de la génératrice inclinée.`);
-    if (!ok) ctx.warn(`${name} : hors du domaine de la formule du RCC-M (α ≤ 60°, D/t ≤ 100) : i = 2,0.`);
-    if (+s1.od === +s2.od) ctx.warn(`${name} : sections de même diamètre.`);
+    if (comp.kind === 'eccentric') ctx.warn(t('{name} : réduction excentrique non couverte par le tableau des indices du RCC-M (C 3680) (réductions concentriques ASME B16.9 / MSS SP 43) ; formule de la concentrique appliquée avec l\'angle de la génératrice inclinée.', { name }));
+    if (!ok) ctx.warn(t('{name} : hors du domaine de la formule du RCC-M (α ≤ 60°, D/t ≤ 100) : i = 2,0.', { name }));
+    if (+s1.od === +s2.od) ctx.warn(t('{name} : sections de même diamètre.', { name }));
     const T = +comp.T1 || 0;
     const P = +comp.P1 || 0;
     ctx.addSegment({
