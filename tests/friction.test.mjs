@@ -2,7 +2,8 @@
 // Contrôles : solutions analytiques sur une console d'Euler-Bernoulli (glissement,
 // adhérence, direction de la force, appui décollé, appui guidé, jeu), invariants de
 // la loi de frottement et équilibre sur des modèles complets, identité avec le
-// calcul sans frottement quand μ est nul, échecs explicites.
+// calcul sans frottement quand μ est nul, échecs explicites ; cas Code_Aster SSND116 (jeu et frottement
+// de Coulomb sur un appui en parallèle d'un ressort, solution analytique).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyModel, ensureIds, normalizeModel } from '../src/core/model.js';
@@ -426,4 +427,52 @@ test('exemple non linéaire (docs/validation) : état des contacts, frottement e
   assert.deepEqual(r.modal.modes.map((m) => m.freq), plain.modal.modes.map((m) => m.freq));
   assert.deepEqual([cold.iterations, service.iterations], [2, 3]);
   checkStates(r, 'exemple non linéaire');
+});
+
+test('SSND116 (Code_Aster V6.08.116, modélisation A) — appui à jeu frottant en parallèle d’un ressort : solution analytique', () => {
+  // Document : ressort K_el = 1 en X et Y, en parallèle d'un contact de raideur normale K_n = 1 au-delà
+  // d'un jeu de 0,5 (côté −X), raideur tangentielle k_t = 0,5, μ = 0,5 ; Z bloqué ; F_X = −1 puis F_Y = 2.
+  // La raideur d'adhérence du frottement est celle du solveur (FRICTION.kMax, inchangée) : l'unité de
+  // raideur et d'effort est donc S = 2·kMax N/mm, pour que k_t/K_el = 0,5 ; les déplacements sont en mm.
+  // Le tube (DN50 vertical de 10 m, encastré en pied) ajoute une raideur de 0,2 N/mm, négligeable.
+  const S = 2 * FRICTION.kMax;
+  const m = emptyModel();
+  m.settings.shear = false;
+  m.materials = [{ id: 'M', name: 'test', density: 7850, nu: 0.3, table: [{ T: 20, E, alpha: 12, S: 100, Sy: 200 }, { T: 400, E, alpha: 12, S: 100, Sy: 200 }] }];
+  m.sections = [{ id: 'S', od: 60.3, t: 3.91, millTol: 0, corrosion: 0, fluidDensity: 0, insulThk: 0, insulDensity: 0 }];
+  m.loadCases = [];
+  m.components.push({ type: 'pipe', n1: '10', n2: '20', dx: 0, dy: 0, dz: 10000, section: 'S', material: 'M', T1: 20, P1: 0 });
+  m.components.push(
+    sup('10', 'anchor'),
+    sup('20', 'custom', { dofs: 'DX DY', stiffness: String(S), label: 'ressort' }),
+    sup('20', 'custom', { dofs: 'DZ', label: 'Z' }),
+    sup('20', 'custom', { dofs: 'DX', stiffness: String(S), gap: '0.5/-', friction: 0.5, label: 'choc' }),
+  );
+  const mesh = buildMesh(normalizeModel(ensureIds(m)));
+  const { contacts, baseSprings } = buildContacts(mesh);
+  assert.deepEqual(contacts.map((c) => [c.kind, c.d1, c.d2, c.mu]), [['gap', -0.5, Infinity, 0.5]]);
+  const i = mesh.nodeIndex.get('20') * 6;
+  const state = (fx, fy) => {
+    const F = new Float64Array(mesh.nodes.length * 6);
+    [F[i], F[i + 1]] = [fx * S, fy * S];
+    return solveContactState({ mesh, shear: false, loads: { F, elemEq: null }, contacts, baseSprings });
+  };
+  // tableau 2.1.1-a : u_x = F_x/K_el tant que le jeu est ouvert, puis (F_x − K_n·DIST₁)/(K_el + K_n)
+  near(state(-0.5, 0).u[i], -0.5, 1e-6, 'u_x à t = 0,5 (jeu juste fermé)');
+  const closed = state(-1, 0);
+  near(closed.u[i], -0.75, 1e-6, 'u_x à t = 1');
+  assert.equal(closed.states[0].status, 'closedMinus');
+  // tableau 2.1.1-b, chargement croissant : adhérence à t = 1,05 (F_Y = 0,2), glissement à t = 1,5 (F_Y = 2),
+  // limite μ·K_n·0,25 = 0,125
+  const stick = state(-1, 0.2);
+  near(stick.u[i + 1], 0.1333333, 1e-6, 'u_y à t = 1,05 (adhérence)');
+  near(stick.u[i], -0.75, 1e-6, 'u_x inchangé par le frottement');
+  assert.equal(stick.friction[0].slip, false);
+  near(stick.friction[0].limit, 0.125 * S, 1e-6, 'limite de frottement μ·R');
+  const slide = state(-1, 2);
+  near(slide.u[i + 1], 1.875, 1e-6, 'u_y à t = 1,5 (glissement)');
+  assert.equal(slide.friction[0].slip, true);
+  near(slide.friction[0].force, 0.125 * S, 1e-6, 'force de frottement à la limite');
+  // Les instants de décharge du document (t = 1,55 et 2) ne sont pas repris : ils dépendent du glissement
+  // déjà fait, alors que le solveur statique calcule chaque état depuis la position de montage.
 });

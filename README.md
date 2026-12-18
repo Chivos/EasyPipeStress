@@ -141,22 +141,23 @@ Hovgaard problem (Code_Aster SSLL101 and SDLX02), NUREG/CR-1677 problems 1, 2
 and 5, NUREG/CR-6645 BM3 line, ASME B31.3 Appendix S example 2, thin elbow
 modes (SDLL14).
 
-`npm test` runs 223 automated tests:
+`npm test` runs 225 automated tests:
 
 - **Linear solver** against analytical solutions (cantilever, restrained
   thermal force, free expansion, natural frequencies, flat-spectrum
   oscillator, missing mass, CQC coefficients, bend factors), the Code_Aster
   straight pipe case SSLL106 (end loads, gravity, free expansion, natural
   frequencies) and the published benchmarks above.
-- **Nonlinear static solver** against analytical contact and friction solutions;
+- **Nonlinear static solver** against analytical contact and friction solutions,
+  including the Code_Aster case SSND116 (gapped support with Coulomb friction);
   three cases with gaps, lift-off and friction were also compared, value by
   value, with an established commercial piping program (same contact states;
   displacements and support loads within a few tenths of a percent once the
   mass discretisation is the same; datasets and comparisons in
   [docs/validation](docs/validation/README.md)).
-- **Time-history solver** against three Code_Aster validation cases solved by
-  modal recombination with impacts (SDND101 0.01 %, SDND102 0.8 %, SDNL111
-  0.4 %), the impacted beam of Salmon, Verma and Youtsos (1985), the
+- **Time-history solver** against four Code_Aster validation cases solved by
+  modal recombination with impacts (SDND101 0.01 %, SDND102 0.8 %, SDND121
+  70 impacts in 4 s, SDNL111 0.4 %), the impacted beam of Salmon, Verma and Youtsos (1985), the
   pseudo-force cantilever benchmark (BNL-66292) and a static beam-contact
   solution (Bosten et al., 2023); on a linear model, it is cross-checked
   against the spectral solution.
@@ -359,7 +360,7 @@ auto-bloquants) et cas de validation publiés : problème de Hovgaard
 du NUREG/CR-6645, exemple 2 de l'annexe S de l'ASME B31.3, modes d'un coude
 mince (SDLL14).
 
-`npm test` exécute 223 tests automatiques :
+`npm test` exécute 225 tests automatiques :
 
 - **Solveur linéaire** : solutions analytiques (console, effort thermique
   bridé, dilatation libre, fréquences propres, oscillateur sous spectre plat,
@@ -367,14 +368,15 @@ mince (SDLL14).
   SSLL106 de Code_Aster (efforts en bout, pesanteur, dilatation libre,
   fréquences propres) et cas publiés ci-dessus.
 - **Solveur non linéaire statique** : solutions analytiques de contact et de
-  frottement ; trois cas à jeux, décollement et frottement ont aussi été
+  frottement, dont le cas SSND116 de Code_Aster (appui à jeu avec frottement de
+  Coulomb) ; trois cas à jeux, décollement et frottement ont aussi été
   comparés, valeur par valeur, à un logiciel de calcul de tuyauteries établi
   (mêmes états de contact ; déplacements et efforts sur supports à quelques
   dixièmes de pour-cent à discrétisation des masses égale ; jeux de données et
   comparaisons dans [docs/validation](docs/validation/README.md)).
-- **Solveur temporel** : trois cas de validation de Code_Aster résolus par
-  recombinaison modale avec chocs (SDND101 0,01 %, SDND102 0,8 %, SDNL111
-  0,4 %), poutre heurtant un appui de Salmon, Verma et Youtsos (1985), console
+- **Solveur temporel** : quatre cas de validation de Code_Aster résolus par
+  recombinaison modale avec chocs (SDND101 0,01 %, SDND102 0,8 %, SDND121
+  70 chocs en 4 s, SDNL111 0,4 %), poutre heurtant un appui de Salmon, Verma et Youtsos (1985), console
   à butées de la méthode des pseudo-forces (BNL-66292) et solution statique de
   contact de poutre (Bosten et al., 2023) ; sur un modèle linéaire, recoupement
   avec le calcul spectral.

@@ -886,7 +886,13 @@ insuffisant. Aucune des trois n'est rigoureuse.
   glissent suivant l'axe, chacun de μ fois sa réaction, support rigide ou
   souple), guide à jeu, appui bilatéral, glissement d'un contact quand d'autres contacts
   du nœud agissent. Support combiné ou deux supports au même nœud
-  (`tests/support-groups.test.mjs`) : même calcul, avec ou sans jeu. Sur les modèles complets : loi
+  (`tests/support-groups.test.mjs`) : même calcul, avec ou sans jeu. Cas de
+  validation de Code_Aster SSND116, modélisation A (V6.08.116) : appui à jeu
+  frottant en parallèle d'un ressort, effort normal puis tangent croissant ;
+  fermeture du jeu, adhérence puis glissement à la solution analytique
+  (1e-6). Les deux instants de décharge du document ne sont pas repris : ils
+  dépendent du glissement déjà fait, alors que chaque état est calculé depuis
+  la position de montage. Sur les modèles complets : loi
   de frottement et équilibre contrôlés pour tous les exemples avec μ de 0,05 à
   1,5 ; résultats inchangés quand μ est nul ou absent.
 - Robustesse : le frottement a été éprouvé sur 3 200 lignes tirées au hasard
@@ -1413,13 +1419,15 @@ Tests automatiques (`tests/transient.test.mjs`) :
 - appui simple qui reste en contact : réponse égale à celle du même tuyau tenu
   dans les deux sens (0,2 %) ; séisme fort : décollement et retombée ;
 - coefficients de niveau : proportionnalité sans contact, recalcul avec ;
-- cœur du solveur sur trois cas de validation de Code_Aster résolus par
+- cœur du solveur sur quatre cas de validation de Code_Aster résolus par
   recombinaison modale avec chocs (`tests/aster.test.mjs`) : masse-ressort
   lancée contre une butée (SDND101, effort de choc analytique à 0,01 %),
   masse-ressort à jeu sous accélération d'appui sinusoïdale (SDND102, huit
-  déplacements tabulés à 0,8 %), barre libre lancée contre une barre
-  encastrée (SDNL111, solution exacte des ondes à 0,4 % du plus grand
-  déplacement) ;
+  déplacements tabulés à 0,8 %), masse-ressort à butée raide sous effort
+  sinusoïdal (SDND121, 70 chocs en 4 s : instants du premier et du dernier
+  choc à 3·10⁻⁶ s au pas du document, bilan d'énergie à 0,002 J), barre libre
+  lancée contre une barre encastrée (SDNL111, solution exacte des ondes à
+  0,4 % du plus grand déplacement) ;
 - base réduite et contacts sur deux références publiées, rejouées sur des
   modèles de poutres (`tests/contact-references.test.mjs`) : poutre encastrée
   heurtant un appui élastique à mi-portée (Salmon, Verma et Youtsos 1985 :
