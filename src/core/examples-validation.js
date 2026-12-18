@@ -3,6 +3,7 @@
 // vérifiées par tests/reference.test.mjs.
 
 import { emptyModel, ensureIds } from './model.js';
+import { t, decimals } from '../i18n.js';
 
 const IN = 25.4; // mm par pouce
 const PSI = 6.894757e-3; // MPa par psi
@@ -29,14 +30,11 @@ const nureg1677Spectrum = () => NUREG1677_SPECTRUM.map(([T, a]) => [Math.round(1
  */
 export function nureg1677p1() {
   const m = emptyModel();
-  m.meta.title = 'NUREG/CR-1677 vol. 1, problème 1 – Hovgaard à masses concentrées';
-  m.meta.notes =
-    'Benchmark NRC (BNL, 1980). Nœuds 3, 4, 5 = C1A, C1M, C1B ; nœuds 7, 8, 9 = C2A, C2M, C2B. Tube sans masse, 9 masses ponctuelles ; spectre tabulé en période (interpolation linéaire en période), ' +
-    'facteurs X = 1, Y = 0,667, Z = 1 ; 5 modes, SRSS, sans masse manquante. Références : fréquences 28,53 / 55,77 / 81,50 / 141,7 / 162,8 Hz ; ' +
-    'déplacements UX(5) = 0,1994 mm, UY(7) = 0,0634 mm, UZ(4) = 0,4432 mm. La vérification RCC-M n’a pas de sens ici (contrainte admissible fictive).';
+  m.meta.title = t('NUREG/CR-1677 vol. 1, problème 1 – Hovgaard à masses concentrées');
+  m.meta.notes = t('Benchmark NRC (BNL, 1980). Nœuds 3, 4, 5 = C1A, C1M, C1B ; nœuds 7, 8, 9 = C2A, C2M, C2B. Tube sans masse, 9 masses ponctuelles ; spectre tabulé en période (interpolation linéaire en période), facteurs X = 1, Y = 0,667, Z = 1 ; 5 modes, SRSS, sans masse manquante. Références : fréquences 28,53 / 55,77 / 81,50 / 141,7 / 162,8 Hz ; déplacements UX(5) = 0,1994 mm, UY(7) = 0,0634 mm, UZ(4) = 0,4432 mm. La vérification RCC-M n’a pas de sens ici (contrainte admissible fictive).');
   m.settings = { ...m.settings, vertical: 'Y', meshMaxLength: 5000, bendDivisionAngle: 2.25 };
-  m.materials = [material('NRC1', 'Matériau du problème 1 (E = 24·10⁶ psi, sans masse)', 24e6 * PSI, 0)];
-  m.sections = [section('P1', 'Tube 7,288" × 0,241"', 7.288 * IN, 0.241 * IN)];
+  m.materials = [material('NRC1', t('Matériau du problème 1 (E = 24·10⁶ psi, sans masse)'), 24e6 * PSI, 0)];
+  m.sections = [section('P1', t('Tube 7,288" × 0,241"'), 7.288 * IN, 0.241 * IN)];
   const p = pipe({ section: 'P1', material: 'NRC1', T1: 20, P1: 0 });
   m.components.push(p('1', '2', [0, 54.45, 0]), p('2', 'C1', [0, 90.75, 0]), p('C1', '6', [54.15, 0, 0]), p('6', 'C2', [54.15, 0, 0]), p('C2', '10', [0, 0, 56.8]), p('10', '11', [0, 0, 20.5]));
   for (const node of ['C1', 'C2']) m.components.push({ type: 'bend', node, radiusType: '', radius: 36.3 * IN, t: '', divisions: '' });
@@ -48,7 +46,7 @@ export function nureg1677p1() {
     {
       id: 'S1',
       type: 'seismic',
-      label: 'Séisme (NUREG/CR-1677)',
+      label: t('Séisme (NUREG/CR-1677)'),
       enabled: true,
       method: 'spectral',
       dampingLaw: 'constant',
@@ -85,15 +83,11 @@ export function nureg1677p1() {
  */
 export function nureg1677p2() {
   const m = emptyModel();
-  m.meta.title = 'NUREG/CR-1677 vol. 1, problème 2 – structure à quatre pieds';
-  m.meta.notes =
-    'Benchmark NRC (BNL, 1980), dit « coffee table ». Cadre de 27,25 × 17,25 in sur quatre pieds de 98,625 in encastrés, tube 2,375 × 0,154 in sans masse, 14 masses ponctuelles ; ' +
-    'spectre du problème 1 (interpolation linéaire en période), facteurs X = 1, Y = 0,667, Z = 1 ; 5 modes, SRSS, sans masse manquante. Références : fréquences 8,712 / 8,806 / 17,508 / 40,367 / 41,626 Hz ; ' +
-    'déplacements du nœud 1 : 5,84 et 5,72 mm suivant X et Z ; du nœud 7 : 11,71 et 11,33 mm. Le rapport regroupe les modes voisins (somme en valeur absolue) : sa composante verticale est plus grande que celle de la SRSS. ' +
-    'La vérification RCC-M n’a pas de sens ici (contrainte admissible fictive).';
+  m.meta.title = t('NUREG/CR-1677 vol. 1, problème 2 – structure à quatre pieds');
+  m.meta.notes = t('Benchmark NRC (BNL, 1980), dit « coffee table ». Cadre de 27,25 × 17,25 in sur quatre pieds de 98,625 in encastrés, tube 2,375 × 0,154 in sans masse, 14 masses ponctuelles ; spectre du problème 1 (interpolation linéaire en période), facteurs X = 1, Y = 0,667, Z = 1 ; 5 modes, SRSS, sans masse manquante. Références : fréquences 8,712 / 8,806 / 17,508 / 40,367 / 41,626 Hz ; déplacements du nœud 1 : 5,84 et 5,72 mm suivant X et Z ; du nœud 7 : 11,71 et 11,33 mm. Le rapport regroupe les modes voisins (somme en valeur absolue) : sa composante verticale est plus grande que celle de la SRSS. La vérification RCC-M n’a pas de sens ici (contrainte admissible fictive).');
   m.settings = { ...m.settings, vertical: 'Y', meshMaxLength: 5000 };
-  m.materials = [material('NRC2', 'Matériau du problème 2 (E = 27,9·10⁶ psi, sans masse)', 27.9e6 * PSI, 0)];
-  m.sections = [section('P2', 'Tube 2,375" × 0,154"', 2.375 * IN, 0.154 * IN)];
+  m.materials = [material('NRC2', t('Matériau du problème 2 (E = 27,9·10⁶ psi, sans masse)'), 27.9e6 * PSI, 0)];
+  m.sections = [section('P2', t('Tube 2,375" × 0,154"'), 2.375 * IN, 0.154 * IN)];
   const p = pipe({ section: 'P2', material: 'NRC2', T1: 20, P1: 0 });
   // cotes (in) : X suivant le grand côté du cadre, Z suivant le petit, Y vertical
   const X = [0, 8.625, 18.625, 27.25];
@@ -124,7 +118,7 @@ export function nureg1677p2() {
     {
       id: 'S1',
       type: 'seismic',
-      label: 'Séisme (NUREG/CR-1677)',
+      label: t('Séisme (NUREG/CR-1677)'),
       enabled: true,
       method: 'spectral',
       dampingLaw: 'constant',
@@ -165,23 +159,19 @@ export function nureg1677p2() {
  */
 export function nureg1677p5() {
   const m = emptyModel();
-  m.meta.title = 'NUREG/CR-1677 vol. 1, problème 5 – ligne à deux robinets';
-  m.meta.notes =
-    'Benchmark NRC (BNL, 1980), tiré d’une ligne réelle. Tube 14" × 0,438" puis 12,75" × 1,312", dix coudes, deux robinets (tubes épais à module triplé) avec leur tige, ancrages aux nœuds 1 et 33, ' +
-    'appuis raides aux nœuds 7 (Y) et 18 (Y, Z), ressorts verticaux aux nœuds 13, 25 et 31 ; tube sans masse, 14 masses ponctuelles. Spectre du problème (interpolation linéaire en période), facteurs X = 1, Y = 0,667, Z = 1 ; 11 modes, SRSS, sans masse manquante. ' +
-    'Références : fréquences 4,04 / 4,26 / 9,12 / 11,12 / 17,11 / 18,17 / 22,58 / 27,19 / 28,01 / 37,98 / 40,97 Hz ; déplacements des nœuds 8 (B7B), 15 et 23. Nœuds des coudes : 4 = B4A, 5 = B4B, 7 = B6B, etc. ' +
-    'La vérification RCC-M n’a pas de sens ici (contrainte admissible fictive).';
+  m.meta.title = t('NUREG/CR-1677 vol. 1, problème 5 – ligne à deux robinets');
+  m.meta.notes = t('Benchmark NRC (BNL, 1980), tiré d’une ligne réelle. Tube 14" × 0,438" puis 12,75" × 1,312", dix coudes, deux robinets (tubes épais à module triplé) avec leur tige, ancrages aux nœuds 1 et 33, appuis raides aux nœuds 7 (Y) et 18 (Y, Z), ressorts verticaux aux nœuds 13, 25 et 31 ; tube sans masse, 14 masses ponctuelles. Spectre du problème (interpolation linéaire en période), facteurs X = 1, Y = 0,667, Z = 1 ; 11 modes, SRSS, sans masse manquante. Références : fréquences 4,04 / 4,26 / 9,12 / 11,12 / 17,11 / 18,17 / 22,58 / 27,19 / 28,01 / 37,98 / 40,97 Hz ; déplacements des nœuds 8 (B7B), 15 et 23. Nœuds des coudes : 4 = B4A, 5 = B4B, 7 = B6B, etc. La vérification RCC-M n’a pas de sens ici (contrainte admissible fictive).');
   m.settings = { ...m.settings, vertical: 'Y', meshMaxLength: 5000, bendDivisionAngle: 5 };
   m.materials = [
-    material('NRC5A', 'Ligne de 14" (E = 26,2·10⁶ psi, sans masse)', 26.2e6 * PSI, 0),
-    material('NRC5B', 'Tube épais de 12,75" et tiges (E = 25,2·10⁶ psi, sans masse)', 25.2e6 * PSI, 0),
-    material('NRC5V', 'Corps de robinet (module triplé : 78,6·10⁶ psi, sans masse)', 78.6e6 * PSI, 0),
+    material('NRC5A', t('Ligne de 14" (E = 26,2·10⁶ psi, sans masse)'), 26.2e6 * PSI, 0),
+    material('NRC5B', t('Tube épais de 12,75" et tiges (E = 25,2·10⁶ psi, sans masse)'), 25.2e6 * PSI, 0),
+    material('NRC5V', t('Corps de robinet (module triplé : 78,6·10⁶ psi, sans masse)'), 78.6e6 * PSI, 0),
   ];
   m.sections = [
-    section('T14', 'Tube 14" × 0,438"', 14 * IN, 0.438 * IN),
-    section('T12', 'Tube 12,75" × 0,375"', 12.75 * IN, 0.375 * IN),
-    section('T12E', 'Tube 12,75" × 1,312"', 12.75 * IN, 1.312 * IN),
-    section('TIGE', 'Tige de robinet 12,75" × 2"', 12.75 * IN, 2 * IN),
+    section('T14', t('Tube 14" × 0,438"'), 14 * IN, 0.438 * IN),
+    section('T12', t('Tube 12,75" × 0,375"'), 12.75 * IN, 0.375 * IN),
+    section('T12E', t('Tube 12,75" × 1,312"'), 12.75 * IN, 1.312 * IN),
+    section('TIGE', t('Tige de robinet 12,75" × 2"'), 12.75 * IN, 2 * IN),
   ];
   // coordonnées (in) des nœuds et des sommets de coudes (B…)
   const P = {
@@ -224,7 +214,7 @@ export function nureg1677p5() {
     {
       id: 'S1',
       type: 'seismic',
-      label: 'Séisme (NUREG/CR-1677)',
+      label: t('Séisme (NUREG/CR-1677)'),
       enabled: true,
       method: 'spectral',
       dampingLaw: 'constant',
@@ -256,16 +246,13 @@ export function nureg1677p5() {
  */
 export function bm3({ density3 = 1.2908e-3 } = {}) {
   const m = emptyModel();
-  m.meta.title = 'NUREG/CR-6645 – ligne BM3 (spectral, masse manquante)';
-  m.meta.notes =
-    'Benchmark NRC (BNL, 1999 ; Code_Aster SDLL149 ; ANSYS VM-NR6645). Coude Bn : nœuds n = BnA et n+1 = BnB. Masses volumiques équivalentes (tube plein), masses concentrées aux nœuds du rapport. ' +
-    'Spectre à 1 % suivant X, 14 modes, SRSS + masse manquante. Références : fréquences 2,91 / 4,39 / 5,52 / 5,70 / 6,98 / 7,34 / 7,88 / 10,30 / 11,06 / 11,23 / 11,50 / 12,43 / 13,88 / 16,12 Hz. ' +
-    'La vérification RCC-M n’a pas de sens ici (contrainte admissible fictive).';
+  m.meta.title = t('NUREG/CR-6645 – ligne BM3 (spectral, masse manquante)');
+  m.meta.notes = t('Benchmark NRC (BNL, 1999 ; Code_Aster SDLL149 ; ANSYS VM-NR6645). Coude Bn : nœuds n = BnA et n+1 = BnB. Masses volumiques équivalentes (tube plein), masses concentrées aux nœuds du rapport. Spectre à 1 % suivant X, 14 modes, SRSS + masse manquante. Références : fréquences 2,91 / 4,39 / 5,52 / 5,70 / 6,98 / 7,34 / 7,88 / 10,30 / 11,06 / 11,23 / 11,50 / 12,43 / 13,88 / 16,12 Hz. La vérification RCC-M n’a pas de sens ici (contrainte admissible fictive).');
   m.settings = { ...m.settings, vertical: 'Z', meshMaxLength: 50000, bendDivisionAngle: 15 };
   const E = 2.9e7 * PSI;
   const rho = (v) => Math.round(v * (SLINCH / (IN / 1000) ** 3) * 10) / 10; // lb·s²/in⁴ → kg/m³
-  m.materials = [material('M1', 'BM3 – section 1 (masse volumique équivalente)', E, rho(1.043e-3)), material('M2', 'BM3 – section 2', E, rho(1.107e-3)), material('M3', 'BM3 – section 3', E, rho(density3))];
-  m.sections = [section('S1', 'Tube 3,5" × 0,216"', 3.5 * IN, 0.216 * IN), section('S2', 'Tube 4,5" × 0,237"', 4.5 * IN, 0.237 * IN), section('S3', 'Tube 8,625" × 0,322"', 8.625 * IN, 0.322 * IN)];
+  m.materials = [material('M1', t('BM3 – section 1 (masse volumique équivalente)'), E, rho(1.043e-3)), material('M2', t('BM3 – section 2'), E, rho(1.107e-3)), material('M3', t('BM3 – section 3'), E, rho(density3))];
+  m.sections = [section('S1', t('Tube 3,5" × 0,216"'), 3.5 * IN, 0.216 * IN), section('S2', t('Tube 4,5" × 0,237"'), 4.5 * IN, 0.237 * IN), section('S3', t('Tube 8,625" × 0,322"'), 8.625 * IN, 0.322 * IN)];
   const p1 = pipe({ section: 'S1', material: 'M1', T1: 20, P1: 0 });
   const p2 = pipe({ section: 'S2', material: 'M2', T1: 20, P1: 0 });
   const p3 = pipe({ section: 'S3', material: 'M3', T1: 20, P1: 0 });
@@ -328,7 +315,7 @@ export function bm3({ density3 = 1.2908e-3 } = {}) {
     {
       id: 'S1',
       type: 'seismic',
-      label: 'Séisme X (BM3)',
+      label: t('Séisme X (BM3)'),
       enabled: true,
       method: 'spectral',
       dampingLaw: 'constant',
@@ -357,14 +344,11 @@ export function bm3({ density3 = 1.2908e-3 } = {}) {
  */
 export function sdll14({ l = 2000 } = {}) {
   const m = emptyModel();
-  m.meta.title = 'SDLL14 – modes de vibration d’un coude mince (VPCS)';
-  m.meta.notes =
-    'Cas du guide de validation AFNOR/SFM (VPCS), repris par Code_Aster V2.02.014. Coude R = 1 m entre A (= VA) et B (= VB), bras de 2 m, encastrements en C et D, appuis transverses en A et B. ' +
-    'Fréquences de référence : 17,9 / 24,8 / 25,3 / 27,0 Hz (AFNOR) ; PIPESTRESS : 17,64 / 24,39 / 24,89 / 26,63 Hz ; Code_Aster (poutres) : 17,73 / 24,71 / 25,24 / 27,07 Hz. ' +
-    'Le spectre n’est là que pour déclencher l’analyse modale (onglet Résultats, modes propres).';
+  m.meta.title = t('SDLL14 – modes de vibration d’un coude mince (VPCS)');
+  m.meta.notes = t('Cas du guide de validation AFNOR/SFM (VPCS), repris par Code_Aster V2.02.014. Coude R = 1 m entre A (= VA) et B (= VB), bras de 2 m, encastrements en C et D, appuis transverses en A et B. Fréquences de référence : 17,9 / 24,8 / 25,3 / 27,0 Hz (AFNOR) ; PIPESTRESS : 17,64 / 24,39 / 24,89 / 26,63 Hz ; Code_Aster (poutres) : 17,73 / 24,71 / 25,24 / 27,07 Hz. Le spectre n’est là que pour déclencher l’analyse modale (onglet Résultats, modes propres).');
   m.settings = { ...m.settings, vertical: 'Z', meshMaxLength: 100, bendDivisionAngle: 3 };
-  m.materials = [material('ACIER', 'Acier (E = 210 000 MPa, ρ = 7800 kg/m³)', 210000, 7800)];
-  m.sections = [section('T20', 'Tube 20 × 2', 20, 2)];
+  m.materials = [material('ACIER', t('Acier (E = 210 000 MPa, ρ = 7800 kg/m³)'), 210000, 7800)];
+  m.sections = [section('T20', t('Tube 20 × 2'), 20, 2)];
   const base = { section: 'T20', material: 'ACIER', T1: 20, P1: 0 };
   m.components.push({ type: 'pipe', n1: 'C', n2: 'V', dx: l + 1000, dy: 0, dz: 0, ...base }, { type: 'pipe', n1: 'V', n2: 'D', dx: 0, dy: -(l + 1000), dz: 0, ...base });
   m.components.push({ type: 'bend', node: 'V', radiusType: '', radius: 1000, t: '', divisions: '' });
@@ -379,7 +363,7 @@ export function sdll14({ l = 2000 } = {}) {
     {
       id: 'S1',
       type: 'seismic',
-      label: 'Analyse modale (spectre unité)',
+      label: t('Analyse modale (spectre unité)'),
       enabled: true,
       method: 'spectral',
       dampingLaw: 'constant',
@@ -409,12 +393,10 @@ export function sdll14({ l = 2000 } = {}) {
 export function b313AppendixS({ example = 2 } = {}) {
   const lift = example === 2;
   const m = emptyModel();
-  m.meta.title = lift ? 'Validation – ASME B31.3, annexe S, exemple 2 (appui qui décolle)' : 'Validation – ASME B31.3, annexe S, exemple 1';
-  m.meta.notes =
-    'ASTM A106 Gr. B, DN400 × 9,53 mm, calorifuge 127 mm, eau ; ' +
-    (lift
-      ? 'cas de service 1 : 288 °C, 3 795 kPa. L’appui du nœud 50 décolle en service : la contrainte S_L est vérifiée aussi appui retiré (condition 3 du tableau S302.6.2.1), où elle dépasse S_h au nœud 20.'
-      : '260 °C, 3 450 kPa.');
+  m.meta.title = lift ? t('Validation – ASME B31.3, annexe S, exemple 2 (appui qui décolle)') : t('Validation – ASME B31.3, annexe S, exemple 1');
+  m.meta.notes = lift
+    ? t('ASTM A106 Gr. B, DN400 × 9,53 mm, calorifuge 127 mm, eau ; cas de service 1 : 288 °C, 3 795 kPa. L’appui du nœud 50 décolle en service : la contrainte S_L est vérifiée aussi appui retiré (condition 3 du tableau S302.6.2.1), où elle dépasse S_h au nœud 20.')
+    : t('ASTM A106 Gr. B, DN400 × 9,53 mm, calorifuge 127 mm, eau ; 260 °C, 3 450 kPa.');
   Object.assign(m.settings, { vertical: 'Y', tRef: 20, thermalModulus: 'cold', allowances: true, bendInnerPoints: true, solver: lift ? 'nonlinear' : 'linear' });
   m.code = { id: 'b31-3', params: { pressureCorrection: true, cycles: 7000 } };
   // dilatation totale depuis 21 °C (tableau C-1, acier au carbone) : 3,62 in/100 ft à 500 °F et
@@ -434,7 +416,7 @@ export function b313AppendixS({ example = 2 } = {}) {
       ],
     },
   ];
-  m.sections = [{ id: 'DN400', name: 'DN400 (NPS 16) Sch 30 (406,4 × 9,53)', od: 406.4, t: 9.53, millTol: 12.5, corrosion: 1.59, fluidDensity: 1000, insulThk: 127, insulDensity: 176 }];
+  m.sections = [{ id: 'DN400', name: t('DN400 (NPS 16) Sch 30 (406,4 × 9,53)'), od: 406.4, t: 9.53, millTol: 12.5, corrosion: 1.59, fluidDensity: 1000, insulThk: 127, insulDensity: 176 }];
   const cond = { section: 'DN400', material: 'A106B', T1: lift ? 288 : 260, P1: lift ? 3.795 : 3.45 };
   const half = [
     ['10', '15', 6100, 0],
@@ -455,14 +437,14 @@ export function b313AppendixS({ example = 2 } = {}) {
   ];
   for (const [n1, n2, dx, dy] of lift ? [...half, ...mirror] : half) m.components.push({ type: 'pipe', n1, n2, dx, dy, dz: 0, ...cond });
   for (const node of lift ? ['30', '40', '140', '130'] : ['30', '40']) m.components.push({ type: 'bend', node, radiusType: '', radius: 609.6, t: '', divisions: '' });
-  m.components.push({ type: 'support', node: '10', kind: 'anchor', label: 'Ancrage 10' });
+  m.components.push({ type: 'support', node: '10', kind: 'anchor', label: t('Ancrage 10') });
   m.components.push({ type: 'support', node: '20', kind: 'clamp', label: 'Y 20' });
   if (lift) {
     m.components.push({ type: 'support', node: '50', kind: 'rest', label: 'Y+ 50' });
     m.components.push({ type: 'support', node: '120', kind: 'clamp', label: 'Y 120' });
-    m.components.push({ type: 'support', node: '110', kind: 'anchor', label: 'Ancrage 110' });
+    m.components.push({ type: 'support', node: '110', kind: 'anchor', label: t('Ancrage 110') });
   } else {
-    m.components.push({ type: 'support', node: '50', kind: 'anchor', label: 'Ancrage 50' });
+    m.components.push({ type: 'support', node: '50', kind: 'anchor', label: t('Ancrage 50') });
   }
   m.loadCases = m.loadCases.filter((c) => c.type !== 'seismic');
   return ensureIds(m);

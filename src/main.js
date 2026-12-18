@@ -581,6 +581,8 @@ function initLang() {
 
 function init() {
   initLang();
+  // modèle de départ construit dans la langue choisie (exemple par défaut à la première visite)
+  state.model = loadInitialModel();
   viewer = new Viewer($('#view'), { onPick: (label) => app.select(label) });
   $('#btn-new').addEventListener('click', () => {
     if (!confirm(t('Créer une nouvelle étude vide ? Le modèle courant sera remplacé (pensez à l’enregistrer).'))) return;

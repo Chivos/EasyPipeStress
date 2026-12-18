@@ -544,8 +544,11 @@ Trois étapes :
   maintenant le libellé du choix, comme l'interface, et non plus sa valeur
   enregistrée.
 
-Les noms saisis par l'utilisateur (cas de charge, repères, titre, notes, noms
-des supports et matériaux des exemples) ne se traduisent pas ; les références
+Le contenu des exemples (titre, notes, noms des cas de charge, des supports,
+des matériaux et des sections) est construit dans la langue de l'interface au
+moment où l'exemple est chargé ; un projet déjà chargé ou enregistré garde ses
+textes si l'on change de langue ensuite. Les noms saisis par l'utilisateur
+(cas de charge, repères, titre, notes) ne se traduisent pas ; les références
 aux codes (« éq. (10) », « C 3650 ») et leurs notations (f_chaud du CODETI) non
 plus. Toute nouvelle phrase de l'interface s'écrit en français dans `t()` et
 reçoit sa traduction dans `src/i18n/en.js`, sans quoi le test échoue.
