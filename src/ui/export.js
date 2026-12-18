@@ -7,7 +7,7 @@ import { h, download } from './dom.js';
 import { buildXlsx } from '../core/xlsx.js';
 import { displayCases, pointResults, supportPoint, supportGroups, nodeSupportsPoint, forcePoint, modalSums, modalSetsOf, showModal, frameAxes, LOCAL_FRAME_HELP } from './results.js';
 import { SUPPORT_KINDS } from '../components/support.js';
-import { t } from '../i18n.js';
+import { t, getLang, decimals } from '../i18n.js';
 
 /** Contenus exportables : [clé, libellé, disponible ?] */
 export function exportChoices(r) {
@@ -27,19 +27,19 @@ const r3 = (v, d = 3) => (Number.isFinite(v) ? +v.toFixed(d) : v);
 function summarySheet(state, r) {
   const m = state.model;
   const rows = [
-    ['Rubrique', 'Valeur'],
-    ['Étude', m.meta.title],
-    ['Auteur', m.meta.author],
-    ['Code', r.code?.label ?? m.code.id],
-    ['Date d’export', new Date().toLocaleString('fr-FR')],
-    ['Nœuds / éléments', `${r.mesh.nodes.length} / ${r.mesh.elements.length}`],
+    [t('Rubrique'), t('Valeur')],
+    [t('Étude'), m.meta.title],
+    [t('Auteur'), m.meta.author],
+    [t('Code'), t(r.code?.label ?? m.code.id)],
+    [t('Date d’export'), new Date().toLocaleString(getLang() === 'en' ? 'en-GB' : 'fr-FR')],
+    [t('Nœuds / éléments'), `${r.mesh.nodes.length} / ${r.mesh.elements.length}`],
     [],
-    ['Critère', 'Cas', 'Nœud', 'Élément', 'Composant', 'σ (MPa)', 'Admissible (MPa)', 'Taux'],
+    [t('Critère'), t('Cas'), t('Nœud'), t('Élément'), t('Composant'), 'σ (MPa)', t('Admissible (MPa)'), t('Taux')],
   ];
   for (const g of r.check?.summary.governing ?? []) rows.push([g.eqLabel, g.case, g.node, g.elem, g.comp, r3(g.stress, 2), r3(g.allow, 2), r3(g.ratio)]);
-  if (r.check) rows.push([], ['Conclusion', r.check.summary.ok ? 'Critères satisfaits' : 'Critère(s) non satisfait(s)', '', '', '', '', 'Taux max', r3(r.check.summary.maxRatio)]);
-  if (r.warnings.length) rows.push([], ['Avertissements'], ...r.warnings.map((w) => [w]));
-  return { name: 'Synthèse', rows, header: 1, widths: [34, 30, 10, 18, 16, 12, 16, 10] };
+  if (r.check) rows.push([], [t('Conclusion'), r.check.summary.ok ? t('Critères satisfaits') : t('Critère(s) non satisfait(s)'), '', '', '', '', t('Taux max'), r3(r.check.summary.maxRatio)]);
+  if (r.warnings.length) rows.push([], [t('Avertissements')], ...r.warnings.map((w) => [w]));
+  return { name: t('feuille::Synthèse'), rows, header: 1, widths: [34, 30, 10, 18, 16, 12, 16, 10] };
 }
 
 function codeSheets(r) {
@@ -48,8 +48,8 @@ function codeSheets(r) {
   return [...groups].map(([eq, list]) => {
     const thick = eq === 'e';
     const head = thick
-      ? ['Nœud', 'Élément', 'Composant', 'Épaisseur requise (mm)', 'Épaisseur disponible (mm)', 'Taux', 'P (MPa)', 'S (MPa)', 'I']
-      : ['Critère', 'Cas', 'Nœud', 'Élément', 'Composant', 'σ (MPa)', 'Admissible (MPa)', 'Taux', 'Couvert par', 'i', '0,75i', 'Z (mm³)', 'P (MPa)', 'M_A (N·m)', 'M_B (N·m)', 'M_C (N·m)', 'S_A (MPa)'];
+      ? [t('Nœud'), t('Élément'), t('Composant'), t('Épaisseur requise (mm)'), t('Épaisseur disponible (mm)'), t('Taux'), 'P (MPa)', 'S (MPa)', 'I']
+      : [t('Critère'), t('Cas'), t('Nœud'), t('Élément'), t('Composant'), 'σ (MPa)', t('Admissible (MPa)'), t('Taux'), t('Couvert par'), 'i', decimals('0,75i'), 'Z (mm³)', 'P (MPa)', 'M_A (N·m)', 'M_B (N·m)', 'M_C (N·m)', 'S_A (MPa)'];
     const rows = [head];
     for (const x of list) {
       const d = x.detail ?? {};
@@ -60,20 +60,20 @@ function codeSheets(r) {
       );
     }
     // nom de feuille : sans caractères interdits par Excel, 31 caractères au plus
-    return { name: thick ? 'Épaisseur' : eqName(r.code, eq).replace(/[()[\]:*?/\\.]/g, '').replace(/\s+/g, ' ').trim().slice(0, 31), rows };
+    return { name: thick ? t('feuille::Épaisseur') : eqName(r.code, eq).replace(/[()[\]:*?/\\.]/g, '').replace(/\s+/g, ' ').trim().slice(0, 31), rows };
   });
 }
 
 /** Tableau complet en un point (cas, combinaisons ± séisme, enveloppe). */
 function pointRows(r, def) {
   const { elementary, combos, env } = pointResults(r, def.values, def.derived);
-  const heads = ['Cas / combinaison', ...def.columns, ...def.derived.map(([l]) => l)];
+  const heads = [t('Cas / combinaison'), ...def.columns, ...def.derived.map(([l]) => l)];
   const line = (row) => [row.label, ...row.vals.map((v, j) => r3(v, def.digits[j])), ...def.derived.map((_, j) => (row.der?.[j] == null ? null : r3(row.der[j], def.digits[def.columns.length + j])))];
   return [
     heads,
-    ['Cas élémentaires (séisme : enveloppe ±)'],
+    [t('Cas élémentaires (séisme : enveloppe ±)')],
     ...elementary.map(line),
-    ['Combinaisons'],
+    [t('Combinaisons')],
     ...combos.map(line),
     line(env),
   ];
@@ -83,13 +83,13 @@ function supportSheets(r, local) {
   const sheet = (name, def) => ({ name, rows: [[def.title], [def.subtitle], ...pointRows(r, def)], header: 3 });
   // un nœud à plusieurs supports : feuille de bilan (somme), puis une feuille par support
   return supportGroups(r.mesh).flatMap(({ node, ks }) => [
-    ...(ks.length > 1 ? [sheet(`Bilan nœud ${r.mesh.nodes[node].label}`, nodeSupportsPoint(r, ks, local))] : []),
-    ...ks.map((k) => sheet(`Sup ${r.mesh.supports[k].label || k + 1} (${r.mesh.nodes[node].label})`, supportPoint(r, k, local))),
+    ...(ks.length > 1 ? [sheet(t('feuille::Bilan nœud {node}', { node: r.mesh.nodes[node].label }), nodeSupportsPoint(r, ks, local))] : []),
+    ...ks.map((k) => sheet(t('feuille::Sup {support} ({node})', { support: r.mesh.supports[k].label || k + 1, node: r.mesh.nodes[node].label }), supportPoint(r, k, local))),
   ]);
 }
 
 // Repère local : cosinus directeurs des axes U, V, W de chaque nœud, en fin de ligne.
-const FRAME_HEADS = ['Élément réf.', ...['U', 'V', 'W'].flatMap((a) => ['X', 'Y', 'Z'].map((g) => `${a}${g.toLowerCase()}`))];
+const frameHeads = () => [t('Élément réf.'), ...['U', 'V', 'W'].flatMap((a) => ['X', 'Y', 'Z'].map((g) => `${a}${g.toLowerCase()}`))];
 const frameCells = (r, node) => {
   const f = r.mesh.frames?.[node];
   return f ? [r.mesh.elements[f.elem].label, ...[f.U, f.V, f.W].flatMap((a) => a.map((x) => r3(x, 4)))] : [];
@@ -101,13 +101,13 @@ function supportCaseSheets(r, local) {
     const s6 = local ? c.supportLoadsLocal : c.supportLoads;
     const u = local ? c.uLocal : c.u;
     return {
-      name: `Supports ${c.id}`,
+      name: t('feuille::Supports {id}', { id: c.id }),
       rows: [
-        ['Nœud', 'Repère', 'Type', ...ax.map((a) => `F${a} (N)`), ...ax.map((a) => `M${a} (N·m)`), ...ax.map((a) => `D${a} (mm)`), ...(local ? FRAME_HEADS : [])],
+        [t('Nœud'), t('Repère'), t('Type'), ...ax.map((a) => `F${a} (N)`), ...ax.map((a) => `M${a} (N·m)`), ...ax.map((a) => `D${a} (mm)`), ...(local ? frameHeads() : [])],
         ...r.mesh.supports.map((s, k) => [
           r.mesh.nodes[s.node].label,
           s.label,
-          SUPPORT_KINDS[s.kind]?.label ?? s.kind,
+          t(SUPPORT_KINDS[s.kind]?.label ?? s.kind),
           ...[0, 1, 2].map((d) => r3(s6[k * 6 + d], 0)),
           ...[3, 4, 5].map((d) => r3(s6[k * 6 + d] / 1000, 1)),
           ...[0, 1, 2].map((d) => r3(u[s.node * 6 + d], 3)),
@@ -123,9 +123,9 @@ function dispSheets(r, local) {
   return displayCases(r).map((c) => {
     const u = local ? c.uLocal : c.u;
     return {
-      name: `Dépl ${c.id}`,
+      name: t('feuille::Dépl {id}', { id: c.id }),
       rows: [
-        ['Nœud', ...ax.map((a) => `D${a} (mm)`), ...ax.map((a) => `R${a} (°)`), 'D total (mm)', ...(local ? FRAME_HEADS : [])],
+        [t('Nœud'), ...ax.map((a) => `D${a} (mm)`), ...ax.map((a) => `R${a} (°)`), t('D total (mm)'), ...(local ? frameHeads() : [])],
         ...r.mesh.nodes.map((n, i) => [
           n.label,
           ...[0, 1, 2].map((d) => r3(u[i * 6 + d], 3)),
@@ -140,9 +140,9 @@ function dispSheets(r, local) {
 
 function forceSheets(r) {
   return displayCases(r).map((c) => ({
-    name: `Efforts ${c.id}`,
+    name: t('feuille::Efforts {id}', { id: c.id }),
     rows: [
-      ['Élément', 'Nœud', 'N (N)', 'Vy (N)', 'Vz (N)', 'Mt (N·m)', 'My (N·m)', 'Mz (N·m)', 'Mf (N·m)', 'M rés. (N·m)'],
+      [t('Élément'), t('Nœud'), 'N (N)', 'Vy (N)', 'Vz (N)', 'Mt (N·m)', 'My (N·m)', 'Mz (N·m)', 'Mf (N·m)', t('M rés. (N·m)')],
       ...r.mesh.elements.flatMap((e, ie) =>
         [0, 1].map((end) => {
           const v = forcePoint(r, ie, end).values(c);
@@ -162,20 +162,20 @@ function modeSheet(r) {
     const pct = (v, d) => r3((100 * v) / (md.totalMass[d] || 1), 2);
     const cum = [0, 0, 0];
     const sums = modalSums(md);
-    if (set.label) rows.push([`Modes — ${set.label}`]);
+    if (set.label) rows.push([t('Modes — {label}', { label: set.label })]);
     rows.push(
-      ['Mode', 'f (Hz)', 'T (s)', 'Γx', 'Γy', 'Γz', '%X', '%Y', '%Z', 'ΣX %', 'ΣY %', 'ΣZ %'],
+      [t('Mode'), 'f (Hz)', 'T (s)', 'Γx', 'Γy', 'Γz', '%X', '%Y', '%Z', 'ΣX %', 'ΣY %', 'ΣZ %'],
       ...md.modes.map((m, k) => {
         m.effMass.forEach((v, d) => (cum[d] += v));
         return [k + 1, r3(m.freq, 4), r3(1 / m.freq, 5), ...m.gamma.map((g) => r3(g, 5)), ...m.effMass.map(pct), ...cum.map(pct)];
       }),
       ['Σ', null, null, null, null, null, ...sums.eff.map(pct), ...sums.eff.map(pct)],
-      ['Supports rigides', null, null, null, null, null, ...sums.supported.map(pct)],
+      [t('Supports rigides'), null, null, null, null, null, ...sums.supported.map(pct)],
       [],
     );
   }
-  rows.push(['Masse globale (kg)', r3(tot[0] * 1000, 1)]);
-  return { name: 'Modes propres', rows };
+  rows.push([t('Masse globale (kg)'), r3(tot[0] * 1000, 1)]);
+  return { name: t('feuille::Modes propres'), rows };
 }
 
 /** Feuilles du classeur pour les contenus choisis. */

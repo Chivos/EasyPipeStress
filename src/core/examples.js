@@ -3,6 +3,7 @@
 
 import { emptyModel, ensureIds, exampleModel } from './model.js';
 import { nureg1677p1, nureg1677p2, nureg1677p5, bm3, sdll14, b313AppendixS } from './examples-validation.js';
+import { t, decimals } from '../i18n.js';
 
 // Spectres du cas de comparaison PIPESTRESS (accélérations en g, ξ = 5 %)
 const PS_H = [[0.2, 0.0017], [0.25, 0.00329], [0.3, 0.00564], [0.35, 0.00891], [0.4, 0.01324], [0.45, 0.01876], [0.5, 0.02564], [0.55, 0.03401], [0.6, 0.04401], [0.65, 0.0558], [0.7, 0.0695], [0.75, 0.08527], [0.8, 0.10324], [0.85, 0.12356], [0.9, 0.14636], [0.95, 0.1718], [1, 0.2], [1.2, 0.34331], [1.4, 0.5421], [1.6, 0.80526], [1.8, 1.14162], [2, 1.56], [2.2, 1.69883], [2.4, 1.83634], [2.6, 1.97264], [2.8, 2.10784], [3, 2.24202], [3.2, 2.37526], [3.4, 2.50763], [3.6, 2.63917], [3.8, 2.76995], [4, 2.9], [4.5, 2.9], [4.6, 2.87022], [4.8, 2.81342], [5, 2.76], [5.2, 2.60294], [5.4, 2.46026], [5.6, 2.33016], [5.8, 2.21116], [6, 2.10197], [6.2, 2.00149], [6.4, 1.90879], [6.6, 1.82303], [6.8, 1.74352], [7, 1.66963], [7.2, 1.60083], [7.4, 1.53663], [7.6, 1.47662], [7.8, 1.42042], [8, 1.3677], [8.2, 1.31817], [8.4, 1.27157], [8.6, 1.22765], [8.8, 1.1862], [9, 1.14704], [9.2, 1.10999], [9.4, 1.0749], [9.6, 1.04162], [9.8, 1.01003], [10, 0.98], [11, 0.93396], [12, 0.89248], [13, 0.8547], [14, 0.81995], [15, 0.78774], [16, 0.7577], [17, 0.72952], [18, 0.70297], [19, 0.67785], [20, 0.654], [21, 0.6297], [22, 0.60737], [23, 0.58677], [24, 0.5677], [25, 0.55], [90, 0.55]];
@@ -11,8 +12,8 @@ const PS_V = [[0.2, 0.032], [0.25, 0.04091], [0.3, 0.05], [0.35, 0.0593], [0.4, 
 /** Ligne DN100 × 3,6 inox comparée à PIPESTRESS (poids, dilatation, modal, séisme 10C). */
 function pipestressBenchmark() {
   const m = emptyModel();
-  m.meta.title = 'Ligne DN100 × 3,6 inox – coudes, appui bilatéral guidé, séisme niveau C';
-  m.meta.notes = 'Coudes vérifiés à leurs extrémités ; Sc = 117 MPa à 20 °C.';
+  m.meta.title = t('Ligne DN100 × 3,6 inox – coudes, appui bilatéral guidé, séisme niveau C');
+  m.meta.notes = t('Coudes vérifiés à leurs extrémités ; Sc = 117 MPa à 20 °C.');
   m.settings.bendInnerPoints = false;
   m.materials = [
     {
@@ -31,7 +32,7 @@ function pipestressBenchmark() {
       ],
     },
   ];
-  m.sections = [{ id: 'DN100-3.6', name: 'DN100 (114,3 × 3,6)', od: 114.3, t: 3.6, millTol: 12.5, corrosion: 0, fluidDensity: 1000, insulThk: 0, insulDensity: 0 }];
+  m.sections = [{ id: 'DN100-3.6', name: t('DN100 (114,3 × 3,6)'), od: 114.3, t: 3.6, millTol: 12.5, corrosion: 0, fluidDensity: 1000, insulThk: 0, insulDensity: 0 }];
   const base = { section: 'DN100-3.6', material: 'Z2CND17-12', T1: 250, P1: 4 };
   const pipes = [
     ['10', '15', 1500, 0, 0],
@@ -61,9 +62,9 @@ function pipestressBenchmark() {
 /** Ligne DN200 acier carbone pompe → échangeur : robinet, débitmètre, supports variables et constant. */
 function springSupportedLine() {
   const m = emptyModel();
-  m.meta.title = 'Ligne DN200 acier carbone – robinet, masse et supports à ressort';
-  m.meta.notes = 'Précharges des supports V1, V2 (variables) et C1 (constant) réglées sur le poids repris : déplacement quasi nul sous poids propre ; variabilité thermique de V1 ≈ 24 %.';
-  m.sections.push({ id: 'DN200-Sch40', name: 'DN200 (NPS 8) Sch 40 — ASME B36.10M (219,1 × 8,18)', od: 219.1, t: 8.18, millTol: 12.5, corrosion: 1, fluidDensity: 1000, insulThk: 80, insulDensity: 120 });
+  m.meta.title = t('Ligne DN200 acier carbone – robinet, masse et supports à ressort');
+  m.meta.notes = t('Précharges des supports V1, V2 (variables) et C1 (constant) réglées sur le poids repris : déplacement quasi nul sous poids propre ; variabilité thermique de V1 ≈ 24 %.');
+  m.sections.push({ id: 'DN200-Sch40', name: t('DN200 (NPS 8) Sch 40 — ASME B36.10M (219,1 × 8,18)'), od: 219.1, t: 8.18, millTol: 12.5, corrosion: 1, fluidDensity: 1000, insulThk: 80, insulDensity: 120 });
   const base = { section: 'DN200-Sch40', material: 'P265GH', T1: 220, P1: 2 };
   const pipes = [
     ['10', '20', 0, 0, 2000],
@@ -78,13 +79,13 @@ function springSupportedLine() {
   ];
   for (const [n1, n2, dx, dy, dz] of pipes) m.components.push({ type: 'pipe', n1, n2, dx, dy, dz, ...base });
   for (const node of ['20', '30', '50']) m.components.push({ type: 'bend', node, radiusType: 'LR', radius: '', t: '', divisions: '' });
-  m.components.push({ type: 'valve', n1: '40', n2: '41', dx: 0, dy: 600, dz: 0, mass: 350, stiffFactor: 10, section: 'DN200-Sch40', label: 'Robinet DN200' });
-  m.components.push({ type: 'mass', node: '47', mass: 60, label: 'Débitmètre' });
-  m.components.push({ type: 'support', node: '10', kind: 'anchor', label: 'Pompe' });
+  m.components.push({ type: 'valve', n1: '40', n2: '41', dx: 0, dy: 600, dz: 0, mass: 350, stiffFactor: 10, section: 'DN200-Sch40', label: t('Robinet DN200') });
+  m.components.push({ type: 'mass', node: '47', mass: 60, label: t('Débitmètre') });
+  m.components.push({ type: 'support', node: '10', kind: 'anchor', label: t('Pompe') });
   m.components.push({ type: 'support', node: '25', kind: 'variable', stiffness: 150, preload: 2290, label: 'V1' });
   m.components.push({ type: 'support', node: '35', kind: 'variable', stiffness: 150, preload: 4210, label: 'V2' });
   m.components.push({ type: 'support', node: '45', kind: 'constant', preload: 4610, label: 'C1' });
-  m.components.push({ type: 'support', node: '60', kind: 'anchor', label: 'Échangeur' });
+  m.components.push({ type: 'support', node: '60', kind: 'anchor', label: t('Échangeur') });
   return ensureIds(m);
 }
 
@@ -102,19 +103,13 @@ function springSupportedLine() {
  */
 function hovgaard() {
   const m = emptyModel();
-  m.meta.title = 'Problème de Hovgaard (SSLL101, SDLX02)';
-  m.meta.notes =
-    'Cas de validation Code_Aster SSLL101 (Kellogg 1956, problème 5.9). Points 3, 4, 5 = C1A, C1M, C1B ; points 9, 10, 11 = C2A, C2M, C2B. ' +
-    'Références au point 3 (C1A), en mm — poids : DX −0,1658, DY −0,0204, DZ −0,00801 ; forces nodales : DX −0,1651, DY −0,0208, DZ −0,009516 ; ' +
-    'dilatation (ΔT = 472,22 °C) : DX −6,1418, DY −13,090, DZ 16,799. Moment résultant au point 1 sous poids : 189,77 N·m. ' +
-    'Séisme (SDLX02, spectre à 2 %, SRSS modes et directions, sans correction statique) — déplacements de référence en mm : point 3 (C1A) DX 4,847, DY 2,192 ; point 7 DX 3,588, DY 2,914 ; ' +
-    'réactions au point 1 : 2132, 1241, 564,6 N et 2352, 4746, 937,3 N·m. Maillage du modèle A de Code_Aster (tubes droits non subdivisés, 20 éléments par coude). ' +
-    'Facteur de flexibilité des coudes k = 1,65/h (même formule que le RCC-M). La vérification RCC-M n’a pas de sens ici (contrainte admissible fictive).';
+  m.meta.title = t('Problème de Hovgaard (SSLL101, SDLX02)');
+  m.meta.notes = t('Cas de validation Code_Aster SSLL101 (Kellogg 1956, problème 5.9). Points 3, 4, 5 = C1A, C1M, C1B ; points 9, 10, 11 = C2A, C2M, C2B. Références au point 3 (C1A), en mm — poids : DX −0,1658, DY −0,0204, DZ −0,00801 ; forces nodales : DX −0,1651, DY −0,0208, DZ −0,009516 ; dilatation (ΔT = 472,22 °C) : DX −6,1418, DY −13,090, DZ 16,799. Moment résultant au point 1 sous poids : 189,77 N·m. Séisme (SDLX02, spectre à 2 %, SRSS modes et directions, sans correction statique) — déplacements de référence en mm : point 3 (C1A) DX 4,847, DY 2,192 ; point 7 DX 3,588, DY 2,914 ; réactions au point 1 : 2132, 1241, 564,6 N et 2352, 4746, 937,3 N·m. Maillage du modèle A de Code_Aster (tubes droits non subdivisés, 20 éléments par coude). Facteur de flexibilité des coudes k = 1,65/h (même formule que le RCC-M). La vérification RCC-M n’a pas de sens ici (contrainte admissible fictive).');
   m.settings = { ...m.settings, vertical: 'Z', tRef: 20, meshMaxLength: 5000, bendDivisionAngle: 4.5, shear: true };
   m.materials = [
     {
       id: 'HOVGAARD',
-      name: 'Matériau du cas Hovgaard (masse volumique avec l’eau)',
+      name: t('Matériau du cas Hovgaard (masse volumique avec l’eau)'),
       density: 13404.1,
       nu: 0.3,
       table: [
@@ -123,7 +118,7 @@ function hovgaard() {
       ],
     },
   ];
-  m.sections = [{ id: 'H185', name: 'Tube 185 × 6,12', od: 185, t: 6.12, millTol: 0, corrosion: 0, fluidDensity: 0, insulThk: 0, insulDensity: 0 }];
+  m.sections = [{ id: 'H185', name: t('Tube 185 × 6,12'), od: 185, t: 6.12, millTol: 0, corrosion: 0, fluidDensity: 0, insulThk: 0, insulDensity: 0 }];
   const base = { section: 'H185', material: 'HOVGAARD', T1: 20 + 472.22, P1: 0 };
   const pipes = [
     ['1', '2', 0, 0, 1384],
@@ -146,13 +141,13 @@ function hovgaard() {
     ['C2A', -214.839], ['C2M', -327.654], ['C2B', -222.687], ['12', -117.72], ['13', -117.72], ['14', -176.58],
   ];
   m.loadCases = [
-    { id: 'W', type: 'weight', label: 'Poids propre', enabled: true, fluid: true, insulation: true },
-    { id: 'T1', type: 'thermal', label: 'Dilatation (ΔT = 472,22 °C)', enabled: true, imposed: true },
-    { id: 'F1', type: 'forces', label: 'Forces nodales', enabled: true, forces: fz.map(([node, FZ]) => ({ node, FX: 0, FY: 0, FZ, MX: 0, MY: 0, MZ: 0 })) },
+    { id: 'W', type: 'weight', label: t('Poids propre'), enabled: true, fluid: true, insulation: true },
+    { id: 'T1', type: 'thermal', label: t('Dilatation (ΔT = 472,22 °C)'), enabled: true, imposed: true },
+    { id: 'F1', type: 'forces', label: t('Forces nodales'), enabled: true, forces: fz.map(([node, FZ]) => ({ node, FX: 0, FY: 0, FZ, MX: 0, MY: 0, MZ: 0 })) },
     {
       id: 'S1',
       type: 'seismic',
-      label: 'Séisme (SDLX02)',
+      label: t('Séisme (SDLX02)'),
       enabled: true,
       method: 'spectral',
       dampingLaw: 'constant',
@@ -184,16 +179,13 @@ function hovgaard() {
  */
 function fullBenchmark() {
   const m = emptyModel();
-  m.meta.title = 'Cas test – collecteur DN200, té, réduction, robinet, supports variables';
-  m.meta.notes =
-    'Cas destiné à la comparaison avec un logiciel de référence. P265GH, 300 °C, 3 MPa, eau, calorifuge. ' +
-    'Coudes vérifiés à leurs extrémités. Té forgé avec tronçon rigide de dérivation, réduction α = 9,5° à soudures brutes (i = 1,8), appuis de raideur 876 kN/mm. ' +
-    'Séisme : spectre ξ = 5 %, interpolation linéaire, modes jusqu’à 100 Hz + masse manquante, CQC, SRSS des directions, vertical = 2/3 horizontal. Cas de validation (docs/THEORIE.md).';
+  m.meta.title = t('Cas test – collecteur DN200, té, réduction, robinet, supports variables');
+  m.meta.notes = t('Cas destiné à la comparaison avec un logiciel de référence. P265GH, 300 °C, 3 MPa, eau, calorifuge. Coudes vérifiés à leurs extrémités. Té forgé avec tronçon rigide de dérivation, réduction α = 9,5° à soudures brutes (i = 1,8), appuis de raideur 876 kN/mm. Séisme : spectre ξ = 5 %, interpolation linéaire, modes jusqu’à 100 Hz + masse manquante, CQC, SRSS des directions, vertical = 2/3 horizontal. Cas de validation (docs/THEORIE.md).');
   m.settings.bendInnerPoints = false;
   m.sections = [
-    { id: 'DN200', name: 'DN200 Sch 40 (219,1 × 8,18)', od: 219.1, t: 8.18, millTol: 12.5, corrosion: 0, fluidDensity: 1000, insulThk: 80, insulDensity: 120 },
-    { id: 'DN150', name: 'DN150 Sch 40 (168,3 × 7,11)', od: 168.3, t: 7.11, millTol: 12.5, corrosion: 0, fluidDensity: 1000, insulThk: 80, insulDensity: 120 },
-    { id: 'DN100', name: 'DN100 Sch 40 (114,3 × 6,02)', od: 114.3, t: 6.02, millTol: 12.5, corrosion: 0, fluidDensity: 1000, insulThk: 60, insulDensity: 120 },
+    { id: 'DN200', name: t('DN200 Sch 40 (219,1 × 8,18)'), od: 219.1, t: 8.18, millTol: 12.5, corrosion: 0, fluidDensity: 1000, insulThk: 80, insulDensity: 120 },
+    { id: 'DN150', name: t('DN150 Sch 40 (168,3 × 7,11)'), od: 168.3, t: 7.11, millTol: 12.5, corrosion: 0, fluidDensity: 1000, insulThk: 80, insulDensity: 120 },
+    { id: 'DN100', name: t('DN100 Sch 40 (114,3 × 6,02)'), od: 114.3, t: 6.02, millTol: 12.5, corrosion: 0, fluidDensity: 1000, insulThk: 60, insulDensity: 120 },
   ];
   const cond = { material: 'P265GH', T1: 300, P1: 3 };
   const pipes = [
@@ -221,10 +213,10 @@ function fullBenchmark() {
   ];
   for (const [n1, n2, dx, dy, dz, section] of pipes) m.components.push({ type: 'pipe', n1, n2, dx, dy, dz, section, ...cond });
   m.components.push({ type: 'reducer', n1: '40', n2: '41', dx: 0, dy: 152, dz: 0, kind: 'concentric', section: 'DN200', section2: 'DN150', alpha: '', ...cond });
-  m.components.push({ type: 'valve', n1: '50', n2: '51', dx: 0, dy: 400, dz: 0, mass: 150, stiffFactor: 10, section: 'DN150', label: 'Robinet DN150' });
+  m.components.push({ type: 'valve', n1: '50', n2: '51', dx: 0, dy: 400, dz: 0, mass: 150, stiffFactor: 10, section: 'DN150', label: t('Robinet DN150') });
   for (const node of ['20', '60', '70', '80', '90', '110']) m.components.push({ type: 'bend', node, radiusType: 'LR', radius: '', t: '', divisions: '' });
-  m.components.push({ type: 'tee', node: '30', teeType: 'welding', pad: '', sif: '', label: 'Té DN200 × DN100' });
-  m.components.push({ type: 'support', node: '10', kind: 'anchor', label: 'Réservoir' });
+  m.components.push({ type: 'tee', node: '30', teeType: 'welding', pad: '', sif: '', label: t('Té DN200 × DN100') });
+  m.components.push({ type: 'support', node: '10', kind: 'anchor', label: t('Réservoir') });
   m.components.push({ type: 'support', node: '25', kind: 'variable', stiffness: 100, preload: PRELOADS.V1, label: 'V1' });
   // appuis : blocage vertical dans les deux sens, comme dans le modèle de comparaison ;
   // raideur 876 kN/mm (valeur par défaut de PIPESTRESS)
@@ -234,8 +226,8 @@ function fullBenchmark() {
   m.components.push({ type: 'support', node: '75', kind: 'variable', stiffness: 100, preload: PRELOADS.V2, label: 'V2' });
   m.components.push({ type: 'support', node: '78', kind: 'axial', stiffness: kSup, label: 'BA1' });
   m.components.push({ type: 'support', node: '85', kind: 'clampguide', stiffness: kSup, label: 'AG2' });
-  m.components.push({ type: 'support', node: '100', kind: 'anchor', label: 'Pompe' });
-  m.components.push({ type: 'support', node: '120', kind: 'anchor', label: 'Équipement' });
+  m.components.push({ type: 'support', node: '100', kind: 'anchor', label: t('Pompe') });
+  m.components.push({ type: 'support', node: '120', kind: 'anchor', label: t('Équipement') });
   const seismic = m.loadCases.find((c) => c.type === 'seismic');
   const pts = [[0.5, 0.1], [1, 0.25], [2, 0.6], [3, 1], [8, 1], [15, 0.55], [33, 0.3], [50, 0.3]];
   Object.assign(seismic, {
@@ -265,14 +257,11 @@ const PRELOADS = { V1: 3490, V2: 2990 }; // réglées sur le poids repris (suppo
  */
 export function nonlinearSupports({ friction = 0.3 } = {}) {
   const m = emptyModel();
-  m.meta.title = 'Cas non linéaire – appui qui décolle, jeu rattrapé, frottement';
-  m.meta.notes =
-    'Solveur non linéaire (expérimental). P265GH, 300 °C, 3 MPa, eau, sans calorifuge. Supports de raideur 1000 kN/mm. ' +
-    'A1 décolle à chaud (la colonne montante se dilate), le jeu de 5 mm de G1 se ferme, A2 et G1 glissent. ' +
-    'Cas de comparaison avec un logiciel de référence : jeux de données et valeurs attendues dans docs/validation.';
+  m.meta.title = t('Cas non linéaire – appui qui décolle, jeu rattrapé, frottement');
+  m.meta.notes = t('Solveur non linéaire (expérimental). P265GH, 300 °C, 3 MPa, eau, sans calorifuge. Supports de raideur 1000 kN/mm. A1 décolle à chaud (la colonne montante se dilate), le jeu de 5 mm de G1 se ferme, A2 et G1 glissent. Cas de comparaison avec un logiciel de référence : jeux de données et valeurs attendues dans docs/validation.');
   m.settings.solver = 'nonlinear';
   m.settings.bendInnerPoints = false;
-  m.sections = [{ id: 'DN200', name: 'DN200 (219,1 × 8,18)', od: 219.1, t: 8.18, millTol: 12.5, corrosion: 0, fluidDensity: 1000, insulThk: 0, insulDensity: 0 }];
+  m.sections = [{ id: 'DN200', name: t('DN200 (219,1 × 8,18)'), od: 219.1, t: 8.18, millTol: 12.5, corrosion: 0, fluidDensity: 1000, insulThk: 0, insulDensity: 0 }];
   const cond = { section: 'DN200', material: 'P265GH', T1: 300, P1: 3 };
   const pipes = [
     // colonne montante, puis deux tronçons horizontaux à angle droit
@@ -306,17 +295,11 @@ const HEADER_PRELOADS = { V1: 3460, V2: 5830, C1: 1180 };
  */
 export function nonlinearHeader({ friction = 0.3 } = {}) {
   const m = emptyModel();
-  m.meta.title = 'Cas non linéaire – collecteur à trois dérivations, ressorts, jeux, frottement, auto-bloquants';
-  m.meta.notes =
-    'Solveur non linéaire (expérimental). P265GH, 300 °C, 3 MPa, eau, sans calorifuge. Collecteur DN200 de 13 m, puis lyre vers PF2. ' +
-    'T1 té forgé DN200 × DN150, T2 piquage renforcé DN200 × DN100 (renfort de 8 mm), T3 piquage non renforcé DN200 × DN80 (purge à extrémité libre). ' +
-    'Appuis et butées de raideur 1000 kN/mm, frottement μ = 0,3 : A1 et A2 glissent, A3 décolle à chaud, le jeu de 10 mm de G1 et le jeu de 3 mm de G2 se ferment. ' +
-    'V1 et V2 supports variables (V2 descend de 12 mm à chaud), C1 support constant, réglés sur le poids repris. SN1 à SN3 dispositifs auto-bloquants de 100 kN/mm, actifs en séisme seulement. ' +
-    'Séisme : spectre ξ = 5 %, interpolation linéaire, modes jusqu’à 100 Hz + masse manquante, CQC, SRSS des directions, vertical = 2/3 horizontal. ' +
-    'Cas de comparaison avec un logiciel de référence : jeu de données et valeurs attendues dans docs/validation.';
+  m.meta.title = t('Cas non linéaire – collecteur à trois dérivations, ressorts, jeux, frottement, auto-bloquants');
+  m.meta.notes = t('Solveur non linéaire (expérimental). P265GH, 300 °C, 3 MPa, eau, sans calorifuge. Collecteur DN200 de 13 m, puis lyre vers PF2. T1 té forgé DN200 × DN150, T2 piquage renforcé DN200 × DN100 (renfort de 8 mm), T3 piquage non renforcé DN200 × DN80 (purge à extrémité libre). Appuis et butées de raideur 1000 kN/mm, frottement μ = 0,3 : A1 et A2 glissent, A3 décolle à chaud, le jeu de 10 mm de G1 et le jeu de 3 mm de G2 se ferment. V1 et V2 supports variables (V2 descend de 12 mm à chaud), C1 support constant, réglés sur le poids repris. SN1 à SN3 dispositifs auto-bloquants de 100 kN/mm, actifs en séisme seulement. Séisme : spectre ξ = 5 %, interpolation linéaire, modes jusqu’à 100 Hz + masse manquante, CQC, SRSS des directions, vertical = 2/3 horizontal. Cas de comparaison avec un logiciel de référence : jeu de données et valeurs attendues dans docs/validation.');
   m.settings.solver = 'nonlinear';
   m.settings.bendInnerPoints = false;
-  const sec = (id, od, t) => ({ id, name: `${id} (${String(od).replace('.', ',')} × ${String(t).replace('.', ',')})`, od, t, millTol: 12.5, corrosion: 0, fluidDensity: 1000, insulThk: 0, insulDensity: 0 });
+  const sec = (id, od, t) => ({ id, name: decimals(`${id} (${String(od).replace('.', ',')} × ${String(t).replace('.', ',')})`), od, t, millTol: 12.5, corrosion: 0, fluidDensity: 1000, insulThk: 0, insulDensity: 0 });
   m.sections = [sec('DN200', 219.1, 8.18), sec('DN150', 168.3, 7.11), sec('DN100', 114.3, 6.02), sec('DN80', 88.9, 5.49)];
   const cond = { material: 'P265GH', T1: 300, P1: 3 };
   const pipes = [
@@ -348,8 +331,8 @@ export function nonlinearHeader({ friction = 0.3 } = {}) {
     ['83', '84', 0, 0, -250, 'DN80'],
   ];
   for (const [n1, n2, dx, dy, dz, section] of pipes) m.components.push({ type: 'pipe', n1, n2, dx, dy, dz, section, ...cond });
-  m.components.push({ type: 'valve', n1: '32', n2: '33', dx: 0, dy: 400, dz: 0, mass: 150, stiffFactor: 10, section: 'DN150', label: 'Robinet DN150' });
-  m.components.push({ type: 'valve', n1: '82', n2: '83', dx: 0, dy: 0, dz: -250, mass: 40, stiffFactor: 10, section: 'DN80', label: 'Robinet de purge' });
+  m.components.push({ type: 'valve', n1: '32', n2: '33', dx: 0, dy: 400, dz: 0, mass: 150, stiffFactor: 10, section: 'DN150', label: t('Robinet DN150') });
+  m.components.push({ type: 'valve', n1: '82', n2: '83', dx: 0, dy: 0, dz: -250, mass: 40, stiffFactor: 10, section: 'DN80', label: t('Robinet de purge') });
   for (const [node, radius] of [['70', 305], ['90', 305], ['100', 305], ['35', 229], ['52', 152], ['55', 152]]) m.components.push({ type: 'bend', node, radiusType: '', radius, t: '', divisions: '' });
   m.components.push({ type: 'tee', node: '30', teeType: 'welding', pad: '', sif: '', label: 'T1' });
   m.components.push({ type: 'tee', node: '50', teeType: 'reinforced', pad: 8, sif: '', label: 'T2' });
