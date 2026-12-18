@@ -112,6 +112,11 @@ combined spectrally:
   off-axis centre of gravity: actuator, handwheel), point masses.
   Standard pipe sizes from ASME B36.10M / B36.19M. Tools to split a pipe or to
   turn it into a reducer or a valve.
+- **Materials**: properties versus temperature (E, mean α, allowable S, Sy).
+  A private material catalogue can be loaded from your own CSV files (filled by
+  hand or by a local AI reading the code text, see
+  [docs/catalogue](docs/catalogue/README.md)): it stays in your browser, is
+  never uploaded, and offers filters by family, source and code.
 - **Supports**: anchors and restraints (guides, axial stops, vertical
   double-acting supports, custom restraints, imposed nozzle displacements),
   rest supports, variable and constant spring hangers, snubbers; advanced
@@ -131,7 +136,7 @@ Hovgaard problem (Code_Aster SSLL101 and SDLX02), NUREG/CR-1677 problems 1, 2
 and 5, NUREG/CR-6645 BM3 line, ASME B31.3 Appendix S example 2, thin elbow
 modes (SDLL14).
 
-`npm test` runs 211 automated tests:
+`npm test` runs 219 automated tests:
 
 - **Linear solver** against analytical solutions (cantilever, restrained
   thermal force, free expansion, natural frequencies, flat-spectrum
@@ -197,7 +202,8 @@ module registered in its `index.js`, and the input forms are generated from its
 
 ### Disclaimer
 
-This is an analysis aid. The material properties supplied are **indicative**,
+This is an analysis aid. The material properties supplied are **indicative**
+(values loaded from a private catalogue are the user's responsibility),
 and the checks must be compared with the applicable edition of the code. The
 nonlinear and time-history solvers are experimental. Results must be verified
 by a qualified engineer before being used to qualify any equipment.
@@ -316,6 +322,11 @@ d'être cumulée spectralement :
   ligne (centre de gravité excentré en option : actionneur, volant), masses
   ponctuelles. Sections normalisées ASME B36.10M / B36.19M.
   Outils pour diviser un tube ou le transformer en réduction ou en robinet.
+- **Matériaux** : propriétés selon la température (E, α moyen, admissible S,
+  Sy). Un catalogue privé de matériaux se charge depuis vos propres fichiers
+  CSV (remplis à la main ou par une IA locale qui lit le texte du code, voir
+  [docs/catalogue](docs/catalogue/README.md)) : il reste dans votre navigateur,
+  n'est jamais envoyé, et se filtre par famille, source et code.
 - **Supports** : points fixes et blocages (guides, butées axiales, appuis
   verticaux bilatéraux, blocages personnalisés, déplacements imposés de
   piquage), appuis simples, supports variables et constants, dispositifs
@@ -337,7 +348,7 @@ auto-bloquants) et cas de validation publiés : problème de Hovgaard
 du NUREG/CR-6645, exemple 2 de l'annexe S de l'ASME B31.3, modes d'un coude
 mince (SDLL14).
 
-`npm test` exécute 211 tests automatiques :
+`npm test` exécute 219 tests automatiques :
 
 - **Solveur linéaire** : solutions analytiques (console, effort thermique
   bridé, dilatation libre, fréquences propres, oscillateur sous spectre plat,
@@ -407,7 +418,8 @@ mm, N, MPa, tonne, s.
 ### Avertissement
 
 Outil d'aide à l'analyse. Les propriétés matériaux fournies sont
-**indicatives** et les vérifications doivent être confrontées à l'édition du
+**indicatives** (celles chargées d'un catalogue privé sont sous la
+responsabilité de l'utilisateur) et les vérifications doivent être confrontées à l'édition du
 code applicable. Les solveurs non linéaire et temporel sont expérimentaux. Les
 résultats doivent être vérifiés par un ingénieur qualifié avant toute
 utilisation pour la justification d'un matériel.

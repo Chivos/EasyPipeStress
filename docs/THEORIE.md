@@ -359,6 +359,16 @@ retenu** (S du RCC-M ou du B31.3, f de l'EN 13480-3 ou du CODETI). Les valeurs
 par défaut de la bibliothèque, établies pour le RCC-M, sont indicatives et à
 remplacer par celles du code.
 
+Les valeurs du code se chargent depuis un catalogue privé (fichiers CSV de
+l'utilisateur, format et règles de saisie dans
+[catalogue/README.md](catalogue/README.md)). Chaque nuance du catalogue indique
+les codes pour lesquels sa colonne S est valable ; ajoutée au projet, elle garde
+cette origine, citée dans la note de calcul, et le calcul avertit si le code du
+projet n'en fait pas partie. Une cellule vide d'une table de matériau est
+ignorée : la valeur est interpolée entre les températures où elle est donnée.
+S_y peut manquer entièrement ; elle ne sert qu'au RCC-M (éq. (11) de la
+situation d'essai, non vérifiée avec un avertissement si S_y manque).
+
 Pour rester simple, chaque tube porte une seule température T et une seule
 pression P, utilisées à la fois pour la dilatation et comme conditions de
 calcul du code (pression des équations, admissibles à chaud, épaisseur

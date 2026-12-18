@@ -7,6 +7,7 @@ import { displayCases, modalSums, modalSetsOf, TRANSIENT_MODES_HELP, contactRows
 import { spectrumFor, seismicLevels } from '../loads/seismic.js';
 import { codes } from '../codes/index.js';
 import { coveredText } from '../codes/common.js';
+import { sourceText } from '../core/catalog.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const table = (headers, rows) => `<table><thead><tr>${headers.map((x) => `<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
@@ -56,7 +57,7 @@ export function buildReport(state, snapshot) {
   );
   parts.push('<h3>Matériaux</h3>');
   for (const mat of m.materials) {
-    parts.push(`<p><b>${esc(mat.id)}</b> — ${esc(mat.name)} — ρ = ${mat.density} kg/m³, ν = ${mat.nu}</p>`);
+    parts.push(`<p><b>${esc(mat.id)}</b> — ${esc(mat.name)} — ρ = ${mat.density} kg/m³, ν = ${mat.nu}${mat.origin ? ` — source : ${esc(sourceText(mat.origin))}` : ''}</p>`);
     parts.push(table(['T (°C)', 'E (MPa)', 'α (10⁻⁶/°C)', 'S (MPa)', 'Sy (MPa)'], mat.table.map((t) => [t.T, t.E, t.alpha, t.S, t.Sy])));
   }
   parts.push('<h2>2. Modèle</h2>');

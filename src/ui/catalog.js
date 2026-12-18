@@ -1,0 +1,230 @@
+// Fenêtre « Catalogue de matériaux » : catalogue privé chargé depuis un ou plusieurs
+// fichiers CSV (core/catalog.js), conservé dans le stockage local de ce navigateur
+// et jamais envoyé ailleurs. Filtres par famille, source et code ; ajout d'une
+// nuance au projet (copie modifiable, origine conservée).
+
+import { h, download } from './dom.js';
+import { showModal } from './results.js';
+import { codes } from '../codes/index.js';
+import {
+  parseCatalog, mergeCatalog, decodeCatalogBytes, catalogToCsv, catalogMaterial, sourceText,
+  FAMILIES, CODE_LABELS,
+} from '../core/catalog.js';
+
+const KEY = 'easypipestress:catalogue';
+const GUIDE = 'https://github.com/Chivos/EasyPipeStress/blob/main/docs/catalogue/README.md';
+const TEMPLATE = 'docs/catalogue/modele-catalogue.csv';
+
+/** Catalogue du navigateur : { entries, files: [{ name, count, date }] }. */
+export function loadStoredCatalog() {
+  try {
+    const c = JSON.parse(localStorage.getItem(KEY) ?? 'null');
+    if (c && Array.isArray(c.entries)) return { entries: c.entries, files: c.files ?? [] };
+  } catch {
+    /* stockage indisponible ou illisible : catalogue vide */
+  }
+  return { entries: [], files: [] };
+}
+
+function storeCatalog(c) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(c));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const fmtT = (v) => String(v).replace('.', ',');
+
+export function openCatalogDialog(app) {
+  const code = app.state.model.code?.id ?? null;
+  const st = { cat: loadStoredCatalog(), famille: '', source: '', code: code ? 'project' : '', q: '', sel: null, target: '', report: null };
+  const body = h('div', { class: 'catalog-dialog' });
+
+  const read = async (files) => {
+    let cat = st.cat;
+    const report = { errors: [], warnings: [], added: 0, replaced: 0 };
+    for (const file of files) {
+      const text = decodeCatalogBytes(new Uint8Array(await file.arrayBuffer()));
+      const r = parseCatalog(text, file.name);
+      report.errors.push(...r.errors);
+      report.warnings.push(...r.warnings);
+      const m = mergeCatalog(cat.entries, r.entries);
+      report.added += r.entries.length;
+      report.replaced += m.replaced;
+      cat = { entries: m.entries, files: [...cat.files.filter((f) => f.name !== file.name), { name: file.name, count: r.entries.length, date: new Date().toISOString().slice(0, 10) }] };
+    }
+    st.cat = cat;
+    if (!storeCatalog(cat)) report.errors.push('Stockage du navigateur indisponible : le catalogue ne sera pas conservé après fermeture de la page.');
+    st.report = report;
+    render();
+  };
+  const input = h('input', { type: 'file', accept: '.csv,.txt,text/csv,text/plain', multiple: true, style: 'display:none', onchange: (e) => read([...e.target.files]) });
+
+  const visible = () => {
+    const q = st.q.trim().toLowerCase();
+    return st.cat.entries.filter(
+      (e) =>
+        (!st.famille || e.famille === st.famille) &&
+        (!st.source || e.source === st.source) &&
+        (!st.code || e.codes.includes(st.code === 'project' ? code : st.code)) &&
+        (!q || `${e.repere} ${e.designation} ${e.note}`.toLowerCase().includes(q)),
+    );
+  };
+
+  const reportView = () => {
+    const r = st.report;
+    if (!r) return null;
+    const head = `${r.added} matériau(x) lu(s)${r.replaced ? `, dont ${r.replaced} remplaçant une version déjà chargée` : ''}${r.errors.length ? ` ; ${r.errors.length} erreur(s) : matériaux concernés non chargés` : ''}.`;
+    return h(
+      'div',
+      { class: 'catalog-report' },
+      h('p', { class: r.errors.length ? 'err' : 'muted' }, head),
+      r.errors.length ? h('ul', { class: 'msg-list err' }, r.errors.slice(0, 30).map((x) => h('li', {}, x)), r.errors.length > 30 ? h('li', {}, `… et ${r.errors.length - 30} autre(s).`) : null) : null,
+      r.warnings.length ? h('ul', { class: 'msg-list warn' }, r.warnings.slice(0, 30).map((x) => h('li', {}, x))) : null,
+    );
+  };
+
+  const preview = (e) => {
+    const m = app.state.model;
+    const target = st.target.trim() || e.repere;
+    const exists = m.materials.some((x) => x.id === target);
+    const fits = !code || e.codes.includes(code);
+    const label = (c) => CODE_LABELS[c] ?? c;
+    return h(
+      'div',
+      { class: 'catalog-preview' },
+      h('h4', {}, `${e.repere} — ${e.designation}`),
+      h('p', { class: 'muted' }, `${FAMILIES[e.famille]} · source : ${sourceText(e)} · S valable pour : ${e.codes.map(label).join(', ')} · ρ = ${e.density} kg/m³, ν = ${fmtT(e.nu)}`),
+      e.note ? h('p', { class: 'muted' }, e.note) : null,
+      h(
+        'table',
+        { class: 'grid' },
+        h('thead', {}, h('tr', {}, ['T (°C)', 'E (MPa)', 'α moy. (10⁻⁶/°C)', 'S (MPa)', 'Sy (MPa)'].map((x) => h('th', {}, x)))),
+        h('tbody', {}, e.table.map((r) => h('tr', {}, [r.T, r.E, r.alpha, r.S, r.Sy ?? '—'].map((v) => h('td', { class: 'num' }, fmtT(v)))))),
+      ),
+      fits ? null : h('p', { class: 'warn-text' }, `Colonne S établie pour ${e.codes.map(label).join(', ')}, pas pour le code du projet (${codes.get(code)?.short ?? code}) : ce n’est pas la même contrainte admissible.`),
+      e.table.some((r) => r.Sy == null) && code === 'rccm-c' ? h('p', { class: 'warn-text' }, 'Sy non donnée à toutes les températures : l’éq. (11) de la situation d’essai du RCC-M en a besoin à la température de référence.') : null,
+      h(
+        'div',
+        { class: 'toolbar' },
+        h('label', { class: 'muted' }, 'Repère dans le projet '),
+        h('input', { type: 'text', value: target, oninput: (ev) => ((st.target = ev.target.value), (btn.textContent = btnText())) }),
+        (btn = h('button', { class: 'primary', onclick: () => add(e) }, btnText())),
+      ),
+      exists ? h('p', { class: 'muted' }, 'Ce repère existe déjà dans le projet : ses valeurs seront remplacées, et les tubes qui l’utilisent prendront les nouvelles.') : null,
+    );
+  };
+  let btn = null;
+  const btnText = () => {
+    const e = st.cat.entries.find((x) => x.key === st.sel);
+    const target = st.target.trim() || e?.repere;
+    return app.state.model.materials.some((x) => x.id === target) ? `Remplacer ${target} dans le projet` : 'Ajouter au projet';
+  };
+  const add = (e) => {
+    const id = st.target.trim() || e.repere;
+    const mat = catalogMaterial(e, id);
+    app.update((mm) => {
+      const i = mm.materials.findIndex((x) => x.id === id);
+      if (i >= 0) mm.materials[i] = mat;
+      else mm.materials.push(mat);
+      app.state.matSel = id;
+    });
+    app.toast(`Matériau ${id} ajouté au projet (source : ${sourceText(e)}).`);
+    render();
+  };
+
+  const render = () => {
+    const all = st.cat.entries;
+    const list = visible();
+    if (st.sel && !list.some((e) => e.key === st.sel)) st.sel = null;
+    const sel = list.find((e) => e.key === st.sel) ?? null;
+    const sources = [...new Set(all.map((e) => e.source))].sort((a, b) => a.localeCompare(b, 'fr'));
+    const fams = Object.keys(FAMILIES).filter((f) => all.some((e) => e.famille === f));
+    const opt = (v, label, cur) => h('option', { value: v, selected: v === cur }, label);
+    body.replaceChildren(
+      h(
+        'p',
+        { class: 'help', dataset: { keep: '' } },
+        'Catalogue privé : vos fichiers CSV sont lus sur ce poste et gardés dans ce navigateur seulement, jamais envoyés ni publiés. ',
+        h('a', { href: GUIDE, target: '_blank', rel: 'noopener' }, 'Mode d’emploi du fichier'),
+        ' (lisible par une IA locale pour le remplir à partir d’un code ou d’une norme) · ',
+        h('a', { href: TEMPLATE, download: 'modele-catalogue.csv' }, 'modèle CSV'),
+        '.',
+      ),
+      h(
+        'div',
+        { class: 'toolbar' },
+        input,
+        h('button', { class: 'primary', onclick: () => input.click() }, 'Charger des fichiers…'),
+        all.length ? h('button', { class: 'small', onclick: () => download('catalogue-materiaux.csv', catalogToCsv(all), 'text/csv;charset=utf-8') }, 'Exporter le catalogue') : null,
+        all.length
+          ? h('button', {
+              class: 'small danger',
+              onclick: () => {
+                if (!confirm('Retirer tout le catalogue de ce navigateur ? Vos fichiers ne sont pas touchés.')) return;
+                st.cat = { entries: [], files: [] };
+                storeCatalog(st.cat);
+                st.report = null;
+                render();
+              },
+            }, 'Vider')
+          : null,
+      ),
+      h('p', { class: 'muted' }, all.length ? `${all.length} matériau(x) dans ce navigateur — fichiers : ${st.cat.files.map((f) => `${f.name} (${f.count}, ${f.date})`).join(' ; ')}.` : 'Catalogue vide : chargez un ou plusieurs fichiers CSV.'),
+      reportView(),
+      all.length
+        ? h(
+            'div',
+            { class: 'toolbar' },
+            h('select', { title: 'Famille', onchange: (e) => ((st.famille = e.target.value), render()) }, opt('', 'Toutes familles', st.famille), fams.map((f) => opt(f, FAMILIES[f], st.famille))),
+            h('select', { title: 'Source des valeurs', onchange: (e) => ((st.source = e.target.value), render()) }, opt('', 'Toutes sources', st.source), sources.map((s) => opt(s, s, st.source))),
+            h(
+              'select',
+              { title: 'Code pour lequel la colonne S est valable', onchange: (e) => ((st.code = e.target.value), render()) },
+              code ? opt('project', `Valables pour le code du projet (${CODE_LABELS[code] ?? code})`, st.code) : null,
+              opt('', 'Tous codes', st.code),
+              Object.entries(CODE_LABELS).filter(([k]) => k !== code).map(([k, l]) => opt(k, `Valables pour ${l}`, st.code)),
+            ),
+            h('input', { type: 'search', placeholder: 'Rechercher (316L, P265GH…)', value: st.q, oninput: (e) => ((st.q = e.target.value), renderList()) }),
+          )
+        : null,
+      (listBox = h('div', { class: 'catalog-list' })),
+      sel ? preview(sel) : null,
+    );
+    renderList();
+  };
+  let listBox = null;
+  const renderList = () => {
+    if (!listBox) return;
+    const list = visible();
+    if (!st.cat.entries.length) return listBox.replaceChildren();
+    if (!list.length) return listBox.replaceChildren(h('p', { class: 'muted' }, 'Aucun matériau ne correspond aux filtres.'));
+    listBox.replaceChildren(
+      h(
+        'table',
+        { class: 'grid' },
+        h('thead', {}, h('tr', {}, ['Repère', 'Désignation', 'Famille', 'Source', 'T (°C)', 'S valable pour'].map((x) => h('th', { class: 'nowrap' }, x)))),
+        h(
+          'tbody',
+          {},
+          list.map((e) =>
+            h(
+              'tr',
+              { class: e.key === st.sel ? 'sel' : '', style: { cursor: 'pointer' }, onclick: () => ((st.sel = e.key), (st.target = ''), render()) },
+              h('td', { class: 'nowrap' }, e.repere),
+              h('td', {}, e.designation),
+              h('td', {}, FAMILIES[e.famille]),
+              h('td', {}, sourceText(e)),
+              h('td', { class: 'num nowrap' }, `${fmtT(e.table[0].T)} à ${fmtT(e.table[e.table.length - 1].T)}`),
+              h('td', {}, e.codes.map((c) => CODE_LABELS[c] ?? c).join(', ')),
+            ),
+          ),
+        ),
+      ),
+    );
+  };
+  render();
+  showModal('Catalogue de matériaux', body, { label: 'Catalogue de matériaux', wide: true });
+}

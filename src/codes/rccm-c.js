@@ -322,6 +322,7 @@ export const rccmC = {
     let thin = 0; // points hors du domaine de la figure C 3680.1 (D_o/t_n > 100)
     if (!weightCases.length) notes.push('Aucun cas de poids propre actif : MA = 0.');
 
+    const noSy = new Set();
     mesh.elements.forEach((e, ie) => {
       if (e.kind === 'valve') return; // corps de robinet rigide : vérifié par le fabricant, pas par le code
       const { mat } = e;
@@ -474,6 +475,7 @@ export const rccmC = {
           });
         }
         // situation d'essai (C 3657) : P_e·D_o/(2t_n) ≤ 0,95·S_y, S_y à la température d'essai
+        if (Pe > 0 && !(atC.Sy > 0)) noSy.add(mat.id);
         if (Pe > 0 && atC.Sy > 0) {
           const allowE = K11 * atC.Sy;
           rows.push({
@@ -498,9 +500,12 @@ export const rccmC = {
     notes.push('Éq. (8) évaluée seulement aux points où l’éq. (7) n’est pas satisfaite.');
     if (levelD) notes.push('Niveau D : éq. (10′) évaluée aux points où la contrainte de pression P·Dₒ/(2tₙ) ne dépasse pas S_h ; éq. (10″) partout où le tube est sous pression.');
     if (Pe > 0) notes.push(`Situation d’essai : éq. (11) avec P_e = ${fr(Pe)} MPa et S_y à ${fr(tRef)} °C.`);
-    notes.push('Valeurs matériaux indicatives à confirmer dans l’édition RCC-M applicable.');
+    // matériaux sans origine RCC-M connue (bibliothèque par défaut, saisie libre)
+    const used = new Set(mesh.elements.map((e) => e.mat));
+    if ([...used].some((mt) => !mt?.origin?.codes?.includes('rccm-c'))) notes.push('Valeurs matériaux indicatives à confirmer dans l’édition RCC-M applicable.');
     const warnings = thin ? [`RCC-M : ${thin} point(s) avec Dₒ/tₙ > 100, hors du domaine des indices de contrainte et facteurs de flexibilité de la figure C 3680.1.`] : [];
     if (thin) notes.push(warnings[0]);
+    if (noSy.size) warnings.push(`RCC-M : S_y non renseignée pour ${[...noSy].join(', ')} — éq. (11) de la situation d’essai non vérifiée sur ces matériaux.`);
     return { rows, summary, notes, warnings, f };
   },
 
