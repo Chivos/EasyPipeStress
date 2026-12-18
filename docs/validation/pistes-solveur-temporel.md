@@ -8,7 +8,7 @@ chercher ou à faire. Il est tenu à la main.
 
 ### 1.1 Cas de validation de Code_Aster, sur le cœur du solveur
 
-Trois cas de validation documentés de Code_Aster, résolus là-bas par
+Quatre cas de validation documentés de Code_Aster, résolus là-bas par
 recombinaison modale avec chocs, la méthode de ce solveur. Ils sont rejoués à
 chaque `npm test` (`tests/aster.test.mjs`).
 
@@ -16,6 +16,7 @@ chaque `npm test` (`tests/aster.test.mjs`).
 |---|---|---|---|---|
 | SDND101, lâcher d'un système masse-ressort avec choc | V5.01.101 | 100 kg, ressort 10⁴ N/m, butée 10⁶ N/m, jeu nul, vitesse initiale 1 m/s | Analytique : effort maximal 9950 N, durée du choc 0,03126 s, impulsion 198,0 N·s, second choc à 0,361 s | 0,01 % sur l'effort au pas du document (5·10⁻⁴ s) ; moins de 1 % avec un pas dix fois plus grand, repris en pas fins pendant le choc |
 | SDND102, réponse sismique d'un système masse-ressort à jeu | V5.01.102, modélisation A | 25 kg, 98 696 N/m (10 Hz), paroi fixe à 0,5 mm, butée 5,76·10⁷ N/m, amortissement 7 %, accélération de l'ancrage sin(20πt) | Huit déplacements absolus tabulés entre 0,05 et 1 s | 0,8 % du plus grand déplacement au pas de 1 ms, 0,7 % à 0,25 ms |
+| SDND121, masse-ressort avec chocs sous effort imposé | V5.01.121 | 156 kg, ressort 2·10⁶ N/m, butée 10¹⁰ N/m à 1 mm, sans amortissement, effort 3 kN·sin(2π·5t) pendant 4 s | Analytique par morceaux : instants d'entrée et de sortie du premier et du dernier choc (tolérance du document 1,2·10⁻⁵ s), bilan d'énergie (0,1 J) | Au pas du document (4·10⁻⁶ s) : 70 chocs, instants à 3·10⁻⁶ s au plus, écart d'énergie 0,002 J. Au pas de 1 ms : premier choc à 2·10⁻⁵ s, effort du premier choc à 0,3 % |
 | SDNL111, impact de deux poutres | V5.02.111 | Barre libre lancée à 1 m/s contre une barre encastrée, acier, 1 m, section 2 cm × 2 cm, 20 modes par barre, butée 5·10⁹ N/m | Analytique (ondes) : déplacement du point de choc, effort E·S·V₀/(2c), durée 4L/c, impulsion 2·m·V₀ | 0,4 % du plus grand déplacement, 0,4 % sur l'impulsion, 0,3 % sur la durée, 3 % sur le palier d'effort |
 
 Précisions utiles à qui reprendrait ces cas :
@@ -33,6 +34,15 @@ Précisions utiles à qui reprendrait ces cas :
   premiers instants. Au dernier (10⁻³ s), la solution exacte vaut 2,10·10⁻⁴ m
   pour 2·10⁻⁴ m dans le document : notre calcul, sans amortissement de choc,
   suit la solution exacte.
+- **SDND121.** L'effort imposé est porté par l'accélération d'ancrage −F/m,
+  comme pour SDND102. La suite des chocs est sensible : au pas de 1 ms, le
+  nombre de chocs en 4 s passe de 70 à 72 selon l'arrondi du calcul de
+  l'effort, et l'instant du dernier choc s'écarte de 3·10⁻⁵ à 6·10⁻⁴ s selon
+  le pas (de 1 ms à 0,1 ms). C'est le propre d'un oscillateur à chocs entretenu
+  (le document lui-même calcule à 4·10⁻⁶ s) ; le test ne contrôle donc, au pas
+  courant, que le premier choc. Le document fournit une solution par morceaux,
+  non des formules : la première entrée est recalculée par le vol libre
+  analytique (2,4867876·10⁻² s, identique).
 - **Portée.** Ces cas contrôlent le cœur du solveur : intégration, loi de
   contact, pas adaptatif, conditions initiales. Ils ne contrôlent ni la
   génération des accélérogrammes, ni la base réduite (modes et vecteurs de
@@ -121,10 +131,19 @@ forces étant appliquées aux nœuds, il demande aussi une excitation imposée
 
 ### 3.3 Autres cas de Code_Aster à examiner
 
-Fascicules V5.01 (systèmes discrets) et V5.02 (poutres). Repérés, non lus :
-SDND100 (lâcher d'un patin frottant : frottement dynamique, hors du périmètre
-actuel), SDND103 (liaison non linéaire en traction-compression), SDND120
-(dispositif anti-sismique), SDND124.
+Fascicules V5.01 et V6.08 (systèmes discrets), V5.02 et V6.02 (poutres). À garder :
+SDND100 et SDND106 (patin frottant, frottement de Coulomb en dynamique,
+solutions analytiques : utiles seulement si le frottement sous séisme était
+pris en compte, ce qui n'est pas le choix actuel), SDND103 (liaison non
+linéaire en traction-compression, non lu), SDND120 (dispositif anti-sismique,
+absent de l'application).
+Examinés et écartés (décembre 2026) : SDNL113 (lyre des essais ELSA sous
+séisme : non-linéarité par plasticité des coudes), SDNL112 (tube de générateur
+de vapeur à support à jeu : excitation fluide-élastique, référence de
+non-régression), SSNL117 et SSNL132 (élastoplasticité), SSND118 (efforts en
+non-régression), SDND105 et SDND124 (flambage d'obstacle, ressort
+écrouissable). SSND116 (jeu et frottement en statique) est repris dans
+`tests/friction.test.mjs`.
 
 ### 3.4 Tuyauteries à supports non linéaires sous séisme
 
@@ -357,7 +376,9 @@ l'environnement de calcul.
 
 - SDND101 : https://code-aster.org/doc/default/fr/man_v/v5/v5.01.101.pdf
 - SDND102 : https://code-aster.org/doc/default/fr/man_v/v5/v5.01.102.pdf
+- SDND121 : https://code-aster.org/doc/default/fr/man_v/v5/v5.01.121.pdf
 - SDNL111 : https://code-aster.org/doc/default/fr/man_v/v5/v5.02.111.pdf
+- SSND116 : https://code-aster.org/doc/default/fr/man_v/v6/v6.08.116.pdf
 - Salmon (communication de 1982, résumé) : https://www.osti.gov/biblio/5346472
 - Salmon, Verma et Youtsos, J. Pressure Vessel Technology 107, février 1985, p. 64-67
 - Bezler, Simos et Wang, BNL-66292 : https://www.osti.gov/biblio/11440

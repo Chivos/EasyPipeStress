@@ -1,7 +1,9 @@
-// Cœur du solveur temporel (src/fem/transient.js) contrôlé sur trois cas de validation documentés
+// Cœur du solveur temporel (src/fem/transient.js) contrôlé sur quatre cas de validation documentés
 // de Code_Aster, résolus là-bas par recombinaison modale avec chocs — la méthode de ce solveur :
 //  - SDND101 (V5.01.101) : lâcher d'un système masse-ressort avec choc, solution analytique ;
 //  - SDND102 (V5.01.102) : réponse sismique d'un système masse-ressort à jeu, valeurs tabulées ;
+//  - SDND121 (V5.01.121) : masse-ressort à butée raide sous effort sinusoïdal, 4 s et 70 chocs,
+//    solution analytique par morceaux (instants d'entrée et de sortie du contact) ;
 //  - SDNL111 (V5.02.111) : impact de deux poutres, solution analytique (ondes).
 // Unités : m, kg, N, s. Les coordonnées modales sont normées à la masse : pour un oscillateur de
 // masse m, q = u·√m et la projection du contact vaut 1/√m.
@@ -168,4 +170,72 @@ test('SDNL111 — barre libre lancée contre une barre encastrée : solution ana
   // effort de contact : palier à E·S·V₀/(2c), à la troncature modale près (oscillations de Gibbs)
   const plateau = frames.filter((f) => f[0] > 0.5 * tau && f[0] < 3.5 * tau).map((f) => f[1]);
   near(plateau.reduce((s, x) => s + x, 0) / plateau.length, force, 0.05, 'effort moyen du palier');
+});
+
+test('SDND121 — masse-ressort à butée raide sous effort sinusoïdal : instants des chocs et bilan d’énergie', () => {
+  // m = 156 kg, k = 2·10⁶ N/m, butée 10¹⁰ N/m à 1 mm, sans amortissement, repos initial,
+  // effort F = 3 kN·sin(2π·5t) pendant 4 s. L'effort est porté par l'« accélérogramme » −F/m
+  // (participation √m) : m·ü + k·u = F, comme dans le document.
+  const m = 156, k = 2e6, Kc = 1e10, gap = 1e-3, Fa = 3e3, W = 10 * Math.PI, T = 4;
+  const w0 = Math.sqrt(k / m);
+  const force = (t) => Fa * Math.sin(W * t);
+  // vol libre depuis le repos : u = Fa/(k − mΩ²)·(sin Ωt − (Ω/ω₀)·sin ω₀t) ; premier passage au jeu
+  const flight = (t) => (Fa / (k - m * W * W)) * (Math.sin(W * t) - (W / w0) * Math.sin(w0 * t));
+  let [lo, hi] = [0.02, 0.03];
+  for (let i = 0; i < 60; i++) [lo, hi] = flight((lo + hi) / 2) < gap ? [(lo + hi) / 2, hi] : [lo, (lo + hi) / 2];
+  // valeurs du document (§ 3.3.1), tolérance du document 1,2·10⁻⁵ s
+  const REF = { firstIn: 2.4867876e-2, firstOut: 2.5260518e-2, lastIn: 3.886525493, lastOut: 3.886916559 };
+  near(lo, REF.firstIn, 0, 'première entrée, vol libre analytique', 1e-9);
+  const run = (dt, duration = T) => {
+    const steps = Math.round(duration / dt);
+    const acc = Float64Array.from({ length: steps + 1 }, (_, i) => -force(i * dt) / m);
+    const frames = [];
+    const out = integrate({
+      omega: Float64Array.of(w0),
+      xi: Float64Array.of(0),
+      gamma: [Float64Array.of(Math.sqrt(m)), null, null],
+      acc: [acc, null, null],
+      contacts: [{ law: { d1: -Infinity, d2: gap, k: [0, 0, 0, Kc] }, psi: Float64Array.of(1 / Math.sqrt(m)), d0: 0, f0: 0 }],
+      dt,
+      steps,
+      substeps: substepsFor(dt, Kc, m),
+      onFrame: (q, total, t) => frames.push([t, q[0] / Math.sqrt(m)]),
+    });
+    // entrées et sorties : passage du déplacement au jeu, interpolé entre deux images
+    const enter = [], leave = [];
+    for (let i = 1; i < frames.length; i++) {
+      const [ta, ua] = frames[i - 1], [tb, ub] = frames[i];
+      if ((ua - gap) * (ub - gap) >= 0) continue;
+      (ub > ua ? enter : leave).push(ta + ((gap - ua) / (ub - ua)) * (tb - ta));
+    }
+    return { out, frames, enter, leave };
+  };
+  // pas du document (4·10⁻⁶ s) : les quatre instants dans la tolérance du document
+  const fine = run(4e-6);
+  assert.equal(fine.out.unconverged, 0);
+  assert.equal(fine.enter.length, 70, '70 chocs en 4 s');
+  near(fine.enter[0], REF.firstIn, 0, 'première entrée', 1.2e-5);
+  near(fine.leave[0], REF.firstOut, 0, 'première sortie', 1.2e-5);
+  near(fine.enter.at(-1), REF.lastIn, 0, 'dernière entrée', 1.2e-5);
+  near(fine.leave.at(-1), REF.lastOut, 0, 'dernière sortie', 1.2e-5);
+  // bilan d'énergie : énergie cinétique + ressort + butée = travail de l'effort, à chaque image ; le
+  // document admet 0,1 J d'écart (l'énergie du ressort au jeu vaut 1 J)
+  let work = 0, worst = 0;
+  const f = fine.frames;
+  for (let i = 1; i < f.length - 1; i++) {
+    work += force(0.5 * (f[i - 1][0] + f[i][0])) * (f[i][1] - f[i - 1][1]);
+    const v = (f[i + 1][1] - f[i - 1][1]) / (f[i + 1][0] - f[i - 1][0]);
+    const p = Math.max(0, f[i][1] - gap);
+    worst = Math.max(worst, Math.abs(0.5 * m * v * v + 0.5 * k * f[i][1] ** 2 + 0.5 * Kc * p * p - work));
+  }
+  assert.ok(worst < 0.1, `écart du bilan d’énergie : ${worst} J`);
+  // pas courant de 1 ms, repris en pas fins pendant les chocs (règle du solveur) : premier choc à 2·10⁻⁵ s
+  // près, effort du premier choc à 1 % de celui du calcul au pas du document. La suite des chocs est
+  // sensible : à ce pas, leur nombre en 4 s (70 ou 72) change avec l'arrondi de l'effort ; il n'est
+  // contrôlé qu'au pas du document.
+  const coarse = run(1e-3);
+  assert.equal(coarse.out.unconverged, 0);
+  near(coarse.enter[0], REF.firstIn, 0, 'première entrée, pas de 1 ms', 2e-5);
+  near(coarse.leave[0], REF.firstOut, 0, 'première sortie, pas de 1 ms', 2.5e-5);
+  near(run(1e-3, 0.03).out.maxForce[0], run(4e-6, 0.03).out.maxForce[0], 0.01, 'effort du premier choc, pas de 1 ms');
 });
