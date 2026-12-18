@@ -6,15 +6,16 @@ import { h } from './dom.js';
 import { fmt } from '../core/units.js';
 import { combineSigned } from '../analysis.js';
 import { SUPPORT_KINDS } from '../components/support.js';
+import { t } from '../i18n.js';
 import { MATCH } from '../fem/motion-checks.js';
 import { PSD } from '../fem/psd.js';
 
 // Échelle « 4 plages » des taux de travail
 const BANDS = [
-  [0.5, '#2f9e44', '< 0,5'],
-  [0.8, '#d4a017', '0,5 – 0,8'],
-  [1.0, '#e8590c', '0,8 – 1,0'],
-  [Infinity, '#c2185b', '> 1,0 (non conforme)'],
+  [0.5, '#2f9e44', t('< 0,5')],
+  [0.8, '#d4a017', t('0,5 – 0,8')],
+  [1.0, '#e8590c', t('0,8 – 1,0')],
+  [Infinity, '#c2185b', t('> 1,0 (non conforme)')], // traduit à l'affichage (RATIO_LEGEND)
 ];
 export function ratioColor(r) {
   if (!Number.isFinite(r)) return '#888';
@@ -22,24 +23,25 @@ export function ratioColor(r) {
 }
 
 /** Échelle continue « jet » (bleu → cyan → vert → jaune → rouge) sur [0, 1]. */
-export function jetColor(t) {
-  const x = Math.max(0, Math.min(1, t));
+export function jetColor(u) {
+  const x = Math.max(0, Math.min(1, u));
   const c = (v) => Math.round(255 * Math.max(0, Math.min(1, v)));
   return `rgb(${c(1.5 - Math.abs(4 * x - 3))},${c(1.5 - Math.abs(4 * x - 2))},${c(1.5 - Math.abs(4 * x - 1))})`;
 }
 const ratioJet = (r) => (r > 1 ? '#c2185b' : jetColor(r));
 
-const RATIO_LEGEND = { title: 'Taux de travail', items: BANDS.map(([, color, text]) => [color, text]) };
-const RATIO_JET_LEGEND = { title: 'Taux de travail', gradient: { max: 1, unit: '', colorOf: jetColor, digits: 2 }, notes: ['> 1,0 : magenta (non conforme)'] };
+// légendes recréées à chaque affichage : elles suivent la langue choisie
+const RATIO_LEGEND = () => ({ title: t('Taux de travail'), items: BANDS.map(([, color, text]) => [color, t(text)]) });
+const RATIO_JET_LEGEND = () => ({ title: t('Taux de travail'), gradient: { max: 1, unit: '', colorOf: jetColor, digits: 2 }, notes: [t('> 1,0 : magenta (non conforme)')] });
 
 /** Cas affichables (cas EF + combinaison de service W + T). */
 export function displayCases(result) {
   if (!result) return [];
   const list = result.cases.filter((c) => c.fe !== false);
   const w = result.cases.find((c) => c.type === 'weight');
-  for (const t of result.cases.filter((c) => c.type === 'thermal')) {
+  for (const tc of result.cases.filter((c) => c.type === 'thermal')) {
     if (w) {
-      const ope = combineSigned(result.cases, [w.id, t.id], `Service (${w.id} + ${t.id})`);
+      const ope = combineSigned(result.cases, [w.id, tc.id], `Service (${w.id} + ${tc.id})`);
       if (ope) list.push(ope);
     }
   }
@@ -90,16 +92,16 @@ export function buildScene(state) {
         // état de poids : déplacement total, les jeux sont dessinés à la même amplification
         scene.displacement = { u: c.u, signed: true, physical: c.type === 'weight', scale, colorOf: dispColor, colorMax: umax };
         scene.legend = {
-          title: `Déplacement total — ${c.id}`,
+          title: t('Déplacement total — {id}', { id: c.id }),
           gradient: { max: umax, unit: 'mm', colorOf: dispColor, digits },
-          notes: [`max ${fmt(umax, digits)} mm au nœud ${at}`, `déformée amplifiée ×${fmtScale(scale)}`],
+          notes: [t('max {v} mm au nœud {n}', { v: fmt(umax, digits), n: at }), t('déformée amplifiée ×{s}', { s: fmtScale(scale) })],
         };
       } else {
         scene.elementColors = mesh.elements.map((e) => dispColor(Math.max(nodeDisp(c.u, e.n1), nodeDisp(c.u, e.n2)) / (umax || 1)));
         scene.legend = {
-          title: `Enveloppe |u| — ${c.id}`,
+          title: t('Enveloppe |u| — {id}', { id: c.id }),
           gradient: { max: umax, unit: 'mm', colorOf: dispColor, digits },
-          notes: [`max ${fmt(umax, digits)} mm au nœud ${at}`, 'valeurs non signées : pas de déformée'],
+          notes: [t('max {v} mm au nœud {n}', { v: fmt(umax, digits), n: at }), t('valeurs non signées : pas de déformée')],
         };
       }
     }
@@ -112,10 +114,10 @@ export function buildScene(state) {
     scene.timeline = player;
     scene.animate = player.playing;
     scene.legend = {
-      title: `Séisme ${arg} — départ ${player.run.names.join(', ') || 'montage'}`,
+      title: t('Séisme {id} — départ {from}', { id: arg, from: player.run.names.join(', ') || t('montage') }),
       gradient: { max: umax, unit: 'mm', colorOf: dispColor, digits: umax >= 10 ? 1 : 2 },
       notes: player.notes,
-      scaleNote: `jeu ${player.history.set} · déformée et jeux ×${fmtScale(scale)}`,
+      scaleNote: t('jeu {n} · déformée et jeux ×{s}', { n: player.history.set, s: fmtScale(scale) }),
     };
   } else if (kind === 'mode' && result.modal) {
     // « mode:k », ou « mode:j.k » quand il y a plusieurs jeux de modes (solveur temporel)
@@ -130,7 +132,7 @@ export function buildScene(state) {
       scene.legend = {
         title: `Mode ${k + 1} — ${fmt(md.freq, 2)} Hz`,
         gradient: { max: 1, unit: '', colorOf: dispColor, digits: 2 },
-        notes: [...(set.label ? [set.label] : []), 'amplitude relative (mode normé)', `maximum au nœud ${maxDispNode(mesh, md.phi)}`],
+        notes: [...(set.label ? [set.label] : []), t('amplitude relative (mode normé)'), t('maximum au nœud {n}', { n: maxDispNode(mesh, md.phi) })],
       };
     }
   } else if (kind === 'ratio' && result.check) {
@@ -150,7 +152,7 @@ export function buildScene(state) {
     });
     const jet = display.ratioMap === 'jet';
     scene.elementColors = Array.from(per, (v, ie) => (mesh.elements[ie].kind === 'valve' ? null : jet ? ratioJet(v) : ratioColor(v)));
-    scene.legend = jet ? RATIO_JET_LEGEND : RATIO_LEGEND;
+    scene.legend = jet ? RATIO_JET_LEGEND() : RATIO_LEGEND();
   }
   return scene;
 }
@@ -210,7 +212,7 @@ function propertyColors(mesh, prop) {
     const color = new Map(keys.map((k, i) => [k, CATEGORY_COLORS[i % CATEGORY_COLORS.length]]));
     return {
       elementColors: elems.map((e) => (e.kind === 'valve' ? null : color.get(name(e)))),
-      legend: { title: prop === 'material' ? 'Matériaux' : 'Sections', items: keys.map((k) => [color.get(k), k]) },
+      legend: { title: prop === 'material' ? t('Matériaux') : t('Sections'), items: keys.map((k) => [color.get(k), k]) },
     };
   }
   const val = (e) => (prop === 'T' ? e.T1 : e.P1);
@@ -222,7 +224,7 @@ function propertyColors(mesh, prop) {
   const shown = values.length > 10 ? [lo, ...values.slice(1, -1).filter((_, i, a) => i % Math.ceil(a.length / 8) === 0), hi] : values;
   return {
     elementColors: elems.map((e) => colorOf(val(e))),
-    legend: { title: prop === 'T' ? 'Température T' : 'Pression P', items: shown.slice().reverse().map((v) => [colorOf(v), `${fmt(v, prop === 'T' ? 0 : 2)} ${unit}`]) },
+    legend: { title: prop === 'T' ? t('Température T') : t('Pression P'), items: shown.slice().reverse().map((v) => [colorOf(v), `${fmt(v, prop === 'T' ? 0 : 2)} ${unit}`]) },
   };
 }
 
@@ -237,10 +239,10 @@ export function renderResultsPanel(app) {
     h(
       'section',
       { class: 'card' },
-      h('h3', {}, 'Calcul'),
-      h('button', { class: 'primary wide', onclick: () => app.run() }, r ? 'Relancer le calcul' : 'Lancer le calcul'),
-      st.runError ? h('div', { class: 'alert error' }, h('b', {}, 'Calcul impossible'), h('pre', {}, st.runError)) : null,
-      r ? h('p', { class: 'muted' }, `${r.mesh.nodes.length} nœuds, ${r.mesh.elements.length} éléments, ${r.sys.n} DDL — ${r.elapsed} ms`) : h('p', { class: 'muted' }, 'Aucun résultat : modifiez le modèle puis lancez le calcul.'),
+      h('h3', {}, t('Calcul')),
+      h('button', { class: 'primary wide', onclick: () => app.run() }, r ? t('Relancer le calcul') : t('Lancer le calcul')),
+      st.runError ? h('div', { class: 'alert error' }, h('b', {}, t('Calcul impossible')), h('pre', {}, st.runError)) : null,
+      r ? h('p', { class: 'muted' }, t('{nodes} nœuds, {elems} éléments, {dof} DDL — {ms} ms', { nodes: r.mesh.nodes.length, elems: r.mesh.elements.length, dof: r.sys.n, ms: r.elapsed })) : h('p', { class: 'muted' }, t('Aucun résultat : modifiez le modèle puis lancez le calcul.')),
       r && timingText(r) ? h('p', { class: 'muted' }, timingText(r)) : null,
       r?.warnings?.length ? h('div', { class: 'alert warn' }, h('ul', {}, r.warnings.map((w) => h('li', {}, w)))) : null,
     ),
@@ -254,12 +256,12 @@ export function renderResultsPanel(app) {
       h(
         'section',
         { class: 'card' },
-        h('h3', {}, `Dépouillement — ${r.code.label}`),
-        h('div', { class: `verdict ${s.ok ? 'ok' : 'ko'}` }, s.ok ? '✔ Critères satisfaits' : '✘ Critère(s) non satisfait(s)', h('small', {}, ` — taux maximal ${fmt(s.maxRatio, 2)}${s.covered ? ` (${coveredText(r.code, s)})` : ''}`)),
+        h('h3', {}, t('Dépouillement — {code}', { code: t(r.code.label) })),
+        h('div', { class: `verdict ${s.ok ? 'ok' : 'ko'}` }, s.ok ? t('✔ Critères satisfaits') : t('✘ Critère(s) non satisfait(s)'), h('small', {}, ` — ${t('taux maximal {r}', { r: fmt(s.maxRatio, 2) })}${s.covered ? ` (${coveredText(r.code, s)})` : ''}`)),
         h(
           'table',
           { class: 'grid compact' },
-          h('thead', {}, h('tr', {}, th('Critère'), th('Cas'), th('Nœud'), th('σ', true), th('Adm.', true), th('Taux', true))),
+          h('thead', {}, h('tr', {}, th(t('Critère')), th(t('Cas')), th(t('Nœud')), th('σ', true), th(t('Adm.'), true), th(t('Taux'), true))),
           h(
             'tbody',
             {},
@@ -305,7 +307,7 @@ export function renderResultsPanel(app) {
       return h(
         'table',
         { class: 'grid compact' },
-        h('thead', {}, h('tr', {}, th('Mode'), th('f (Hz)', true), th('%X', true), th('%Y', true), th('%Z', true), th(''))),
+        h('thead', {}, h('tr', {}, th(t('Mode')), th('f (Hz)', true), th('%X', true), th('%Y', true), th('%Z', true), th(''))),
         h(
           'tbody',
           {},
@@ -316,12 +318,12 @@ export function renderResultsPanel(app) {
               h('td', {}, k + 1),
               h('td', { class: 'num' }, fmt(md.freq, 2)),
               [0, 1, 2].map((d) => h('td', { class: 'num' }, pct(md.effMass[d], d))),
-              h('td', {}, h('button', { class: 'small ghost', onclick: () => app.setDisplay(`mode:${prefix}${k}`) }, 'voir')),
+              h('td', {}, h('button', { class: 'small ghost', onclick: () => app.setDisplay(`mode:${prefix}${k}`) }, t('voir'))),
             ),
           ),
-          modal.modes.length > shown.length ? h('tr', {}, h('td', { colspan: 6, class: 'muted' }, `… ${modal.modes.length - shown.length} autres modes (onglet « Modes propres »)`)) : null,
-          h('tr', { class: 'total' }, h('td', {}, `Σ ${modal.modes.length} modes`), h('td', {}), [0, 1, 2].map((d) => h('td', { class: 'num' }, pct(sums.eff[d], d))), h('td', {})),
-          h('tr', { class: 'muted' }, h('td', { colspan: 2 }, 'Masse sur supports rigides'), [0, 1, 2].map((d) => h('td', { class: 'num' }, pct(sums.supported[d], d))), h('td', {})),
+          modal.modes.length > shown.length ? h('tr', {}, h('td', { colspan: 6, class: 'muted' }, t('… {n} autres modes (onglet « Modes propres »)', { n: modal.modes.length - shown.length }))) : null,
+          h('tr', { class: 'total' }, h('td', {}, t('Σ {n} modes', { n: modal.modes.length })), h('td', {}), [0, 1, 2].map((d) => h('td', { class: 'num' }, pct(sums.eff[d], d))), h('td', {})),
+          h('tr', { class: 'muted' }, h('td', { colspan: 2 }, t('Masse sur supports rigides')), [0, 1, 2].map((d) => h('td', { class: 'num' }, pct(sums.supported[d], d))), h('td', {})),
         ),
       );
     };
@@ -329,12 +331,12 @@ export function renderResultsPanel(app) {
       h(
         'section',
         { class: 'card' },
-        h('h3', {}, 'Analyse modale'),
-        h('p', {}, h('b', {}, `Masse globale du système : ${fmt(tot[0] * 1000, 0)} kg`), h('small', { class: 'muted' }, ` (tube, fluide, calorifuge et masses ponctuelles)`)),
+        h('h3', {}, t('Analyse modale')),
+        h('p', {}, h('b', {}, t('Masse globale du système : {m} kg', { m: fmt(tot[0] * 1000, 0) })), h('small', { class: 'muted' }, ` ${t('(tube, fluide, calorifuge et masses ponctuelles)')}`)),
         h('p', { class: 'muted' }, 'Les % sont les masses modales effectives (masses participantes) de chaque mode, rapportées à la masse globale, pour chaque direction d’excitation.'),
         seis ? h('p', { class: 'muted' }, `${seis.info.modesUsed} mode(s) sous ${seis.info.cutoff} Hz retenus ; ${Object.entries(seis.info.directions).map(([d, v]) => `${d} : ${fmt(100 * v.captured, 0)} % de masse modale`).join(', ')}.`) : null,
         r.modalSets ? h('p', { class: 'help' }, TRANSIENT_MODES_HELP) : null,
-        sets.flatMap((set) => [set.label ? h('p', {}, h('b', {}, `Modes — ${set.label}`)) : null, tableOf(set)]),
+        sets.flatMap((set) => [set.label ? h('p', {}, h('b', {}, t('Modes — {set}', { set: set.label }))) : null, tableOf(set)]),
       ),
     );
   }
@@ -353,7 +355,7 @@ export const BOTTOM_TABS = [
 export function renderBottom(app) {
   const st = app.state;
   const r = st.result;
-  if (!r) return h('p', { class: 'muted pad' }, 'Les tableaux de résultats apparaîtront ici après le calcul.');
+  if (!r) return h('p', { class: 'muted pad' }, t('Les tableaux de résultats apparaîtront ici après le calcul.'));
   const f = st.filter;
   const cases = displayCases(r);
   if (!cases.find((c) => c.id === f.case)) f.case = cases[0]?.id;
@@ -361,9 +363,9 @@ export function renderBottom(app) {
   const caseSel = h(
     'select',
     { onchange: (e) => app.setUi(() => (f.case = e.target.value)) },
-    cases.map((x) => h('option', { value: x.id, selected: x.id === f.case }, `${x.id} — ${x.label}${x.signed ? '' : ' (enveloppe)'}`)),
+    cases.map((x) => h('option', { value: x.id, selected: x.id === f.case }, `${x.id} — ${x.label}${x.signed ? '' : ` ${t('(enveloppe)')}`}`)),
   );
-  const internalChk = h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: f.internal, onchange: (e) => app.setUi(() => (f.internal = e.target.checked)) }), ' nœuds internes');
+  const internalChk = h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: f.internal, onchange: (e) => app.setUi(() => (f.internal = e.target.checked)) }), ` ${t('nœuds internes')}`);
   // repère de présentation des déplacements et efforts sur supports
   const local = f.frame === 'local';
   const ax = frameAxes(local);
@@ -372,8 +374,8 @@ export function renderBottom(app) {
   const frameSel = h(
     'select',
     { title: LOCAL_FRAME_HELP, onchange: (e) => app.setUi(() => (f.frame = e.target.value)) },
-    h('option', { value: 'global', selected: !local }, 'Repère global (X, Y, Z)'),
-    h('option', { value: 'local', selected: local }, 'Repère local (U, V, W)'),
+    h('option', { value: 'global', selected: !local }, t('Repère global (X, Y, Z)')),
+    h('option', { value: 'local', selected: local }, t('Repère local (U, V, W)')),
   );
   const nodeOk = (label) => {
     const n = r.mesh.nodes[r.mesh.nodeIndex.get(label)];
@@ -386,9 +388,9 @@ export function renderBottom(app) {
       return h(
         'div',
         {},
-        h('div', { class: 'toolbar' }, caseSel, internalChk, frameSel, c && !c.signed ? h('span', { class: 'muted' }, 'Valeurs enveloppes (non signées).') : null),
+        h('div', { class: 'toolbar' }, caseSel, internalChk, frameSel, c && !c.signed ? h('span', { class: 'muted' }, t('Valeurs enveloppes (non signées).')) : null),
         simpleTable(
-          ['Nœud', ...ax.map((a) => `D${a} (mm)`), ...ax.map((a) => `R${a} (°)`)],
+          [t('Nœud'), ...ax.map((a) => `D${a} (mm)`), ...ax.map((a) => `R${a} (°)`)],
           r.mesh.nodes
             .map((n, i) => ({ n, i }))
             .filter(({ n }) => nodeOk(n.label))
@@ -407,21 +409,21 @@ export function renderBottom(app) {
           { class: 'toolbar' },
           caseSel,
           frameSel,
-          h('span', { class: 'muted' }, `Efforts exercés par la tuyauterie sur le support (${local ? 'repère local U, V, W du nœud' : 'repère global'}). Clic sur une ligne : tous les cas et combinaisons.`),
+          h('span', { class: 'muted' }, local ? t('Efforts exercés par la tuyauterie sur le support (repère local U, V, W du nœud). Clic sur une ligne : tous les cas et combinaisons.') : t('Efforts exercés par la tuyauterie sur le support (repère global). Clic sur une ligne : tous les cas et combinaisons.')),
         ),
         simpleTable(
-          ['Nœud', 'Repère', 'Type', ...ax.map((a) => `F${a} (N)`), ...ax.map((a) => `M${a} (N·m)`)],
+          [t('Nœud'), t('Repère'), t('Type'), ...ax.map((a) => `F${a} (N)`), ...ax.map((a) => `M${a} (N·m)`)],
           // un nœud à plusieurs supports : ligne de bilan (somme), puis une ligne par support
           supportGroups(r.mesh).flatMap(({ node, ks }) => {
             const label = r.mesh.nodes[node].label;
             const cells = (v) => [...[0, 1, 2].map((d) => fmt(v[d], 0)), ...[3, 4, 5].map((d) => fmt(v[d] / 1000, 0))];
             const one = (k, sub) => {
               const s = r.mesh.supports[k];
-              return Object.assign([sub ? '' : label, sub ? `↳ ${s.label}` : s.label, SUPPORT_KINDS[s.kind]?.label ?? s.kind, ...cells(cs.slice(k * 6, k * 6 + 6))], { k, node: label, cls: sub ? 'sub' : '' });
+              return Object.assign([sub ? '' : label, sub ? `↳ ${s.label}` : s.label, (SUPPORT_KINDS[s.kind] ? t(SUPPORT_KINDS[s.kind].label) : s.kind), ...cells(cs.slice(k * 6, k * 6 + 6))], { k, node: label, cls: sub ? 'sub' : '' });
             };
             if (ks.length === 1) return [one(ks[0], false)];
-            const sum = [0, 1, 2, 3, 4, 5].map((d) => ks.reduce((t, k) => t + cs[k * 6 + d], 0));
-            const total = Object.assign([label, ks.map((k) => r.mesh.supports[k].label).join(' + '), `Bilan de ${ks.length} supports`, ...cells(sum)], { ks, node: label, cls: 'group' });
+            const sum = [0, 1, 2, 3, 4, 5].map((d) => ks.reduce((acc, k) => acc + cs[k * 6 + d], 0));
+            const total = Object.assign([label, ks.map((k) => r.mesh.supports[k].label).join(' + '), t('Bilan de {n} supports', { n: ks.length }), ...cells(sum)], { ks, node: label, cls: 'group' });
             return [total, ...ks.map((k) => one(k, true))];
           }),
           (row) => {
@@ -437,9 +439,9 @@ export function renderBottom(app) {
       return h(
         'div',
         {},
-        h('div', { class: 'toolbar' }, caseSel, internalChk, h('span', { class: 'muted' }, 'Repère local : N axial (+ traction), Mt torsion, Mf flexion, M résultant. Clic sur une ligne : tous les cas et combinaisons.')),
+        h('div', { class: 'toolbar' }, caseSel, internalChk, h('span', { class: 'muted' }, t('Repère local : N axial (+ traction), Mt torsion, Mf flexion, M résultant. Clic sur une ligne : tous les cas et combinaisons.'))),
         simpleTable(
-          ['Élément', 'Nœud', 'N (N)', 'Vy (N)', 'Vz (N)', 'Mt (N·m)', 'Mf (N·m)', 'M rés. (N·m)'],
+          [t('Élément'), t('Nœud'), 'N (N)', 'Vy (N)', 'Vz (N)', 'Mt (N·m)', 'Mf (N·m)', t('M rés. (N·m)')],
           r.mesh.elements.flatMap((e, ie) =>
             [0, 1]
               .filter((end) => nodeOk(r.mesh.nodes[end ? e.n2 : e.n1].label))
@@ -459,7 +461,7 @@ export function renderBottom(app) {
         ),
       );
     case 'modes': {
-      if (!r.modal) return h('p', { class: 'muted pad' }, 'Pas d’analyse modale (aucun cas sismique spectral actif).');
+      if (!r.modal) return h('p', { class: 'muted pad' }, t('Pas d’analyse modale (aucun cas sismique spectral actif).'));
       const tot = r.modal.totalMass;
       const tableOf = ({ modal, prefix }) => {
         const cum = [0, 0, 0];
@@ -467,10 +469,10 @@ export function renderBottom(app) {
         const pct = (v, d) => fmt((100 * v) / (modal.totalMass[d] || 1), 1);
         const totalRow = ['Σ', '', '', '', '', '', ...sums.eff.map(pct), ...sums.eff.map(pct)];
         totalRow.total = true;
-        const supRow = ['Supports rigides', '', '', '', '', '', ...sums.supported.map(pct), '', '', ''];
+        const supRow = [t('Supports rigides'), '', '', '', '', '', ...sums.supported.map(pct), '', '', ''];
         supRow.total = true;
         return simpleTable(
-          ['Mode', 'f (Hz)', 'T (s)', 'Γx', 'Γy', 'Γz', '%X', '%Y', '%Z', 'ΣX %', 'ΣY %', 'ΣZ %'],
+          [t('Mode'), 'f (Hz)', 'T (s)', 'Γx', 'Γy', 'Γz', '%X', '%Y', '%Z', 'ΣX %', 'ΣY %', 'ΣZ %'],
           modal.modes.map((md, k) => {
             md.effMass.forEach((v, d) => (cum[d] += v));
             return [k + 1, fmt(md.freq, 3), fmt(1 / md.freq, 4), ...md.gamma.map((g) => fmt(g, 4)), ...md.effMass.map(pct), ...cum.map(pct)];
@@ -481,9 +483,9 @@ export function renderBottom(app) {
       return h(
         'div',
         {},
-        h('p', {}, h('b', {}, `Masse globale du système : ${fmt(tot[0] * 1000, 0)} kg`), h('span', { class: 'muted' }, MODES_NOTE)),
+        h('p', {}, h('b', {}, t('Masse globale du système : {m} kg', { m: fmt(tot[0] * 1000, 0) })), h('span', { class: 'muted' }, MODES_NOTE)),
         r.modalSets ? h('p', { class: 'help' }, TRANSIENT_MODES_HELP) : null,
-        modalSetsOf(r).flatMap((set) => [set.label ? h('p', {}, h('b', {}, `Modes — ${set.label}`)) : null, tableOf(set)]),
+        modalSetsOf(r).flatMap((set) => [set.label ? h('p', {}, h('b', {}, t('Modes — {set}', { set: set.label }))) : null, tableOf(set)]),
       );
     }
     default:
@@ -497,50 +499,51 @@ export function contactStateText(c, st) {
   const N = (v) => `${fmt(Math.abs(v), 0)} N`;
   switch (st.status) {
     case 'contact':
-      return `en contact (${N(st.force)})`;
+      return t('en contact ({f})', { f: N(st.force) });
     case 'lifted':
-      return `décollé (${mm(st.d)})`;
+      return t('décollé ({d})', { d: mm(st.d) });
     case 'open': {
       // jeu du côté où se fait le déplacement ; un côté sans butée reste libre
       const limit = st.d >= 0 ? c.d2 : -c.d1;
-      if (!Number.isFinite(limit)) return `libre de ce côté (${mm(st.d)})`;
+      if (!Number.isFinite(limit)) return t('libre de ce côté ({d})', { d: mm(st.d) });
       return `ouvert (${mm(st.d)} sur ${mm(limit)}${c.d2 === -c.d1 ? '' : ` côté ${st.d >= 0 ? '+' : '−'}`})`;
     }
     case 'closedPlus':
-      return `fermé côté + (${N(st.force)})`;
+      return t('fermé côté + ({f})', { f: N(st.force) });
     case 'closedMinus':
-      return `fermé côté − (${N(st.force)})`;
+      return t('fermé côté − ({f})', { f: N(st.force) });
     case 'stopHigh':
-      return `butée haute (${N(st.force)})`;
+      return t('butée haute ({f})', { f: N(st.force) });
     case 'stopLow':
-      return `butée basse (${N(st.force)})`;
+      return t('butée basse ({f})', { f: N(st.force) });
     case 'held':
-      return `actif (${N(st.force)})`;
+      return t('actif ({f})', { f: N(st.force) });
     default:
-      return `libre (${mm(st.d)})`;
+      return t('libre ({d})', { d: mm(st.d) });
   }
 }
 
 /** Libellé du frottement d'un support dans un état calculé : glissement (force à la limite) ou adhérence. */
 export function frictionStateText(f) {
   const N = (v) => `${fmt(Math.abs(v), 0)} N`;
-  if (!f.active) return 'sans objet (contact inactif)';
-  if (!(f.limit > 1e-6)) return 'nul (support déchargé)';
-  return f.slip ? `glisse (${N(f.force)}, ${fmt(f.delta, 2)} mm)` : `adhère (${N(f.force)} pour ${N(f.limit)} admis)`;
+  if (!f.active) return t('sans objet (contact inactif)');
+  if (!(f.limit > 1e-6)) return t('nul (support déchargé)');
+  return f.slip ? t('glisse ({f}, {d} mm)', { f: N(f.force), d: fmt(f.delta, 2) }) : t('adhère ({f} pour {lim} admis)', { f: N(f.force), lim: N(f.limit) });
 }
 
-const CONTACT_KINDS = { rest: 'appui simple', gap: 'jeu', stop: 'butées du ressort', fixed: 'blocage' };
-const axisName = (d) => ['X', 'Y', 'Z'].find((_, i) => Math.abs(Math.abs(d[i]) - 1) < 1e-6) ?? 'biais';
+// libellés traduits à l'affichage (contactKindText)
+const CONTACT_KINDS = { rest: t('appui simple'), gap: t('jeu'), stop: t('butées du ressort'), fixed: t('blocage') };
+const axisName = (d) => ['X', 'Y', 'Z'].find((_, i) => Math.abs(Math.abs(d[i]) - 1) < 1e-6) ?? t('biais');
 /** Jeux d'une direction, côté − puis côté + (mm) : « 5 » s'ils sont égaux, « −2 / +5 », « − libre / +3 ». */
 export function gapText(minus, plus) {
   if (minus === plus) return `${fmt(minus, 2)} mm`;
-  const side = (g, sign) => (Number.isFinite(g) ? `${sign}${fmt(g, 2)}` : `${sign} libre`);
+  const side = (g, sign) => (Number.isFinite(g) ? `${sign}${fmt(g, 2)}` : `${sign} ${t('libre')}`);
   return `${side(minus, '−')} / ${side(plus, '+')} mm`;
 }
 /** Nature d'un contact pour les tableaux : type, direction, et jeux s'ils diffèrent d'un côté à l'autre. */
 function contactKindText(c, kinds = CONTACT_KINDS) {
-  if (c.kind !== 'gap' && c.kind !== 'fixed') return kinds[c.kind];
-  return `${kinds[c.kind]} ${axisName(c.dir)}${c.kind === 'gap' && c.d2 !== -c.d1 ? ` (${gapText(-c.d1, c.d2)})` : ''}`;
+  if (c.kind !== 'gap' && c.kind !== 'fixed') return t(kinds[c.kind]);
+  return `${t(kinds[c.kind])} ${axisName(c.dir)}${c.kind === 'gap' && c.d2 !== -c.d1 ? ` (${gapText(-c.d1, c.d2)})` : ''}`;
 }
 
 /**
@@ -560,7 +563,7 @@ export function contactRows(r) {
   // un frottement par contact frottant : la nature du contact est précisée quand le support en a plusieurs
   const several = (f) => states[0].friction.filter((x) => x.support === f.support).length > 1;
   (states[0]?.friction ?? []).forEach((f0, j) => {
-    const row = [name(f0.support), `frottement μ = ${fmt(f0.mu, 2)}${several(f0) ? ` — ${contactKindText(contacts[f0.contact])}` : ''}`, ...states.map((st) => frictionStateText(st.friction[j]))];
+    const row = [name(f0.support), `${t('frottement')} μ = ${fmt(f0.mu, 2)}${several(f0) ? ` — ${contactKindText(contacts[f0.contact])}` : ''}`, ...states.map((st) => frictionStateText(st.friction[j]))];
     row.changed = states.some((st) => st.friction[j].active && st.friction[j].slip && st.friction[j].limit > 1e-6);
     rows.push(row);
   });
@@ -606,7 +609,7 @@ export function timingText(r) {
   if (!runs.length) return '';
   const s = (ms) => `${fmt(ms / 1000, 1)} s`;
   const sets = runs.reduce((n, i) => n + i.accelerograms, 0);
-  const work = `Solveur temporel : ${sets} jeu(x), ${s(runs.reduce((t, i) => t + i.timing.signals, 0))} de génération des accélérogrammes et ${s(runs.reduce((t, i) => t + i.timing.integration, 0))} d’intégration (temps cumulés des jeux)`;
+  const work = `Solveur temporel : ${sets} jeu(x), ${s(runs.reduce((acc, i) => acc + i.timing.signals, 0))} de génération des accélérogrammes et ${s(runs.reduce((acc, i) => acc + i.timing.integration, 0))} d’intégration (temps cumulés des jeux)`;
   const b = r.background;
   if (!b) return `${work}.`;
   return b.tasks > 0 ? `${work} ; ${b.tasks} tâche(s) de fond menée(s) de front, ${b.cores || '?'} cœur(s) annoncé(s) par le navigateur.` : `${work} ; calculés sur la page, les tâches de fond n’étant pas disponibles dans ce navigateur.`;
@@ -675,14 +678,14 @@ export function timeHistorySummary(r, c) {
     : ` De ${fmt(i.band[0], 1)} à ${fmt(i.band[1], 0)} Hz.`;
   const contacts = i.contacts.map((s) => {
     const law = r.nonlinear?.contacts[s.index];
-    return [name(s.support), law ? contactKindText(law) : CONTACT_KINDS[s.kind], [...new Set(s.status0.map((st) => STATUS_TEXT[st] ?? st))].join(' / '), s.changes ? String(s.changes) : 'aucun', `${fmt(s.maxForce, 0)} N`];
+    return [name(s.support), law ? contactKindText(law) : t(CONTACT_KINDS[s.kind]), [...new Set(s.status0.map((st) => (STATUS_TEXT[st] ? t(STATUS_TEXT[st]) : st)))].join(' / '), s.changes ? String(s.changes) : t('aucun'), `${fmt(s.maxForce, 0)} N`];
   });
   return {
-    title: `Séisme ${c.id} — calcul temporel`,
+    title: t('Séisme {id} — calcul temporel', { id: c.id }),
     text,
     base,
-    directionHead: ['Dir.', 'Masse modale', 'ZPA (g)', 'Max. (g)', 'Spectre obtenu / demandé, par signal', 'Spectre moyen des jeux / demandé (min. / max.)', 'Densité / cible (min., moyenne des jeux)'],
-    motionHead: ['Dir.', 'Phase forte (s)', 'V/A (cm/s par g)', 'AD/V²', 'Vitesse max. (cm/s)', 'Déplacement max. (cm)', 'Durée / Nyquist (min.)'],
+    directionHead: [t('Dir.'), t('Masse modale'), 'ZPA (g)', 'Max. (g)', t('Spectre obtenu / demandé, par signal'), t('Spectre moyen des jeux / demandé (min. / max.)'), t('Densité / cible (min., moyenne des jeux)')],
+    motionHead: [t('Dir.'), t('Phase forte (s)'), t('V/A (cm/s par g)'), 'AD/V²', t('Vitesse max. (cm/s)'), t('Déplacement max. (cm)'), t('Durée / Nyquist (min.)')],
     motions,
     motionNote:
       'Caractéristiques des signaux (USNRC SRP 3.7.1) : phase forte, de 5 à 75 % de l’intensité d’Arias (6 s au moins) ; rapports V/A et AD/V² (A, V, D : accélération, vitesse et déplacement maximaux du sol), à comparer aux valeurs caractéristiques des séismes de contrôle (RG 1.208, annexe D) ; ' +
@@ -695,7 +698,7 @@ export function timeHistorySummary(r, c) {
       ` Spectre moyen des jeux : moyenne, fréquence par fréquence, des spectres des signaux ; avec quatre jeux ou plus, ces critères peuvent porter sur lui (USNRC SRP 3.7.1, option 2) ; maximum compté là où la tuyauterie répond.` +
       ` Densité / cible : plus petit rapport de la densité spectrale de puissance des signaux (phase forte, moyenne sur ±20 % en fréquence) à une densité cible compatible avec le spectre, de ${psdBandText(i)}, pour la moyenne des jeux ; ${Math.round(100 * PSD.ratio)} % au moins demandés (USNRC SRP 3.7.1, annexe B ; avec plusieurs jeux, le critère porte sur leur moyenne, option 2). Le pire signal est donné pour information.`,
     directions,
-    contactHead: ['Support', 'Contact', 'Au départ', 'Changements d’état', 'Effort max. (statique + séisme)'],
+    contactHead: [t('Support'), t('Contact'), t('Au départ'), t('Changements d’état'), t('Effort max. (statique + séisme)')],
     contacts,
   };
 }
@@ -704,10 +707,11 @@ export function timeHistorySummary(r, c) {
 function psdBandText(i) {
   const bands = Object.entries(i.directions).filter(([, v]) => v.psdBand).map(([d, v]) => [d, `${fmt(v.psdBand[0], 1)} à ${fmt(v.psdBand[1], 0)} Hz`]);
   const same = new Set(bands.map(([, t]) => t)).size <= 1;
-  return same ? bands[0]?.[1] ?? '—' : bands.map(([d, t]) => `${t} en ${d}`).join(', ');
+  return same ? bands[0]?.[1] ?? '—' : bands.map(([d, txt]) => `${txt} en ${d}`).join(', ');
 }
 
-const STATUS_TEXT = { contact: 'en contact', lifted: 'décollé', open: 'ouvert', closedPlus: 'fermé côté +', closedMinus: 'fermé côté −', free: 'hors butée', stopHigh: 'en butée haute', stopLow: 'en butée basse', held: 'actif' };
+// traduit à l'affichage
+const STATUS_TEXT = { contact: t('en contact'), lifted: t('décollé'), open: t('ouvert'), closedPlus: t('fermé côté +'), closedMinus: t('fermé côté −'), free: t('hors butée'), stopHigh: t('en butée haute'), stopLow: t('en butée basse'), held: t('actif') };
 
 /** Carte d'un cas sismique du solveur temporel. */
 function timeHistoryCard(r, c, app) {
@@ -722,9 +726,9 @@ function timeHistoryCard(r, c, app) {
     h('p', { class: 'help' }, s.directionNote),
     s.motions.length ? grid(s.motionHead, s.motions) : null,
     s.motions.length ? h('p', { class: 'help' }, s.motionNote) : null,
-    app && c.info.source !== 'imported' ? h('div', { class: 'toolbar' }, h('button', { onclick: () => app.exportSignals?.(c.base) }, '⇩ exporter les accélérogrammes (CSV)')) : null,
+    app && c.info.source !== 'imported' ? h('div', { class: 'toolbar' }, h('button', { onclick: () => app.exportSignals?.(c.base) }, t('⇩ exporter les accélérogrammes (CSV)'))) : null,
     h('p', { class: 'help' }, s.base),
-    s.contacts.length ? grid(s.contactHead, s.contacts) : h('p', { class: 'muted' }, 'Aucun support à contact : réponse linéaire, à comparer au calcul spectral du solveur linéaire.'),
+    s.contacts.length ? grid(s.contactHead, s.contacts) : h('p', { class: 'muted' }, t('Aucun support à contact : réponse linéaire, à comparer au calcul spectral du solveur linéaire.')),
   );
 }
 
@@ -738,7 +742,7 @@ function contactCard(r) {
   return h(
     'section',
     { class: 'card' },
-    h('h3', {}, history ? 'État des contacts avant séisme — solveur temporel' : 'État des contacts — solveur non linéaire'),
+    h('h3', {}, history ? t('État des contacts avant séisme — solveur temporel') : t('État des contacts — solveur non linéaire')),
     h(
       'p',
       { class: 'help' },
@@ -749,10 +753,10 @@ function contactCard(r) {
       ? h(
           'table',
           { class: 'grid compact' },
-          h('thead', {}, h('tr', {}, th('Support'), th('Contact'), ...states.map((st) => th(st.name)))),
+          h('thead', {}, h('tr', {}, th(t('Support')), th(t('Contact')), ...states.map((st) => th(st.name)))),
           h('tbody', {}, contactRows(r).map((row) => h('tr', { class: row.changed ? 'sel' : '' }, row.map((v) => h('td', {}, v))))),
         )
-      : h('p', { class: 'muted' }, 'Aucun support à contact (appui simple, jeu, butée de support à ressort, frottement) : résultats identiques à ceux du solveur linéaire.'),
+      : h('p', { class: 'muted' }, t('Aucun support à contact (appui simple, jeu, butée de support à ressort, frottement) : résultats identiques à ceux du solveur linéaire.')),
     ...(configurationTexts(r).length
       ? [
           h(
@@ -760,7 +764,7 @@ function contactCard(r) {
             { class: 'help' },
             'Le supportage change entre l’état froid et le service : les équations du code où le poids intervient sont vérifiées aussi avec le poids recalculé dans la configuration de service (contacts figés, effets thermiques exclus, sans frottement).',
           ),
-          h('ul', { class: 'help' }, configurationTexts(r).map((t) => h('li', {}, t))),
+          h('ul', { class: 'help' }, configurationTexts(r).map((x) => h('li', {}, x))),
         ]
       : []),
   );
@@ -769,7 +773,7 @@ function contactCard(r) {
 const MAX_ROWS = 200; // lignes affichées par défaut (les plus chargées si tri par taux)
 
 function codeTable(app, r, nodeOk, internalChk) {
-  if (!r.check) return h('p', { class: 'muted pad' }, 'Aucun code sélectionné.');
+  if (!r.check) return h('p', { class: 'muted pad' }, t('Aucun code sélectionné.'));
   const f = app.state.filter;
   const eqs = [...new Set(r.check.rows.map((x) => x.eq))];
   if (!eqs.includes(f.eq)) f.eq = eqs[0];
@@ -783,20 +787,20 @@ function codeTable(app, r, nodeOk, internalChk) {
       { class: 'toolbar' },
       h('select', { onchange: (e) => app.setUi(() => (f.eq = e.target.value)) }, eqs.map((q) => h('option', { value: q, selected: q === f.eq }, eqName(r.code, q)))),
       internalChk,
-      h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: f.sort, onchange: (e) => app.setUi(() => (f.sort = e.target.checked)) }), ' trier par taux'),
-      h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: f.failOnly, onchange: (e) => app.setUi(() => (f.failOnly = e.target.checked)) }), ' non conformes seulement'),
+      h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: f.sort, onchange: (e) => app.setUi(() => (f.sort = e.target.checked)) }), ` ${t('trier par taux')}`),
+      h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: f.failOnly, onchange: (e) => app.setUi(() => (f.failOnly = e.target.checked)) }), ` ${t('non conformes seulement')}`),
       // nombre de lignes du tableau : à droite, à l'écart de la case « non conformes seulement »
       h(
         'span',
         { class: 'toolbar-end' },
-        h('span', { class: 'muted', title: 'Nombre de lignes du tableau pour le critère et les filtres choisis' }, `${rows.length} ligne(s)`),
+        h('span', { class: 'muted', title: t('Nombre de lignes du tableau pour le critère et les filtres choisis') }, t('{n} ligne(s)', { n: rows.length })),
         rows.length > MAX_ROWS && !f.all
-          ? h('button', { class: 'small ghost', onclick: () => app.setUi(() => (f.all = true)) }, `Afficher les ${rows.length} lignes`)
+          ? h('button', { class: 'small ghost', onclick: () => app.setUi(() => (f.all = true)) }, t('Afficher les {n} lignes', { n: rows.length }))
           : null,
       ),
     ),
     simpleTable(
-      ['Critère', 'Cas', 'Nœud', 'Élément', 'Composant', 'σ (MPa)', 'Admissible', 'Taux', 'Détail'],
+      [t('Critère'), t('Cas'), t('Nœud'), t('Élément'), t('Composant'), 'σ (MPa)', t('Admissible'), t('Taux'), t('Détail')],
       rows.slice(0, f.all ? rows.length : MAX_ROWS).map((x) => Object.assign([x.eqLabel, x.case, x.node, x.elem, x.comp, fmt(x.stress, x.unit === 'mm' ? 2 : 1) + (x.unit === 'mm' ? ' mm' : ''), fmt(x.allow, x.unit === 'mm' ? 2 : 1), { ratio: x.ratio }, detailText(x)], { src: x })),
       (row) => {
         app.select(row[2]);
@@ -858,31 +862,31 @@ export function openRowDetail(row) {
   showModal(
     row.eqLabel,
     [
-      h('p', { class: 'muted' }, `Nœud ${row.node} — élément ${row.elem} — ${row.comp} — cas ${row.case}`),
+      h('p', { class: 'muted' }, t('Nœud {node} — élément {elem} — {comp} — cas {case}', { node: row.node, elem: row.elem, comp: row.comp, case: row.case })),
       c?.formula ? h('p', {}, h('code', {}, c.formula)) : null,
-      c?.items ? [h('h4', {}, 'Données et termes du calcul'), kv(c.items)] : null,
+      c?.items ? [h('h4', {}, t('Données et termes du calcul')), kv(c.items)] : null,
       c?.moments?.length
         ? [
-            h('h4', {}, c.momentTitle ?? 'Moments à l’extrémité de l’élément (repère local, N·m)'),
+            h('h4', {}, c.momentTitle ?? t('Moments à l’extrémité de l’élément (repère local, N·m)')),
             h(
               'table',
               { class: 'grid compact' },
-              h('thead', {}, h('tr', {}, th('Cas'), ...(c.momentCols ?? ['Mt (torsion)', 'Mf,y', 'Mf,z', 'Résultant']).map((t) => th(t, true)))),
+              h('thead', {}, h('tr', {}, th(t('Cas')), ...(c.momentCols ?? [t('Mt (torsion)'), 'Mf,y', 'Mf,z', t('Résultant')]).map((col) => th(col, true)))),
               h('tbody', {}, c.moments.map((mo) => h('tr', {}, h('td', {}, mo.name), [mo.mt, mo.my, mo.mz, mo.res].map((v) => h('td', { class: 'num' }, fmt(v, 1)))))),
             ),
             c.moments.some((mo) => !mo.signed) ? h('p', { class: 'help' }, 'Séisme : composantes enveloppes (non signées) après combinaisons modale et directionnelle ; résultant calculé sur ces composantes.') : null,
           ]
         : null,
-      c?.allow ? [h('h4', {}, 'Admissible'), kv(c.allow)] : null,
+      c?.allow ? [h('h4', {}, t('Admissible')), kv(c.allow)] : null,
       c?.note ? h('p', { class: 'help' }, c.note) : null,
       h(
         'div',
         { class: `verdict ${ok ? 'ok' : 'ko'}` },
-        `${row.unit === 'mm' ? 'Épaisseur requise' : 'σ'} = ${fmt(row.stress, 2)} ${row.unit ?? 'MPa'} ; admissible ${fmt(row.allow, 2)} ${row.unit ?? 'MPa'} ; taux ${fmt(row.ratio, 3)}`,
-        row.coveredBy ? ` — ${row.coveredName ?? `éq. (${row.coveredBy})`} satisfaite en ce point` : '',
+        t('{what} = {s} {unit} ; admissible {a} {unit} ; taux {r}', { what: row.unit === 'mm' ? t('Épaisseur requise') : 'σ', s: fmt(row.stress, 2), a: fmt(row.allow, 2), unit: row.unit ?? 'MPa', r: fmt(row.ratio, 3) }),
+        row.coveredBy ? ` — ${t('{eq} satisfaite en ce point', { eq: row.coveredName ?? `éq. (${row.coveredBy})` })}` : '',
       ),
     ],
-    { label: 'Détail du calcul' },
+    { label: t('Détail du calcul') },
   );
 }
 
@@ -900,7 +904,7 @@ export function showModal(title, body, { label = title, wide = false } = {}) {
     h(
       'div',
       { class: `modal${wide ? ' wide' : ''}`, role: 'dialog', 'aria-label': label },
-      h('div', { class: 'modal-head' }, h('h3', {}, title), h('button', { class: 'icon', title: 'Fermer (Échap)', onclick: close }, '✕')),
+      h('div', { class: 'modal-head' }, h('h3', {}, title), h('button', { class: 'icon', title: t('Fermer (Échap)'), onclick: close }, '✕')),
       body,
     ),
   );
@@ -935,7 +939,7 @@ export function pointResults(r, values, derived = []) {
   const w = W.reduce((a, c) => add(a, vals.get(c)), zero());
   // état statique de chaque base, tel que le solveur le nomme : poids seul, poids + dilatation
   const wName = W.map((c) => c.id).join('+');
-  const bases = [{ label: wLabel || '(aucun poids)', vals: w, state: wName }, ...T.map((t) => ({ label: `${wLabel ? `${wLabel}+` : ''}${t.id}`, vals: add(w, vals.get(t)), state: `${wName}${wName ? '+' : ''}${t.id}` }))];
+  const bases = [{ label: wLabel || t('(aucun poids)'), vals: w, state: wName }, ...T.map((tc) => ({ label: `${wLabel ? `${wLabel}+` : ''}${tc.id}`, vals: add(w, vals.get(tc)), state: `${wName}${wName ? '+' : ''}${tc.id}` }))];
   const combos = bases.map((b) => ({ label: b.label, vals: b.vals, der: res(b.vals) }));
   for (const b of bases) {
     for (const s of S) {
@@ -958,7 +962,7 @@ export function pointResults(r, values, derived = []) {
     }
   }
   const env = {
-    label: 'Enveloppe |max|',
+    label: t('Enveloppe |max|'),
     vals: zero().map((_, i) => Math.max(...combos.map((c) => Math.abs(c.vals[i])))),
     der: derived.map((_, j) => Math.max(...combos.map((c) => c.der?.[j] ?? 0))),
   };
@@ -982,13 +986,13 @@ function openPointResults(title, subtitle, r, columns, values, derived, digits) 
         h(
           'table',
           { class: 'grid compact result' },
-          h('thead', {}, h('tr', {}, th('Cas / combinaison'), heads.map((t) => th(t, true)))),
+          h('thead', {}, h('tr', {}, th(t('Cas / combinaison')), heads.map((col) => th(col, true)))),
           h(
             'tbody',
             {},
-            section('Cas élémentaires'),
+            section(t('Cas élémentaires')),
             elementary.map((row) => line(row)),
-            section('Combinaisons'),
+            section(t('Combinaisons')),
             combos.map((row) => line(row, row.seismic ? 'seismic' : '')),
             line(env, 'total'),
           ),
@@ -1004,7 +1008,7 @@ function openPointResults(title, subtitle, r, columns, values, derived, digits) 
         'La pression ne crée pas d’effort dans le modèle de poutre (pas d’effet de fond).',
       ),
     ],
-    { label: 'Résultats au nœud', wide: true },
+    { label: t('Résultats au nœud'), wide: true },
   );
 }
 
@@ -1028,7 +1032,7 @@ function hangerText(r, k) {
   const parts = [` Précharge P = ${fmt(h.preload, 0)} N`];
   if (sup.kind === 'variable') parts.push(`raideur k = ${fmt(h.k, 1)} N/mm`);
   if (h.cold != null) parts.push(`effort vertical sous poids propre ${fmt(h.cold, 0)} N`);
-  for (const t of h.thermal) parts.push(`${t.id} : ΔF = ${fmt(t.dF, 0)} N${t.v != null ? `, variabilité ${fmt(100 * t.v, 1)} %` : ''}`);
+  for (const tc of h.thermal) parts.push(`${tc.id} : ΔF = ${fmt(tc.dF, 0)} N${tc.v != null ? `, variabilité ${fmt(100 * tc.v, 1)} %` : ''}`);
   if (sup.travelUp != null || sup.travelDown != null) parts.push(`course disponible ${sup.travelUp != null ? `${fmt(sup.travelUp, 1)} mm vers le haut` : ''}${sup.travelUp != null && sup.travelDown != null ? ', ' : ''}${sup.travelDown != null ? `${fmt(sup.travelDown, 1)} mm vers le bas` : ''}`);
   return ` ${parts.join(' ; ')}.`;
 }
@@ -1073,7 +1077,7 @@ function contactText(r, k) {
   const along = (list, d) => list.reduce((a, c) => a + c.u[sup.node * 6] * d[0] + c.u[sup.node * 6 + 1] * d[1] + c.u[sup.node * 6 + 2] * d[2], 0);
   const dirName = (d) => `(${d.map((x) => fmt(Math.abs(x) < 5e-4 ? 0 : x, 2)).join(' ; ')})`;
   const parts = springs.map((s) => {
-    const moves = [['poids', along(W, s.dir)], ...T.map((t) => [`poids + ${t.id}`, along([...W, t], s.dir)])];
+    const moves = [['poids', along(W, s.dir)], ...T.map((tc) => [`poids + ${tc.id}`, along([...W, tc], s.dir)])];
     const text = moves.map(([n, d]) => `${fmt(d, 2)} mm sous ${n}`).join(', ');
     return s.gapped ? `direction ${dirName(s.dir)}, jeu ${gapText(s.gapMinus, s.gapPlus)} : déplacement libre ${text}` : `direction ${dirName(s.dir)} : déplacement libre (course) ${text}`;
   });
@@ -1097,19 +1101,19 @@ export function frameText(r, node) {
 /** Définition des résultats complets d'un support (repère global ou local du nœud). */
 export function supportPoint(r, k, local = false) {
   const sup = r.mesh.supports[k];
-  const kind = SUPPORT_KINDS[sup.kind]?.label ?? sup.kind;
+  const kind = SUPPORT_KINDS[sup.kind] ? t(SUPPORT_KINDS[sup.kind].label) : sup.kind;
   const ax = frameAxes(local);
   const loads = (c) => (local ? c.supportLoadsLocal : c.supportLoads);
   const disp = (c) => (local ? c.uLocal : c.u);
   return {
-    title: `Support ${sup.label || ''} — nœud ${r.mesh.nodes[sup.node].label}`.replace('  ', ' '),
-    subtitle: `${kind} — efforts exercés par la tuyauterie sur le support et déplacements du nœud, ${local ? frameText(r, sup.node).replace(/^R/, 'r') : 'repère global.'}${hangerText(r, k)}${contactText(r, k)}`,
+    title: t('Support {label} — nœud {node}', { label: sup.label || '', node: r.mesh.nodes[sup.node].label }).replace('  ', ' '),
+    subtitle: `${kind} — ${t('efforts exercés par la tuyauterie sur le support et déplacements du nœud,')} ${local ? frameText(r, sup.node).replace(/^R/, 'r') : t('repère global.')}${hangerText(r, k)}${contactText(r, k)}`,
     columns: [...ax.map((a) => `F${a} (N)`), ...ax.map((a) => `M${a} (N·m)`), ...ax.map((a) => `D${a} (mm)`)],
     values: (c) => [
       ...Array.from({ length: 6 }, (_, d) => loads(c)[k * 6 + d] / (d < 3 ? 1 : 1000)),
       ...[0, 1, 2].map((d) => disp(c)[sup.node * 6 + d]),
     ],
-    derived: [['F rés. (N)', [0, 1, 2]], ['M rés. (N·m)', [3, 4, 5]], ['D rés. (mm)', [6, 7, 8]]],
+    derived: [[t('F rés. (N)'), [0, 1, 2]], [t('M rés. (N·m)'), [3, 4, 5]], [t('D rés. (mm)'), [6, 7, 8]]],
     digits: [0, 0, 0, 0, 0, 0, 2, 2, 2, 0, 0, 2],
   };
 }
@@ -1118,15 +1122,15 @@ export function supportPoint(r, k, local = false) {
 export function forcePoint(r, ie, end) {
   const e = r.mesh.elements[ie];
   return {
-    title: `Efforts internes — élément ${e.label}, nœud ${r.mesh.nodes[end ? e.n2 : e.n1].label}`,
-    subtitle: 'Repère local de l’élément : N axial (+ traction), Vy, Vz tranchants, Mt torsion, My, Mz flexion.',
+    title: t('Efforts internes — élément {elem}, nœud {node}', { elem: e.label, node: r.mesh.nodes[end ? e.n2 : e.n1].label }),
+    subtitle: t('Repère local de l’élément : N axial (+ traction), Vy, Vz tranchants, Mt torsion, My, Mz flexion.'),
     columns: ['N (N)', 'Vy (N)', 'Vz (N)', 'Mt (N·m)', 'My (N·m)', 'Mz (N·m)'],
     values: (c) => {
       const o = ie * 12 + end * 6;
       const sg = c.signed ? (end ? 1 : -1) : 1;
       return Array.from({ length: 6 }, (_, d) => (sg * c.elemForces[o + d]) / (d < 3 ? 1 : 1000));
     },
-    derived: [['Mf (N·m)', [4, 5]], ['M rés. (N·m)', [3, 4, 5]]],
+    derived: [['Mf (N·m)', [4, 5]], [t('M rés. (N·m)'), [3, 4, 5]]],
     digits: [0, 0, 0, 1, 1, 1, 1, 1],
   };
 }
@@ -1151,15 +1155,15 @@ export function nodeSupportsPoint(r, ks, local = false) {
   const each = ks.map((k) => supportPoint(r, k, local));
   const sups = ks.map((k) => r.mesh.supports[k]);
   const node = sups[0].node;
-  const detail = sups.map((s, j) => `${s.label} : ${SUPPORT_KINDS[s.kind]?.label ?? s.kind}.${hangerText(r, ks[j])}${contactText(r, ks[j])}`).join(' ');
+  const detail = sups.map((s, j) => `${s.label} : ${SUPPORT_KINDS[s.kind] ? t(SUPPORT_KINDS[s.kind].label) : s.kind}.${hangerText(r, ks[j])}${contactText(r, ks[j])}`).join(' ');
   const seismic = r.cases.some((c) => !c.signed && c.fe !== false) ? ' Sous séisme, la somme porte sur les valeurs extrêmes de chaque support : elle majore l’effort total quand deux supports du nœud agissent dans la même direction.' : '';
   return {
     ...each[0],
-    title: `Supports ${sups.map((s) => s.label).join(' + ')} — nœud ${r.mesh.nodes[node].label} (bilan)`,
-    subtitle: `Bilan des ${ks.length} supports du nœud : somme des efforts exercés par la tuyauterie sur ces supports et déplacements du nœud, ${local ? frameText(r, node).replace(/^R/, 'r') : 'repère global.'} ${detail}${seismic}`,
+    title: t('Supports {labels} — nœud {node} (bilan)', { labels: sups.map((s) => s.label).join(' + '), node: r.mesh.nodes[node].label }),
+    subtitle: `${t('Bilan des {n} supports du nœud : somme des efforts exercés par la tuyauterie sur ces supports et déplacements du nœud,', { n: ks.length })} ${local ? frameText(r, node).replace(/^R/, 'r') : t('repère global.')} ${detail}${seismic}`,
     values: (c) => {
       const list = each.map((p) => p.values(c));
-      return list[0].map((v, d) => (d < 6 ? list.reduce((t, x) => t + x[d], 0) : v));
+      return list[0].map((v, d) => (d < 6 ? list.reduce((acc, x) => acc + x[d], 0) : v));
     },
   };
 }
@@ -1168,14 +1172,14 @@ export const openNodeSupports = (r, ks, local = false) => openPoint(r, nodeSuppo
 /** Efforts internes à une extrémité d'élément, tous cas et combinaisons (repère local). */
 export const openForceResults = (r, ie, end) => openPoint(r, forcePoint(r, ie, end));
 
-// Colonnes de repères (toujours alignées à gauche, même si le repère est numérique).
+// Colonnes de repères (toujours alignées à gauche, même si le repère est numérique) ; en-têtes reconnus aussi traduits.
 const LABEL_COLUMNS = new Set(['Nœud', 'Élément', 'Repère', 'Type', 'Cas', 'Critère', 'Composant', 'Détail', 'Mode']);
 const NUMERIC = /^-?(\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?( mm)?$/i;
 
 /** Une colonne est numérique si toutes ses cellules non vides le sont : en-tête et valeurs alignés à droite. */
 function numericColumns(headers, rows) {
   return headers.map((head, j) => {
-    if (LABEL_COLUMNS.has(head)) return false;
+    if (LABEL_COLUMNS.has(head) || [...LABEL_COLUMNS].some((x) => t(x) === head)) return false;
     let seen = false;
     for (const row of rows) {
       const c = row[j];
@@ -1196,7 +1200,7 @@ export function simpleTable(headers, rows, onRowClick, renderCell = (c) => c, on
     h(
       'table',
       { class: 'grid result' },
-      h('thead', {}, h('tr', {}, headers.map((t, j) => h('th', { class: num[j] ? 'num' : '' }, t)))),
+      h('thead', {}, h('tr', {}, headers.map((head, j) => h('th', { class: num[j] ? 'num' : '' }, head)))),
       h(
         'tbody',
         {},

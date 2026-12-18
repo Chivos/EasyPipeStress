@@ -85,6 +85,9 @@ header {
 }
 .brand { display: flex; align-items: center; gap: 8px; color: var(--accent); font-size: 15px; }
 .brand b { color: var(--text); }
+.brand .lang { display: inline-flex; margin-left: 6px; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.brand .lang button { border: 0; border-radius: 0; padding: 2px 7px; font-size: 11px; color: var(--muted); }
+.brand .lang button.active { background: var(--accent); color: #fff; }
 nav { display: flex; gap: 6px; flex-wrap: wrap; }
 main { display: grid; grid-template-columns: var(--panel-w, 440px) 5px minmax(0, 1fr); min-height: 0; }
 aside { display: flex; flex-direction: column; min-height: 0; background: var(--panel); overflow: hidden; }

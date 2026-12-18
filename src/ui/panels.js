@@ -22,6 +22,7 @@ import { showModal } from './results.js';
 import { mathNode, mathTextNode } from './math.js';
 import { TRANSIENT, accelerogramCount, lowCountWarning } from '../transient.js';
 import { openCatalogDialog } from './catalog.js';
+import { t } from '../i18n.js';
 import { materialFitsCode, sourceText, CODE_LABELS } from '../core/catalog.js';
 
 const section = (title, ...content) => h('section', { class: 'card' }, h('h3', {}, title), ...content);
@@ -89,7 +90,7 @@ function tuckHelp(root, scope) {
         class: 'info',
         type: 'button',
         title: list.map((p) => p.textContent).join('\n\n'),
-        'aria-label': 'Aide',
+        'aria-label': t('Aide'),
         onclick: (e) => {
           // dans le titre d'un volet repliable : ne pas replier le volet
           e.preventDefault();
@@ -116,17 +117,17 @@ function projectPanel(app) {
   const m = app.state.model;
   const set = (fn) => app.update(fn);
   const settingsFields = [
-    { key: 'vertical', label: 'Axe vertical (pesanteur vers –)', type: 'select', options: () => ['Z', 'Y', 'X'] },
-    { key: 'tRef', label: 'Température de référence (montage)', unit: '°C', type: 'number' },
-    { key: 'meshMaxLength', label: 'Longueur maximale d’élément', unit: 'mm', type: 'number', title: 'Discrétisation des tubes droits (précision du poids réparti et de l’analyse modale)' },
-    { key: 'bendDivisionAngle', label: 'Angle maximal par élément de coude', unit: '°', type: 'number' },
-    { key: 'shear', label: 'Déformation d’effort tranchant (Timoshenko)', type: 'checkbox', default: true },
+    { key: 'vertical', label: t('Axe vertical (pesanteur vers –)'), type: 'select', options: () => ['Z', 'Y', 'X'] },
+    { key: 'tRef', label: t('Température de référence (montage)'), unit: '°C', type: 'number' },
+    { key: 'meshMaxLength', label: t('Longueur maximale d’élément'), unit: 'mm', type: 'number', title: 'Discrétisation des tubes droits (précision du poids réparti et de l’analyse modale)' },
+    { key: 'bendDivisionAngle', label: t('Angle maximal par élément de coude'), unit: '°', type: 'number' },
+    { key: 'shear', label: t('Déformation d’effort tranchant (Timoshenko)'), type: 'checkbox', default: true },
     {
       key: 'solver',
-      label: 'Solveur',
+      label: t('Solveur'),
       type: 'select',
       options: () => ['linear', 'nonlinear', 'transient'],
-      optionLabel: (v) => (v === 'nonlinear' ? 'non linéaire — expérimental (appuis posés, jeux, butées, frottement)' : v === 'transient' ? 'temporel — expérimental (non linéaire, séisme par accélérogrammes)' : 'linéaire (par défaut)'),
+      optionLabel: (v) => (v === 'nonlinear' ? t('non linéaire — expérimental (appuis posés, jeux, butées, frottement)') : v === 'transient' ? t('temporel — expérimental (non linéaire, séisme par accélérogrammes)') : t('linéaire (par défaut)')),
       title:
         'Linéaire : les supports à contact reçoivent une hypothèse, contrôlée après calcul et signalée si elle est en défaut. Non linéaire (expérimental) : le poids et la dilatation sont calculés par états, avec recherche de l’état des contacts — appui simple qui décolle, jeu qui se ferme, butée d’un support à ressort. Le frottement des supports (coefficient μ, réglages avancés des supports) n’est pris en compte que par ce solveur. Le séisme reste linéaire, tous supports actifs, sans frottement. ' +
         'Temporel (expérimental) : poids et dilatation comme le solveur non linéaire ; le séisme n’est plus spectral, il est intégré dans le temps sous des accélérogrammes artificiels compatibles avec les spectres saisis, chaque support à contact gardant son comportement réel (appui qui décolle, jeu qui se ferme, butée de support à ressort), sans frottement. Calcul nettement plus long.',
@@ -136,7 +137,7 @@ function projectPanel(app) {
       ? [
           {
             key: 'accelerograms',
-            label: 'Nombre de jeux d’accélérogrammes',
+            label: t('Nombre de jeux d’accélérogrammes'),
             type: 'number',
             placeholder: String(TRANSIENT.count),
             title: `Chaque jeu comprend trois accélérogrammes indépendants (un par direction), appliqués ensemble. ${TRANSIENT.count} par défaut, ${TRANSIENT.minCount} au minimum. USNRC SRP 3.7.1 : ${TRANSIENT.advised.linear} au moins en linéaire, plus de ${TRANSIENT.advised.linear} en non linéaire (supports à contact). Moins de ${TRANSIENT.meanFrom} jeux : la valeur la plus défavorable est retenue ; ${TRANSIENT.meanFrom} ou plus : la moyenne des maxima.`,
@@ -145,35 +146,35 @@ function projectPanel(app) {
       : []),
     {
       key: 'thermalModulus',
-      label: 'Module d’Young de la dilatation',
+      label: t('Module d’Young de la dilatation'),
       type: 'select',
       options: () => ['hot', 'cold'],
-      optionLabel: (v) => (v === 'cold' ? 'à froid Ec (contraintes et réactions à Ec)' : 'à chaud Eh (réactions à chaud ; éq. 7 et 8 ramenées à Ec)'),
+      optionLabel: (v) => (v === 'cold' ? t('à froid Ec (contraintes et réactions à Ec)') : t('à chaud Eh (réactions à chaud ; éq. 7 et 8 ramenées à Ec)')),
       title: 'À chaud (défaut) : la dilatation est calculée avec le module à la température de chaque tube ; déplacements et réactions sont ceux de l’état chaud, et l’étendue de moments des éq. (7) et (8) est multipliée par Ec/Eh (RCC-M C 3672.3 : S_E se calcule avec le module à froid). À froid : calcul direct avec Ec (réactions majorées de Ec/Eh).',
     },
     {
       key: 'modalModulus',
-      label: 'Module d’Young des modes propres et du séisme',
+      label: t('Module d’Young des modes propres et du séisme'),
       type: 'select',
       options: () => ['cold', 'hot'],
-      optionLabel: (v) => (v === 'hot' ? 'à chaud Eh (module à la température de chaque tube)' : 'à froid Ec (défaut)'),
+      optionLabel: (v) => (v === 'hot' ? t('à chaud Eh (module à la température de chaque tube)') : t('à froid Ec (défaut)')),
       title: 'Module d’Young de la raideur des analyses dynamiques : modes propres, séisme spectral, statique équivalent et temporel. À froid (défaut, pratique usuelle) : Ec. À chaud : Eh à la température de chaque tube ; les fréquences baissent de √(Eh/Ec), d’environ 3 % à 200 °C pour un acier au carbone, ce qui peut rapprocher la tuyauterie du pic du spectre. Les masses sont inchangées.',
     },
-    { key: 'teeRigidBranch', label: 'Tés : tronçon rigide au départ de la dérivation (De/2 du collecteur)', type: 'checkbox', default: true, title: 'Coché : la dérivation est rigide de l’axe du collecteur jusqu’à sa paroi ; elle est vérifiée au nœud du té avec le facteur i du té.' },
-    { key: 'bendInnerPoints', label: 'Coudes : vérifier aussi les nœuds intérieurs (sinon extrémités A et B seulement)', type: 'checkbox', default: true, title: 'Coché : contraintes vérifiées à tous les nœuds du coude (A, intermédiaires, M, B). Décoché : aux seules extrémités du coude, comme certains logiciels.' },
-    { key: 'checkThickness', label: 'Vérifier l’épaisseur minimale (tenue à la pression seule)', type: 'checkbox', default: false },
-    { key: 'allowances', label: 'Prendre en compte la tolérance de fabrication et la surépaisseur de corrosion', type: 'checkbox', default: false, title: 'Ajoute les colonnes « Tol. » et « Corr. » aux sections ; utilisées dans la vérification d’épaisseur minimale. Les contraintes des équations du code restent calculées avec l’épaisseur nominale.' },
+    { key: 'teeRigidBranch', label: t('Tés : tronçon rigide au départ de la dérivation (De/2 du collecteur)'), type: 'checkbox', default: true, title: 'Coché : la dérivation est rigide de l’axe du collecteur jusqu’à sa paroi ; elle est vérifiée au nœud du té avec le facteur i du té.' },
+    { key: 'bendInnerPoints', label: t('Coudes : vérifier aussi les nœuds intérieurs (sinon extrémités A et B seulement)'), type: 'checkbox', default: true, title: 'Coché : contraintes vérifiées à tous les nœuds du coude (A, intermédiaires, M, B). Décoché : aux seules extrémités du coude, comme certains logiciels.' },
+    { key: 'checkThickness', label: t('Vérifier l’épaisseur minimale (tenue à la pression seule)'), type: 'checkbox', default: false },
+    { key: 'allowances', label: t('Prendre en compte la tolérance de fabrication et la surépaisseur de corrosion'), type: 'checkbox', default: false, title: 'Ajoute les colonnes « Tol. » et « Corr. » aux sections ; utilisées dans la vérification d’épaisseur minimale. Les contraintes des équations du code restent calculées avec l’épaisseur nominale.' },
   ];
   return h(
     'div',
     {},
     section(
-      'Étude',
+      t('Étude'),
       fieldForm(
         [
-          { key: 'title', label: 'Titre', type: 'text' },
-          { key: 'author', label: 'Auteur', type: 'text' },
-          { key: 'notes', label: 'Notes', type: 'text' },
+          { key: 'title', label: t('Titre'), type: 'text' },
+          { key: 'author', label: t('Auteur'), type: 'text' },
+          { key: 'notes', label: t('Notes'), type: 'text' },
         ],
         m.meta,
         (k, v) => set((mm) => (mm.meta[k] = v)),
@@ -181,20 +182,20 @@ function projectPanel(app) {
       ),
     ),
     section(
-      'Paramètres de calcul',
+      t('Paramètres de calcul'),
       fieldForm(settingsFields, { ...m.settings, accelerograms: m.settings.accelerograms ?? TRANSIENT.count }, (k, v) => set((mm) => (mm.settings[k] = v)), { model: m, focusPrefix: 'settings' }),
       // solveur temporel : nombre de jeux bas signalé dès la saisie, avec la règle de dépouillement
       m.settings.solver === 'transient' ? setsHint(m) : null,
     ),
     section(
-      'Coordonnées imposées',
+      t('Coordonnées imposées'),
       help('Les coordonnées des autres nœuds sont déduites des DX, DY, DZ des tubes. Un nœud de chaque réseau non connexe doit être positionné (à défaut, il est placé à l’origine).'),
       editableTable({
         columns: [
-          { key: 'node', label: 'Nœud', type: 'text', width: 60 },
-          { key: 'x', label: 'X', unit: 'mm', type: 'number' },
-          { key: 'y', label: 'Y', unit: 'mm', type: 'number' },
-          { key: 'z', label: 'Z', unit: 'mm', type: 'number' },
+          { key: 'node', label: t('Nœud'), type: 'text', width: 60 },
+          { key: 'x', label: t('X'), unit: 'mm', type: 'number' },
+          { key: 'y', label: t('Y'), unit: 'mm', type: 'number' },
+          { key: 'z', label: t('Z'), unit: 'mm', type: 'number' },
         ],
         rows: m.nodeCoords,
         model: m,
@@ -212,21 +213,21 @@ function projectPanel(app) {
 function renderSections(app) {
   const m = app.state.model;
   return section(
-    'Sections',
+    t('Sections'),
     editableTable({
       columns: [
-        { key: 'id', label: 'Repère', type: 'text', width: 90 },
-        { key: 'od', label: 'De', unit: 'mm', type: 'number' },
-        { key: 't', label: 'e nom.', unit: 'mm', type: 'number' },
+        { key: 'id', label: t('Repère'), type: 'text', width: 90 },
+        { key: 'od', label: t('diamètre::De'), unit: 'mm', type: 'number' },
+        { key: 't', label: t('e nom.'), unit: 'mm', type: 'number' },
         ...(m.settings.allowances
           ? [
-              { key: 'millTol', label: 'Tol.', unit: '%', type: 'number', title: 'Tolérance négative de fabrication (épaisseur minimale)' },
-              { key: 'corrosion', label: 'Corr.', unit: 'mm', type: 'number', title: 'Surépaisseur de corrosion (épaisseur minimale)' },
+              { key: 'millTol', label: t('Tol.'), unit: '%', type: 'number', title: 'Tolérance négative de fabrication (épaisseur minimale)' },
+              { key: 'corrosion', label: t('Corr.'), unit: 'mm', type: 'number', title: 'Surépaisseur de corrosion (épaisseur minimale)' },
             ]
           : []),
-        { key: 'fluidDensity', label: 'ρ fluide', unit: 'kg/m³', type: 'number' },
-        { key: 'insulThk', label: 'Calorifuge', unit: 'mm', type: 'number' },
-        { key: 'insulDensity', label: 'ρ calo.', unit: 'kg/m³', type: 'number' },
+        { key: 'fluidDensity', label: t('ρ fluide'), unit: 'kg/m³', type: 'number' },
+        { key: 'insulThk', label: t('Calorifuge'), unit: 'mm', type: 'number' },
+        { key: 'insulDensity', label: t('ρ calo.'), unit: 'kg/m³', type: 'number' },
       ],
       rows: m.sections,
       model: m,
@@ -252,7 +253,7 @@ function catalogPicker(app) {
   const size = PIPE_SIZES.find((x) => x.nps === cat.nps) ?? PIPE_SIZES[0];
   const scheds = schedulesOf(cat.std, size);
   if (!scheds.some(([k]) => k === cat.sch)) cat.sch = (scheds.find(([k]) => k === 'STD' || k === '40S') ?? scheds[0])?.[0];
-  const t = scheds.find(([k]) => k === cat.sch)?.[1];
+  const thk = scheds.find(([k]) => k === cat.sch)?.[1];
   const set = (k) => (e) => app.setUi(() => (cat[k] = e.target.value));
   const add = () =>
     app.update((mm) => {
@@ -265,19 +266,19 @@ function catalogPicker(app) {
         // fluide, calorifuge, tolérances : repris de la dernière section
         ...Object.fromEntries(['millTol', 'corrosion', 'fluidDensity', 'insulThk', 'insulDensity'].map((k) => [k, last[k] ?? SECTION_DEFAULTS[k]])),
         id,
-        name: `DN${size.dn} (NPS ${size.nps}) ${cat.std === 'B36.19M' ? cat.sch : `Sch ${cat.sch}`} — ASME ${cat.std} (${fmt(size.od, 1)} × ${fmt(t, 2)})`,
+        name: `DN${size.dn} (NPS ${size.nps}) ${cat.std === 'B36.19M' ? cat.sch : `Sch ${cat.sch}`} — ASME ${cat.std} (${fmt(size.od, 1)} × ${fmt(thk, 2)})`,
         od: size.od,
-        t,
+        t: thk,
       });
     });
   return h(
     'div',
     { class: 'toolbar catalog' },
-    h('span', { class: 'muted' }, 'Catalogue :'),
-    h('select', { title: 'Norme', onchange: set('std') }, ['B36.10M', 'B36.19M'].map((x) => h('option', { value: x, selected: x === cat.std }, x === 'B36.10M' ? 'ASME B36.10M (acier carbone)' : 'ASME B36.19M (inoxydable)'))),
-    h('select', { title: 'Diamètre nominal', onchange: set('nps') }, PIPE_SIZES.map((x) => h('option', { value: x.nps, selected: x.nps === size.nps }, `DN${x.dn} — NPS ${x.nps} (${fmt(x.od, 1)})`))),
-    h('select', { title: 'Schedule (épaisseur)', onchange: set('sch') }, scheds.map(([k, e]) => h('option', { value: k, selected: k === cat.sch }, `${cat.std === 'B36.19M' ? k : `Sch ${k}`} — ${fmt(e, 2)} mm`))),
-    h('button', { class: 'small', onclick: add, disabled: !(t > 0) }, 'Ajouter la section'),
+    h('span', { class: 'muted' }, t('Catalogue :')),
+    h('select', { title: t('Norme'), onchange: set('std') }, ['B36.10M', 'B36.19M'].map((x) => h('option', { value: x, selected: x === cat.std }, x === 'B36.10M' ? t('ASME B36.10M (acier carbone)') : t('ASME B36.19M (inoxydable)')))),
+    h('select', { title: t('Diamètre nominal'), onchange: set('nps') }, PIPE_SIZES.map((x) => h('option', { value: x.nps, selected: x.nps === size.nps }, `DN${x.dn} — NPS ${x.nps} (${fmt(x.od, 1)})`))),
+    h('select', { title: t('Schedule (épaisseur)'), onchange: set('sch') }, scheds.map(([k, e]) => h('option', { value: k, selected: k === cat.sch }, `${cat.std === 'B36.19M' ? k : `Sch ${k}`} — ${fmt(e, 2)} mm`))),
+    h('button', { class: 'small', onclick: add, disabled: !(thk > 0) }, t('Ajouter la section')),
   );
 }
 
@@ -289,8 +290,8 @@ function originNote(mat, m) {
   return h(
     'p',
     { class: fits === false ? 'warn-text' : 'muted', dataset: { keep: '' } },
-    `Source : ${sourceText(mat.origin)} (catalogue) — colonne S valable pour ${valid}.`,
-    fits === false ? ` Le code du projet est ${codes.get(m.code.id)?.short ?? m.code.id} : contrainte admissible à vérifier.` : '',
+    t('Source : {source} (catalogue) — colonne S valable pour {codes}.', { source: sourceText(mat.origin), codes: valid }),
+    fits === false ? ` ${t('Le code du projet est {code} : contrainte admissible à vérifier.', { code: codes.get(m.code.id)?.short ?? m.code.id })}` : '',
   );
 }
 
@@ -301,7 +302,7 @@ function renderMaterials(app) {
   const mat = m.materials.find((x) => x.id === st.matSel);
   const mi = m.materials.indexOf(mat);
   return section(
-    'Matériaux',
+    t('Matériaux'),
     help(`${codes.has(m.code?.id) && codes.get(m.code.id).materialHelp ? codes.get(m.code.id).materialHelp : 'Valeurs par défaut indicatives : à remplacer par celles de l’édition du code applicable.'} α est le coefficient moyen de dilatation entre 20 °C et T.`),
     h(
       'div',
@@ -311,9 +312,9 @@ function renderMaterials(app) {
         { onchange: (e) => app.setUi(() => (st.matSel = e.target.value)) },
         m.materials.map((x) => h('option', { value: x.id, selected: x.id === st.matSel }, x.id)),
       ),
-      h('button', { class: 'small', onclick: () => app.update((mm) => { const c = structuredClone(mat ?? mm.materials[0]); c.id = `${c.id}-copie`; mm.materials.push(c); st.matSel = c.id; }) }, 'Dupliquer'),
-      h('button', { class: 'small', title: 'Catalogue privé de matériaux chargé depuis vos fichiers CSV', onclick: () => openCatalogDialog(app) }, 'Catalogue…'),
-      mat && m.materials.length > 1 ? h('button', { class: 'small danger', onclick: () => app.update((mm) => mm.materials.splice(mi, 1)) }, 'Supprimer') : null,
+      h('button', { class: 'small', onclick: () => app.update((mm) => { const c = structuredClone(mat ?? mm.materials[0]); c.id = `${c.id}-copie`; mm.materials.push(c); st.matSel = c.id; }) }, t('Dupliquer')),
+      h('button', { class: 'small', title: t('Catalogue privé de matériaux chargé depuis vos fichiers CSV'), onclick: () => openCatalogDialog(app) }, t('Catalogue…')),
+      mat && m.materials.length > 1 ? h('button', { class: 'small danger', onclick: () => app.update((mm) => mm.materials.splice(mi, 1)) }, t('Supprimer')) : null,
     ),
     mat
       ? h(
@@ -322,10 +323,10 @@ function renderMaterials(app) {
           originNote(mat, m),
           fieldForm(
             [
-              { key: 'id', label: 'Repère', type: 'text' },
-              { key: 'name', label: 'Désignation', type: 'text' },
-              { key: 'density', label: 'Masse volumique', unit: 'kg/m³', type: 'number' },
-              { key: 'nu', label: 'Coefficient de Poisson', type: 'number' },
+              { key: 'id', label: t('Repère'), type: 'text' },
+              { key: 'name', label: t('Désignation'), type: 'text' },
+              { key: 'density', label: t('Masse volumique'), unit: 'kg/m³', type: 'number' },
+              { key: 'nu', label: t('Coefficient de Poisson'), type: 'number' },
             ],
             mat,
             (k, v) =>
@@ -341,11 +342,11 @@ function renderMaterials(app) {
           ),
           editableTable({
             columns: [
-              { key: 'T', label: 'T', unit: '°C', type: 'number' },
-              { key: 'E', label: 'E', unit: 'MPa', type: 'number' },
-              { key: 'alpha', label: 'α moy.', unit: '10⁻⁶/°C', type: 'number' },
-              { key: 'S', label: 'S', unit: 'MPa', type: 'number' },
-              { key: 'Sy', label: 'Sy', unit: 'MPa', type: 'number' },
+              { key: 'T', label: t('T'), unit: '°C', type: 'number' },
+              { key: 'E', label: t('E'), unit: 'MPa', type: 'number' },
+              { key: 'alpha', label: t('α moy.'), unit: '10⁻⁶/°C', type: 'number' },
+              { key: 'S', label: t('S'), unit: 'MPa', type: 'number' },
+              { key: 'Sy', label: t('Sy'), unit: 'MPa', type: 'number' },
             ],
             rows: mat.table,
             model: m,
@@ -353,7 +354,7 @@ function renderMaterials(app) {
             onEdit: (i, k, v) => app.update((mm) => (mm.materials[mi].table[i][k] = v)),
             onDelete: (i) => app.update((mm) => mm.materials[mi].table.splice(i, 1)),
             onAdd: () => app.update((mm) => { const t = mm.materials[mi].table; t.push({ ...(t[t.length - 1] ?? { T: 20, E: 200000, alpha: 12, S: 100, Sy: 200 }), T: (t[t.length - 1]?.T ?? 0) + 50 }); }),
-            addLabel: 'Ajouter une température',
+            addLabel: t('Ajouter une température'),
           }),
         )
       : null,
@@ -379,9 +380,9 @@ export function componentTable(app, type, { emptyText } = {}) {
     const open = forced || adv[type] === true;
     toggle = h(
       'label',
-      { class: `check${forced ? ' muted' : ''}`, title: forced ? 'Affichés parce qu’une ligne les utilise' : 'Afficher les colonnes des réglages avancés' },
+      { class: `check${forced ? ' muted' : ''}`, title: forced ? t('Affichés parce qu’une ligne les utilise') : t('Afficher les colonnes des réglages avancés') },
       h('input', { type: 'checkbox', checked: open, disabled: forced, onchange: (e) => app.setUi(() => (adv[type] = e.target.checked)) }),
-      ` réglages avancés (${def.advancedLabel ?? def.advanced.map((f) => f.label.toLowerCase()).join(', ')})`,
+      ` ${t('réglages avancés ({what})', { what: def.advancedLabel ? t(def.advancedLabel) : def.advanced.map((f) => t(f.label).toLowerCase()).join(', ') })}`,
     );
     if (open) columns = [...columns.slice(0, -1), ...def.advanced, columns[columns.length - 1]];
   }
@@ -443,12 +444,12 @@ export function componentTable(app, type, { emptyText } = {}) {
         c.id = newId(mm);
         mm.components.push(c);
       }),
-    addLabel: def.label.toLowerCase(),
+    addLabel: t(def.label).toLowerCase(),
     extraButtons:
       type === 'pipe'
         ? [
-            h('button', { class: 'small', title: 'Découper un tube en plusieurs tubes (nouveaux nœuds), par exemple pour insérer un robinet ou un support', onclick: () => openSplitDialog(app) }, '✂ diviser un tube'),
-            h('button', { class: 'small', title: 'Remplacer un tube par une réduction ou un robinet, aux mêmes nœuds', onclick: () => openConvertDialog(app) }, '⇄ transformer un tube'),
+            h('button', { class: 'small', title: t('Découper un tube en plusieurs tubes (nouveaux nœuds), par exemple pour insérer un robinet ou un support'), onclick: () => openSplitDialog(app) }, t('✂ diviser un tube')),
+            h('button', { class: 'small', title: t('Remplacer un tube par une réduction ou un robinet, aux mêmes nœuds'), onclick: () => openConvertDialog(app) }, t('⇄ transformer un tube')),
           ]
         : [],
   });
@@ -480,7 +481,7 @@ function bendColumns(fields, m) {
               inputmode: 'decimal',
               class: manual ? 'num' : 'num derived',
               value: shown ?? '',
-              placeholder: manual ? 'à saisir' : 'selon type',
+              placeholder: manual ? t('à saisir') : t('selon type'),
               title,
               dataset: { focus: `bend:${row.id ?? i}:radius` },
               onchange: (e) => onEdit(i, 'radius', parseNumber(e.target.value)),
@@ -499,7 +500,7 @@ function hasContacts(m) {
 function setsHint(m) {
   const n = accelerogramCount(m.settings);
   const low = lowCountWarning(n, hasContacts(m) || 0);
-  const rule = n >= TRANSIENT.meanFrom ? `${n} jeux : la moyenne des maxima des jeux est retenue.` : `${n} jeux : la valeur la plus défavorable des jeux est retenue (moyenne des maxima à partir de ${TRANSIENT.meanFrom} jeux).`;
+  const rule = n >= TRANSIENT.meanFrom ? t('{n} jeux : la moyenne des maxima des jeux est retenue.', { n }) : t('{n} jeux : la valeur la plus défavorable des jeux est retenue (moyenne des maxima à partir de {from} jeux).', { n, from: TRANSIENT.meanFrom });
   // l'avertissement reste visible quand les aides sont repliées
   return low ? h('p', { class: 'help warn-text', dataset: { keep: '' } }, `⚠ ${low}`) : h('p', { class: 'help' }, rule);
 }
@@ -525,17 +526,17 @@ function openConvertDialog(app) {
     const row = (label, input, title) => h('div', { class: 'row' }, h('label', { title }, label), input);
     body.replaceChildren(
       h('p', { class: 'help' }, 'Le tube est remplacé, aux mêmes nœuds et avec la même longueur, par une réduction (section « De » et matériau, T, P du tube) ou par un robinet (raccordé à la section du tube).'),
-      row('Tube', h('select', { onchange: (e) => ((st.id = e.target.value), (st.section2 = defaultReducerEnd(m, pipes.find((x) => x.id === st.id))), render()) }, pipes.map((x) => h('option', { value: x.id, selected: x.id === st.id }, `${x.n1} → ${x.n2} (${fmt(len(x), 0)} mm, ${x.section})`)))),
-      row('Transformer en', h('select', { onchange: (e) => ((st.kind = e.target.value), render()) }, h('option', { value: 'reducer', selected: st.kind === 'reducer' }, 'réduction'), h('option', { value: 'valve', selected: st.kind === 'valve' }, 'robinet'))),
+      row(t('Tube'), h('select', { onchange: (e) => ((st.id = e.target.value), (st.section2 = defaultReducerEnd(m, pipes.find((x) => x.id === st.id))), render()) }, pipes.map((x) => h('option', { value: x.id, selected: x.id === st.id }, `${x.n1} → ${x.n2} (${fmt(len(x), 0)} mm, ${x.section})`)))),
+      row(t('Transformer en'), h('select', { onchange: (e) => ((st.kind = e.target.value), render()) }, h('option', { value: 'reducer', selected: st.kind === 'reducer' }, t('réduction')), h('option', { value: 'valve', selected: st.kind === 'valve' }, t('robinet')))),
       ...(st.kind === 'reducer'
         ? [
-            row('Type', h('select', { onchange: (e) => (st.rkind = e.target.value) }, h('option', { value: 'concentric', selected: st.rkind === 'concentric' }, 'concentrique'), h('option', { value: 'eccentric', selected: st.rkind === 'eccentric' }, 'excentrique'))),
-            row('Section « De »', h('span', {}, p.section)),
-            row('Section « À »', h('select', { onchange: (e) => (st.section2 = e.target.value) }, m.sections.map((x) => h('option', { value: x.id, selected: x.id === st.section2 }, x.name || x.id))), 'Section au nœud d’arrivée du tube'),
+            row(t('Type'), h('select', { onchange: (e) => (st.rkind = e.target.value) }, h('option', { value: 'concentric', selected: st.rkind === 'concentric' }, t('concentrique')), h('option', { value: 'eccentric', selected: st.rkind === 'eccentric' }, t('excentrique')))),
+            row(t('Section « De »'), h('span', {}, p.section)),
+            row(t('Section « À »'), h('select', { onchange: (e) => (st.section2 = e.target.value) }, m.sections.map((x) => h('option', { value: x.id, selected: x.id === st.section2 }, x.name || x.id))), t('Section au nœud d’arrivée du tube')),
           ]
         : [
-            row('Masse', h('input', { type: 'text', inputmode: 'decimal', class: 'num', value: st.mass, oninput: (e) => (st.mass = parseNumber(e.target.value)) }), 'Masse du robinet vide (kg) ; le fluide contenu est ajouté automatiquement'),
-            row('Repère', h('input', { type: 'text', value: st.label, oninput: (e) => (st.label = e.target.value) })),
+            row(t('Masse'), h('input', { type: 'text', inputmode: 'decimal', class: 'num', value: st.mass, oninput: (e) => (st.mass = parseNumber(e.target.value)) }), t('Masse du robinet vide (kg) ; le fluide contenu est ajouté automatiquement')),
+            row(t('Repère'), h('input', { type: 'text', value: st.label, oninput: (e) => (st.label = e.target.value) })),
           ]),
       blocked ? h('p', { class: 'err' }, blocked) : null,
       h(
@@ -555,16 +556,16 @@ function openConvertDialog(app) {
               }
               app.update((mm) => convertPipe(mm, st.id, st.kind, opts));
               document.querySelector('.modal-backdrop')?.remove();
-              app.toast(`Tube ${p.n1} → ${p.n2} transformé en ${st.kind === 'reducer' ? 'réduction' : 'robinet'}.`);
+              app.toast(st.kind === 'reducer' ? t('Tube {a} → {b} transformé en réduction.', { a: p.n1, b: p.n2 }) : t('Tube {a} → {b} transformé en robinet.', { a: p.n1, b: p.n2 }));
             },
           },
-          'Transformer',
+          t('Transformer'),
         ),
       ),
     );
   };
   render();
-  showModal('Transformer un tube', body, { label: 'Transformer un tube' });
+  showModal(t('Transformer un tube'), body, { label: t('Transformer un tube') });
 }
 
 /** Fenêtre « Diviser un tube » : parties égales ou longueurs saisies, repères des nouveaux nœuds. */
@@ -586,12 +587,12 @@ function openSplitDialog(app) {
     const auto = proposeLabels(m, p, k).join(' ; ');
     const preview = (() => {
       const n = Math.round(+st.parts || 0);
-      if (st.mode === 'equal') return n >= 2 ? `${n} tubes de ${fmt(L / n, 1)} mm` : '';
+      if (st.mode === 'equal') return n >= 2 ? t('{n} tubes de {l} mm', { n, l: fmt(L / n, 1) }) : '';
       if (!ls.length) return '';
-      const head = `Somme ${fmt(sum, 1)} mm sur ${fmt(L, 1)} mm`;
-      if (Math.abs(rest) <= SPLIT_TOL) return `${head} : longueur complète, ${ls.length} tubes.`;
-      if (rest > 0) return `${head} : reste ${fmt(rest, 1)} mm, affecté à une dernière partie (${ls.length + 1} tubes).`;
-      return `${head} : dépassement de ${fmt(-rest, 1)} mm.`;
+      const head = t('Somme {s} mm sur {l} mm', { s: fmt(sum, 1), l: fmt(L, 1) });
+      if (Math.abs(rest) <= SPLIT_TOL) return t('{head} : longueur complète, {n} tubes.', { head, n: ls.length });
+      if (rest > 0) return t('{head} : reste {r} mm, affecté à une dernière partie ({n} tubes).', { head, r: fmt(rest, 1), n: ls.length + 1 });
+      return t('{head} : dépassement de {r} mm.', { head, r: fmt(-rest, 1) });
     })();
     const over = st.mode === 'lengths' && rest < -SPLIT_TOL;
     body.replaceChildren(
@@ -599,29 +600,29 @@ function openSplitDialog(app) {
       h(
         'div',
         { class: 'row' },
-        h('label', {}, 'Tube'),
+        h('label', {}, t('Tube')),
         h('select', { onchange: (e) => ((st.id = e.target.value), (st.labels = ''), render()) }, pipes.map((x) => h('option', { value: x.id, selected: x.id === st.id }, `${x.n1} → ${x.n2} (${fmt(len(x), 1)} mm)`))),
       ),
       h(
         'div',
         { class: 'row' },
-        h('label', {}, 'Découpage'),
+        h('label', {}, t('Découpage')),
         h(
           'select',
           { onchange: (e) => ((st.mode = e.target.value), (st.labels = ''), render()) },
-          h('option', { value: 'equal', selected: st.mode === 'equal' }, 'en parties égales'),
+          h('option', { value: 'equal', selected: st.mode === 'equal' }, t('en parties égales')),
           h('option', { value: 'lengths', selected: st.mode === 'lengths' }, 'longueurs saisies'),
         ),
       ),
       st.mode === 'equal'
-        ? h('div', { class: 'row' }, h('label', {}, 'Nombre de parties'), h('input', { type: 'number', min: 2, step: 1, value: st.parts, class: 'num', oninput: (e) => ((st.parts = e.target.value), (st.labels = ''), refresh()) }))
+        ? h('div', { class: 'row' }, h('label', {}, t('Nombre de parties')), h('input', { type: 'number', min: 2, step: 1, value: st.parts, class: 'num', oninput: (e) => ((st.parts = e.target.value), (st.labels = ''), refresh()) }))
         : h(
             'div',
             { class: 'row' },
-            h('label', { title: 'Longueurs successives depuis le nœud de départ, séparées par « ; » ; s’il reste une longueur, elle forme une dernière partie' }, 'Longueurs (mm)'),
-            h('input', { type: 'text', placeholder: 'ex. 500 ; 400', value: st.lengths, oninput: (e) => ((st.lengths = e.target.value), (st.labels = ''), refresh()) }),
+            h('label', { title: 'Longueurs successives depuis le nœud de départ, séparées par « ; » ; s’il reste une longueur, elle forme une dernière partie' }, t('Longueurs (mm)')),
+            h('input', { type: 'text', placeholder: t('ex. 500 ; 400'), value: st.lengths, oninput: (e) => ((st.lengths = e.target.value), (st.labels = ''), refresh()) }),
           ),
-      h('div', { class: 'row' }, h('label', { title: 'Repères des nouveaux nœuds, dans l’ordre depuis le nœud de départ, séparés par « ; »' }, 'Nouveaux nœuds'), h('input', { type: 'text', placeholder: auto, value: st.labels, oninput: (e) => (st.labels = e.target.value) })),
+      h('div', { class: 'row' }, h('label', { title: 'Repères des nouveaux nœuds, dans l’ordre depuis le nœud de départ, séparés par « ; »' }, t('Nouveaux nœuds')), h('input', { type: 'text', placeholder: auto, value: st.labels, oninput: (e) => (st.labels = e.target.value) })),
       h('p', { class: over ? 'err' : 'muted' }, preview),
       h(
         'div',
@@ -646,10 +647,10 @@ function openSplitDialog(app) {
               let names = [];
               app.update((mm) => (names = splitPipe(mm, st.id, opts)));
               document.querySelector('.modal-backdrop')?.remove();
-              app.toast(`Tube divisé : nouveaux nœuds ${names.join(', ')}.`);
+              app.toast(t('Tube divisé : nouveaux nœuds {names}.', { names: names.join(', ') }));
             },
           },
-          'Diviser',
+          t('Diviser'),
         ),
       ),
     );
@@ -667,7 +668,7 @@ function openSplitDialog(app) {
     }
   };
   render();
-  showModal('Diviser un tube', body, { label: 'Diviser un tube' });
+  showModal(t('Diviser un tube'), body, { label: t('Diviser un tube') });
 }
 
 function nextNodeId(model, from) {
@@ -726,35 +727,35 @@ function geometryPanel(app) {
   const inp = (key, attrs = {}) =>
     h('input', { type: 'text', value: q[key] ?? '', class: 'num', dataset: { focus: `quick:${key}` }, oninput: (e) => (q[key] = e.target.value), onkeydown: (e) => e.key === 'Enter' && add(), ...attrs });
   const dirBtn = (label, dx, dy, dz) =>
-    h('button', { class: 'small ghost', title: 'Pré-remplir la direction', onclick: () => app.setUi(() => Object.assign(q, { dx: dx || '', dy: dy || '', dz: dz || '' })) }, label);
+    h('button', { class: 'small ghost', title: t('Pré-remplir la direction'), onclick: () => app.setUi(() => Object.assign(q, { dx: dx || '', dy: dy || '', dz: dz || '' })) }, label);
   const L = parseNumber(q.len) || 1000;
   return h(
     'div',
     {},
     section(
-      'Ajout rapide',
+      t('Ajout rapide'),
       help('L’élément part du nœud « De » (cliquer un nœud dans la vue pour le choisir). Pour un tube, si la direction change, un coude est inséré au nœud de départ. Pour un robinet, DX, DY, DZ donnent sa longueur (face à face) et son orientation.'),
       h(
         'div',
         { class: 'toolbar' },
-        h('span', { class: 'muted' }, 'Élément :'),
+        h('span', { class: 'muted' }, t('Élément :')),
         h(
           'select',
           { onchange: (e) => app.setUi(() => (q.kind = e.target.value)) },
-          h('option', { value: 'pipe', selected: !isValve && !isReducer }, 'Tube droit'),
-          h('option', { value: 'reducer', selected: isReducer }, 'Réduction'),
-          h('option', { value: 'valve', selected: isValve }, 'Robinet'),
+          h('option', { value: 'pipe', selected: !isValve && !isReducer }, t('Tube droit')),
+          h('option', { value: 'reducer', selected: isReducer }, t('Réduction')),
+          h('option', { value: 'valve', selected: isValve }, t('Robinet')),
         ),
         isReducer
           ? h(
               'select',
-              { title: 'Type de réduction', onchange: (e) => (q.rkind = e.target.value) },
+              { title: t('Type de réduction'), onchange: (e) => (q.rkind = e.target.value) },
               h('option', { value: 'concentric', selected: q.rkind !== 'eccentric' }, 'concentrique'),
               h('option', { value: 'eccentric', selected: q.rkind === 'eccentric' }, 'excentrique'),
             )
           : null,
         isReducer ? h('span', { class: 'muted' }, 'vers') : null,
-        isReducer ? h('select', { title: 'Section à l’extrémité « À »', onchange: (e) => (q.rsec = e.target.value) }, m.sections.map((x) => h('option', { value: x.id, selected: x.id === q.rsec }, x.id))) : null,
+        isReducer ? h('select', { title: t('Section à l’extrémité « À »'), onchange: (e) => (q.rsec = e.target.value) }, m.sections.map((x) => h('option', { value: x.id, selected: x.id === q.rsec }, x.id))) : null,
         isValve ? h('span', { class: 'muted' }, 'masse') : null,
         isValve ? h('input', { type: 'text', class: 'num tiny', value: q.vmass ?? '100', oninput: (e) => (q.vmass = e.target.value) }) : null,
         isValve ? h('small', {}, 'kg') : null,
@@ -762,8 +763,8 @@ function geometryPanel(app) {
       h(
         'div',
         { class: 'quick' },
-        h('label', {}, 'De', inp('from', { class: '' })),
-        h('label', {}, 'À', inp('to', { placeholder: 'auto', class: '' })),
+        h('label', {}, t('De'), inp('from', { class: '' })),
+        h('label', {}, t('À'), inp('to', { placeholder: 'auto', class: '' })),
         h('label', {}, 'DX', inp('dx')),
         h('label', {}, 'DY', inp('dy')),
         h('label', {}, 'DZ', inp('dz')),
@@ -771,8 +772,8 @@ function geometryPanel(app) {
       h(
         'div',
         { class: 'toolbar' },
-        h('span', { class: 'muted' }, 'Direction :'),
-        h('input', { type: 'text', class: 'num tiny', value: q.len ?? '1000', title: 'Longueur pour les boutons de direction', oninput: (e) => (q.len = e.target.value) }),
+        h('span', { class: 'muted' }, t('Direction :')),
+        h('input', { type: 'text', class: 'num tiny', value: q.len ?? '1000', title: t('Longueur pour les boutons de direction'), oninput: (e) => (q.len = e.target.value) }),
         dirBtn('+X', L, 0, 0),
         dirBtn('−X', -L, 0, 0),
         dirBtn('+Y', 0, L, 0),
@@ -783,37 +784,37 @@ function geometryPanel(app) {
       h(
         'div',
         { class: 'toolbar' },
-        h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: q.bend, onchange: (e) => (q.bend = e.target.checked) }), ' coude au changement de direction, R ='),
-        h('input', { type: 'text', class: 'num tiny', placeholder: '1,5 De', value: q.radius ?? '', oninput: (e) => (q.radius = e.target.value) }),
+        h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: q.bend, onchange: (e) => (q.bend = e.target.checked) }), t(' coude au changement de direction, R =')),
+        h('input', { type: 'text', class: 'num tiny', placeholder: t('1,5 De'), value: q.radius ?? '', oninput: (e) => (q.radius = e.target.value) }),
         h('small', {}, 'mm'),
-        h('button', { class: 'primary', onclick: add }, isValve ? 'Ajouter le robinet' : isReducer ? 'Ajouter la réduction' : 'Ajouter le tube'),
+        h('button', { class: 'primary', onclick: add }, isValve ? t('Ajouter le robinet') : isReducer ? t('Ajouter la réduction') : t('Ajouter le tube')),
       ),
-      h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: q.tee !== false, onchange: (e) => (q.tee = e.target.checked) }), ' té automatique quand un troisième tube part d’un nœud'),
+      h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: q.tee !== false, onchange: (e) => (q.tee = e.target.checked) }), t(' té automatique quand un troisième tube part d’un nœud')),
     ),
     section(
-      'Tubes droits',
+      t('Tubes droits'),
       help('T et P : température et pression intérieure du tube, utilisées pour la dilatation, les contraintes admissibles et les termes de pression du code. Vue 3D, menu « Données » : couleur par matériau, section, température ou pression, pour contrôler leur répartition.'),
       h(
         'label',
         { class: 'check', title: 'Une modification de section, de matériau, de T ou de P est reportée sur les lignes suivantes qui avaient la même valeur, jusqu’à la première ligne différente, et sur les réductions raccordées à ces tubes (pour la section : l’extrémité raccordée).' },
         h('input', { type: 'checkbox', checked: q.cascade !== false, onchange: (e) => (q.cascade = e.target.checked) }),
-        ' report sur les lignes suivantes identiques et les réductions raccordées (section, matériau, T, P)',
+        t(' report sur les lignes suivantes identiques et les réductions raccordées (section, matériau, T, P)'),
       ),
       componentTable(app, 'pipe'),
     ),
     section(
-      'Réductions',
+      t('Réductions'),
       help('Cône entre deux sections (« De » côté nœud de départ, « À » côté arrivée), DX, DY, DZ donnant sa longueur et son orientation. Raideur et masse : sous-éléments de section interpolée ; chaque extrémité est vérifiée avec sa propre section. RCC-M C 3680 : k = 1, i = 0,5 + 0,01·α·√(D₂/t₂) borné entre 1 et 2 (D₂, t₂ au petit bout ; α ≤ 60°, D/t ≤ 100, sinon i = 2). α : demi-angle du cône, déduit de la géométrie si vide (excentrique : angle de la génératrice inclinée). Soudures bout à bout aux deux extrémités : brutes de soudage par défaut (i = 1,8 sur tous les éléments qui y aboutissent), ou arasées (i = 1,0), colonne « Soudures ».'),
       componentTable(app, 'reducer'),
     ),
     section(
-      'Robinets',
+      t('Robinets'),
       help('Élément rigide entre deux nœuds : longueur (DX, DY, DZ), masse totale répartie, raideur égale à « Rigidité » × celle du tube de raccordement (10 recommandé). Matériau, température et pression repris du tube raccordé ; pas de vérification de contraintes sur le corps du robinet. Réglages avancés : centre de gravité excentré (actionneur, volant décalés de l’axe), relié au milieu du robinet par un bras rigide sans masse ; toute la masse ou la part indiquée y est placée.'),
       componentTable(app, 'valve'),
     ),
-    section('Coudes', help('Un coude se place au sommet de deux tubes. Ses nœuds A (début), M (milieu), B (fin) peuvent recevoir supports et masses.'), componentTable(app, 'bend')),
+    section(t('Coudes'), help('Un coude se place au sommet de deux tubes. Ses nœuds A (début), M (milieu), B (fin) peuvent recevoir supports et masses.'), componentTable(app, 'bend')),
     section(
-      'Tés',
+      t('Tés'),
       help('Un té se place au nœud de jonction de trois tubes (créer la dérivation en ajoutant un tube depuis un nœud qui en relie déjà deux). Son facteur d’intensification i s’applique aux extrémités des trois branches au nœud.'),
       componentTable(app, 'tee'),
     ),
@@ -831,9 +832,9 @@ function supportFamilyTable(app, family) {
   const open = forced || adv[family.id] === true;
   const toggle = h(
     'label',
-    { class: `check${forced ? ' muted' : ''}`, title: forced ? 'Affichés parce qu’une ligne les utilise' : 'Afficher les colonnes des réglages avancés de cette famille' },
+    { class: `check${forced ? ' muted' : ''}`, title: forced ? t('Affichés parce qu’une ligne les utilise') : t('Afficher les colonnes des réglages avancés de cette famille') },
     h('input', { type: 'checkbox', checked: open, disabled: forced, onchange: (e) => app.setUi(() => (adv[family.id] = e.target.checked)) }),
-    ` réglages avancés (${family.advanced.map((f) => f.label.toLowerCase()).join(', ')})`,
+    ` ${t('réglages avancés ({what})', { what: family.advanced.map((f) => t(f.label).toLowerCase()).join(', ') })}`,
   );
   const def = components.get('support');
   return [
@@ -843,7 +844,7 @@ function supportFamilyTable(app, family) {
       rows,
       model: m,
       focusPrefix: `support-${family.id}`,
-      empty: 'Aucun.',
+      empty: t('Aucun.'),
       rowAttrs: (row) => ({
         class: sel && row.node === sel ? 'sel' : '',
         onfocusin: () => app.highlight(row.id),
@@ -857,7 +858,7 @@ function supportFamilyTable(app, family) {
           c.id = newId(mm);
           mm.components.push(c);
         }),
-      addLabel: family.addLabel,
+      addLabel: t(family.addLabel),
     }),
   ];
 }
@@ -866,8 +867,8 @@ function supportsPanel(app) {
   return h(
     'div',
     {},
-    ...SUPPORT_FAMILIES.map((family) => section(family.label, help(family.help), ...supportFamilyTable(app, family))),
-    section('Masses ponctuelles', help('Robinets, brides, instruments… Prises en compte en poids propre et en séisme.'), componentTable(app, 'mass')),
+    ...SUPPORT_FAMILIES.map((family) => section(t(family.label), help(family.help), ...supportFamilyTable(app, family))),
+    section(t('Masses ponctuelles'), help('Robinets, brides, instruments… Prises en compte en poids propre et en séisme.'), componentTable(app, 'mass')),
   );
 }
 
@@ -883,11 +884,11 @@ function loadsPanel(app) {
       h(
         'div',
         { class: 'card-head' },
-        h('input', { type: 'checkbox', checked: lc.enabled !== false, title: 'Actif', onchange: (e) => set('enabled', e.target.checked) }),
-        h('input', { type: 'text', class: 'tiny', value: lc.id, title: 'Identifiant', dataset: { focus: `lc${li}:id` }, onchange: (e) => set('id', e.target.value.trim() || lc.id) }),
+        h('input', { type: 'checkbox', checked: lc.enabled !== false, title: t('Actif'), onchange: (e) => set('enabled', e.target.checked) }),
+        h('input', { type: 'text', class: 'tiny', value: lc.id, title: t('Identifiant'), dataset: { focus: `lc${li}:id` }, onchange: (e) => set('id', e.target.value.trim() || lc.id) }),
         h('input', { type: 'text', value: lc.label ?? '', dataset: { focus: `lc${li}:label` }, onchange: (e) => set('label', e.target.value) }),
-        h('span', { class: 'badge' }, type?.label ?? lc.type),
-        h('button', { class: 'icon danger', title: 'Supprimer le cas', onclick: () => app.update((mm) => mm.loadCases.splice(li, 1)) }, '✕'),
+        h('span', { class: 'badge' }, type ? t(type.label) : lc.type),
+        h('button', { class: 'icon danger', title: t('Supprimer le cas'), onclick: () => app.update((mm) => mm.loadCases.splice(li, 1)) }, '✕'),
       ),
       type?.description ? help(type.description) : null,
       type ? fieldForm(type.fields.filter((f) => (!f.show || f.show(lc, m)) && !(lc.type === 'seismic' && lc.method === 'static' && ['damping', 'dampingLaw', 'dampLow', 'fLow', 'dampHigh', 'fHigh', 'cutoff', 'maxModes', 'modal', 'missingMass', 'rigid', 'signals', 'fitDamping'].includes(f.key))).map((f) => (f.transient && m.settings.solver === 'transient' ? { ...f, ...f.transient } : f)), lc, set, { model: m, focusPrefix: `lc${li}` }) : null,
@@ -895,7 +896,7 @@ function loadsPanel(app) {
       lc.type === 'forces' ? forcesEditor(app, lc, li) : null,
     );
   });
-  const typeSel = h('select', {}, loadTypes.list().map((t) => h('option', { value: t.id }, t.label)));
+  const typeSel = h('select', {}, loadTypes.list().map((d) => h('option', { value: d.id }, t(d.label))));
   return h(
     'div',
     {},
@@ -910,8 +911,8 @@ function loadsPanel(app) {
           class: 'small',
           onclick: () =>
             app.update((mm) => {
-              const t = loadTypes.get(typeSel.value);
-              const lc = t.create();
+              const def = loadTypes.get(typeSel.value);
+              const lc = def.create();
               if (lc.type === 'seismic') Object.assign(lc, structuredClone(mm.loadCases.find((x) => x.type === 'seismic') ?? defaultSeismic()));
               let k = 1;
               while (mm.loadCases.some((x) => x.id === `${typeSel.value[0].toUpperCase()}${k}`)) k++;
@@ -919,7 +920,7 @@ function loadsPanel(app) {
               mm.loadCases.push(lc);
             }),
         },
-        '+ Ajouter un cas',
+        t('+ Ajouter un cas'),
       ),
     ),
   );
@@ -930,7 +931,7 @@ function forcesEditor(app, lc, li) {
   const edit = (fn) => app.update((mm) => fn((mm.loadCases[li].forces ??= [])));
   return editableTable({
     columns: [
-      { key: 'node', label: 'Nœud', type: 'text', width: 60, title: 'Repère du nœud (sommet de coude : nA, nM ou nB)' },
+      { key: 'node', label: t('Nœud'), type: 'text', width: 60, title: 'Repère du nœud (sommet de coude : nA, nM ou nB)' },
       ...COMPONENTS.map((c) => ({ key: c, label: c, unit: c[0] === 'F' ? 'N' : 'N·m', type: 'number', width: 70 })),
     ],
     rows: lc.forces ?? [],
@@ -938,9 +939,9 @@ function forcesEditor(app, lc, li) {
     onEdit: (i, k, v) => edit((rows) => (rows[i][k] = v)),
     onDelete: (i) => edit((rows) => rows.splice(i, 1)),
     onAdd: () => edit((rows) => rows.push({ node: '', FX: 0, FY: 0, FZ: 0, MX: 0, MY: 0, MZ: 0 })),
-    addLabel: 'Ajouter un effort',
+    addLabel: t('Ajouter un effort'),
     focusPrefix: `lc${li}:forces`,
-    empty: 'Aucun effort.',
+    empty: t('Aucun effort.'),
   });
 }
 
@@ -995,7 +996,7 @@ function recordsEditor(app, lc, li) {
   return h(
     'div',
     {},
-    h('h4', {}, 'Accélérogrammes importés'),
+    h('h4', {}, t('Accélérogrammes importés')),
     help(
       'Un fichier texte ou CSV par jeu, ou plusieurs jeux par fichier : une colonne de temps à pas constant, puis une colonne par direction (repère global du projet). En-tête facultatif : t;X;Y;Z pour un jeu, t;X1;Y1;Z1;X2;… pour plusieurs (format de l’export des accélérogrammes générés). ' +
         'Les signaux sont appliqués tels quels, multipliés par le coefficient de chaque niveau ; ils sont contrôlés par rapport aux spectres du cas (USNRC SRP 3.7.1). Le nombre de jeux importés remplace celui du projet.',
@@ -1003,14 +1004,14 @@ function recordsEditor(app, lc, li) {
     h(
       'div',
       { class: 'toolbar' },
-      h('label', {}, 'Unité des fichiers ', h('select', { onchange: (e) => app.update((mm) => (mm.loadCases[li].recordUnit = e.target.value)) }, Object.entries(units).map(([v, t]) => h('option', { value: v, selected: v === unit }, t)))),
+      h('label', {}, t('Unité des fichiers '), h('select', { onchange: (e) => app.update((mm) => (mm.loadCases[li].recordUnit = e.target.value)) }, Object.entries(units).map(([v, t]) => h('option', { value: v, selected: v === unit }, t)))),
       input,
-      h('button', { onclick: () => input.click() }, '＋ importer des fichiers'),
-      list.length ? h('button', { class: 'danger', onclick: () => app.update((mm) => (mm.loadCases[li].records = [])) }, 'Tout retirer') : null,
+      h('button', { onclick: () => input.click() }, t('＋ importer des fichiers')),
+      list.length ? h('button', { class: 'danger', onclick: () => app.update((mm) => (mm.loadCases[li].records = [])) }, t('Tout retirer')) : null,
     ),
     list.length
-      ? h('table', { class: 'grid compact' }, h('thead', {}, h('tr', {}, ['Jeu', 'Fichier', 'Pas', 'Durée', 'Accélération max. (g)', ''].map((x) => h('th', {}, x)))), h('tbody', {}, rows))
-      : h('p', { class: 'muted' }, 'Aucun jeu importé : le calcul temporel demande au moins un jeu.'),
+      ? h('table', { class: 'grid compact' }, h('thead', {}, h('tr', {}, [t('accélérogrammes::Jeu'), t('Fichier'), t('Pas'), t('Durée'), t('Accélération max. (g)'), ''].map((x) => h('th', {}, x)))), h('tbody', {}, rows))
+      : h('p', { class: 'muted' }, t('Aucun jeu importé : le calcul temporel demande au moins un jeu.')),
     list.length ? importedCountHint(app.state.model, list.length) : null,
   );
 }
@@ -1042,12 +1043,12 @@ function levelsEditor(app, lc, li) {
   return h(
     'div',
     {},
-    h('h4', {}, code?.levelsTitle ?? 'Niveaux de critère vérifiés (éq. 10)'),
+    h('h4', {}, t(code?.levelsTitle ?? 'Niveaux de critère vérifiés (éq. 10)')),
     help(`Même spectre d’entrée pour tous les niveaux : cocher les niveaux à vérifier, leur donner un nom (repris dans le bilan et la note de calcul) et le coefficient appliqué au séisme calculé. ${code?.levelsHelp ?? 'Les admissibles par niveau sont fixés par le code (onglet Code).'}`),
     h(
       'table',
       { class: 'grid compact levels' },
-      h('thead', {}, h('tr', {}, h('th', {}, 'Niveau'), h('th', {}, 'Vérifié'), h('th', {}, 'Nom (bilan, rapport)'), h('th', {}, 'Coefficient sur le séisme'))),
+      h('thead', {}, h('tr', {}, h('th', {}, t('Niveau')), h('th', {}, t('Vérifié')), h('th', {}, t('Nom (bilan, rapport)')), h('th', {}, t('Coefficient sur le séisme')))),
       h(
         'tbody',
         {},
@@ -1057,7 +1058,7 @@ function levelsEditor(app, lc, li) {
             {},
             h('td', {}, h('b', {}, rowLabel(r))),
             h('td', {}, h('input', { type: 'checkbox', checked: r.enabled !== false, onchange: (e) => set(r.level, 'enabled', e.target.checked) })),
-            h('td', {}, fieldInput({ type: 'text', placeholder: 'ex. SMHV' }, r.name ?? '', (v) => set(r.level, 'name', v), { focusKey: `lc${li}:lvlname${r.level}` })),
+            h('td', {}, fieldInput({ type: 'text', placeholder: t('ex. SMHV') }, r.name ?? '', (v) => set(r.level, 'name', v), { focusKey: `lc${li}:lvlname${r.level}` })),
             h('td', {}, fieldInput({ type: 'number' }, r.factor, (v) => set(r.level, 'factor', v === '' ? 1 : v), { focusKey: `lc${li}:lvl${r.level}` })),
           ),
         ),
@@ -1072,7 +1073,7 @@ function seismicInputEditor(app, lc, li) {
     return h(
       'div',
       {},
-      h('h4', {}, 'Accélérations statiques équivalentes (g)'),
+      h('h4', {}, t('Accélérations statiques équivalentes (g)')),
       help('Usuellement 1,5 × la valeur de pic du spectre de plancher (méthode statique équivalente).'),
       h(
         'div',
@@ -1089,7 +1090,7 @@ function seismicInputEditor(app, lc, li) {
   return h(
     'div',
     {},
-    h('h4', {}, 'Spectres d’accélération (fréquence Hz – accélération g)'),
+    h('h4', {}, t('Spectres d’accélération (fréquence Hz – accélération g)')),
     fit ? h('div', { class: 'alert warn' }, `⚠ ${fit}`) : null,
     help('Une ligne par point « f a ». Interpolation log-log ; au-delà du dernier point, l’accélération à période nulle (ZPA) est conservée. Facteur 0 = direction ignorée.'),
     h(
@@ -1103,7 +1104,7 @@ function seismicInputEditor(app, lc, li) {
         return h(
           'div',
           { class: 'spectrum' },
-          h('div', { class: 'toolbar' }, h('b', {}, title), h('span', { class: 'muted' }, '× facteur'), fieldInput({ type: 'number' }, round(sp.factor, 4), (v) => app.update((mm) => write(mm, { ...sp, factor: v === '' ? 0 : v })), { focusKey: `lc${li}:fac${d}` })),
+          h('div', { class: 'toolbar' }, h('b', {}, title), h('span', { class: 'muted' }, t('× facteur')), fieldInput({ type: 'number' }, round(sp.factor, 4), (v) => app.update((mm) => write(mm, { ...sp, factor: v === '' ? 0 : v })), { focusKey: `lc${li}:fac${d}` })),
           h('textarea', {
             rows: 6,
             dataset: { focus: `lc${li}:sp${d}` },
@@ -1165,12 +1166,12 @@ function codePanel(app) {
     'div',
     {},
     section(
-      'Code de vérification',
+      t('Code de vérification'),
       h(
         'select',
         // changement de code : paramètres du nouveau code remis à leurs valeurs par défaut
         { style: { maxWidth: '100%' }, onchange: (e) => app.update((mm) => (mm.code = { id: e.target.value, params: { ...(codes.get(e.target.value).defaults ?? {}) } })) },
-        codes.list().map((c) => h('option', { value: c.id, selected: c.id === m.code.id }, c.label)),
+        codes.list().map((c) => h('option', { value: c.id, selected: c.id === m.code.id }, t(c.label))),
       ),
       code ? h('p', { class: 'help', dataset: { keep: '' } }, code.reference) : null,
       code?.caveat ? h('div', { class: 'alert warn' }, code.caveat) : null,
@@ -1179,7 +1180,7 @@ function codePanel(app) {
     code?.equations
       ? fold(
           'equations',
-          `Équations vérifiées (${code.short ?? code.label})`,
+          t('Équations vérifiées ({code})', { code: code.short ?? t(code.label) }),
           h('div', { class: 'eqs' }, code.thickness ? equationBlock({ ...code.thickness, name: 'Épaisseur minimale — tenue à la pression seule (option de l’onglet Projet)' }) : null, code.equations.map(equationBlock)),
           (code.help ?? []).map((t) => help(t)),
         )
@@ -1193,7 +1194,7 @@ function combinationsSection(code, model) {
   const rows = code.combinations({ model });
   return fold(
     'combinations',
-    'Cumul des chargements',
+    t('Cumul des chargements'),
     help('Chargements élémentaires combinés dans chaque équation, d’après les cas actifs de l’onglet Chargements.'),
     // une ligne par cumul, écrite comme une inégalité : chargements cumulés ≤ admissible
     h(

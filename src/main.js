@@ -18,17 +18,20 @@ import { signalPlan, planSet } from './transient.js';
 import { recordsToText } from './core/records.js';
 import { SeismicPlayer } from './ui/player.js';
 import { codes } from './codes/index.js';
+import { t, getLang, setLang, detectLang } from './i18n.js';
 import { eqName } from './codes/common.js';
 
 const STORAGE_KEY = 'easypipestress:model';
+const LANG_KEY = 'easypipestress:lang';
 
+// libellés écrits avec t() pour le contrôle des traductions, traduits à l'affichage
 const TABS = [
-  ['project', 'Projet', renderProject],
-  ['geometry', 'Géométrie', renderGeometry],
-  ['supports', 'Supports & masses', renderSupports],
-  ['loads', 'Chargements', renderLoads],
-  ['code', 'Code', renderCode],
-  ['results', 'Résultats', renderResultsPanel],
+  ['project', t('Projet'), renderProject],
+  ['geometry', t('Géométrie'), renderGeometry],
+  ['supports', t('Supports & masses'), renderSupports],
+  ['loads', t('Chargements'), renderLoads],
+  ['code', t('Code'), renderCode],
+  ['results', t('Résultats'), renderResultsPanel],
 ];
 
 function loadInitialModel() {
@@ -258,7 +261,7 @@ async function runInBackground() {
   const model = JSON.parse(stamp);
   let result = null, error = null;
   try {
-    say('Calcul temporel : préparation…');
+    say(t('Calcul temporel : préparation…'));
     await paint();
     // record : le mouvement du premier jeu est gardé, pour l'animation du séisme
     const history = { pending: [], results: new Map(), record: true };
@@ -266,13 +269,13 @@ async function runInBackground() {
     if (history.pending.length) {
       try {
         const total = history.pending.reduce((n, p) => n + p.count, 0);
-        say(`Calcul temporel : ${total} jeux d’accélérogrammes en cours…`);
-        background = await runSets(history, (done) => say(`Calcul temporel : ${done} / ${total} jeux d’accélérogrammes calculés…`));
+        say(t('Calcul temporel : {total} jeux d’accélérogrammes en cours…', { total }));
+        background = await runSets(history, (done) => say(t('Calcul temporel : {done} / {total} jeux d’accélérogrammes calculés…', { done, total })));
         result = runAnalysis(model, { history });
       } catch (e) {
         // tâches de fond indisponibles (navigateur ancien, page ouverte hors serveur) : calcul sur la page
         console.warn('Tâches de fond indisponibles, calcul sur la page.', e);
-        say('Calcul temporel en cours : la page ne répond pas pendant le calcul…');
+        say(t('Calcul temporel en cours : la page ne répond pas pendant le calcul…'));
         await paint();
         result = runAnalysis(model, { record: true });
       }
@@ -315,7 +318,7 @@ function render() {
   const bscroll = bottomBody.scrollTop;
 
   // Onglets
-  $('#tabs').replaceChildren(...TABS.map(([id, label]) => h('button', { class: state.tab === id ? 'active' : '', onclick: () => app.setUi(() => (state.tab = id)) }, label, id === 'results' && state.result?.check ? h('span', { class: `dot ${state.result.check.summary.ok ? 'ok' : 'ko'}` }) : null)));
+  $('#tabs').replaceChildren(...TABS.map(([id, label]) => h('button', { class: state.tab === id ? 'active' : '', onclick: () => app.setUi(() => (state.tab = id)) }, t(label), id === 'results' && state.result?.check ? h('span', { class: `dot ${state.result.check.summary.ok ? 'ok' : 'ko'}` }) : null)));
   const tab = TABS.find((t) => t[0] === state.tab);
   panel.replaceChildren(tab[2](app));
   panel.scrollTop = scroll;
@@ -323,8 +326,8 @@ function render() {
   // Bandeau du bas
   $('#bottom').classList.toggle('closed', !state.bottomOpen);
   $('#bottom-tabs').replaceChildren(
-    ...BOTTOM_TABS.map(([id, label]) => h('button', { class: state.bottomTab === id ? 'active' : '', onclick: () => app.setUi(() => ((state.bottomTab = id), (state.bottomOpen = true))) }, label)),
-    h('button', { class: 'icon', title: state.bottomOpen ? 'Réduire' : 'Déplier', onclick: () => app.setUi(() => (state.bottomOpen = !state.bottomOpen)) }, state.bottomOpen ? '▾' : '▴'),
+    ...BOTTOM_TABS.map(([id, label]) => h('button', { class: state.bottomTab === id ? 'active' : '', onclick: () => app.setUi(() => ((state.bottomTab = id), (state.bottomOpen = true))) }, t(label))),
+    h('button', { class: 'icon', title: state.bottomOpen ? t('Réduire') : t('Déplier'), onclick: () => app.setUi(() => (state.bottomOpen = !state.bottomOpen)) }, state.bottomOpen ? '▾' : '▴'),
   );
   if (state.bottomOpen) {
     bottomBody.replaceChildren(renderBottom(app));
@@ -353,20 +356,20 @@ function render() {
 
 function renderViewToolbar() {
   const r = state.result;
-  const opts = [['geom', 'Géométrie'], ...PROPERTY_MODES.map(([k, l]) => [`prop:${k}`, `Données : ${l}`])];
+  const opts = [['geom', t('Géométrie')], ...PROPERTY_MODES.map(([k, l]) => [`prop:${k}`, t('Données : {name}', { name: t(l) })])];
   if (r) {
-    for (const c of displayCases(r)) opts.push([`case:${c.id}`, `${c.signed ? 'Déformée' : 'Enveloppe'} ${c.id} – ${c.label}`]);
+    for (const c of displayCases(r)) opts.push([`case:${c.id}`, (c.signed ? t('Déformée {id} – {label}', { id: c.id, label: c.label }) : t('Enveloppe {id} – {label}', { id: c.id, label: c.label }))]);
     if (r.check) {
-      for (const eq of [...new Set(r.check.rows.map((x) => x.eq))]) opts.push([`ratio:${eq}`, eq === 'e' ? 'Taux : épaisseur' : `Taux : ${eqName(r.code, eq)}`]);
+      for (const eq of [...new Set(r.check.rows.map((x) => x.eq))]) opts.push([`ratio:${eq}`, eq === 'e' ? t('Taux : épaisseur') : t('Taux : {eq}', { eq: eqName(r.code, eq) })]);
     }
     // modes propres : un jeu, ou un par état de départ du séisme (solveur temporel)
     const sets = modalSetsOf(r);
     for (const set of sets) {
       const tag = sets.length > 1 ? ` (${set.label.replace('séisme parti de ', 'départ ')})` : '';
-      set.modal.modes.slice(0, sets.length > 1 ? 20 : 30).forEach((m, k) => opts.push([`mode:${set.prefix}${k}`, `Mode ${k + 1}${tag} – ${m.freq.toFixed(2)} Hz`]));
+      set.modal.modes.slice(0, sets.length > 1 ? 20 : 30).forEach((m, k) => opts.push([`mode:${set.prefix}${k}`, t('Mode {n}{tag} – {f} Hz', { n: k + 1, tag, f: m.freq.toFixed(2) })]));
     }
     // solveur temporel : séisme rejoué, pour chaque niveau (deux niveaux de même coefficient ont le même mouvement)
-    for (const c of r.cases) if (c.history) opts.push([`seismic:${c.id}`, `Séisme animé ${c.id} – ${c.label}`]);
+    for (const c of r.cases) if (c.history) opts.push([`seismic:${c.id}`, t('Séisme animé {id} – {label}', { id: c.id, label: c.label })]);
   }
   if (!opts.find((o) => o[0] === state.display.mode)) state.display.mode = 'geom';
   syncPlayer();
@@ -375,28 +378,28 @@ function renderViewToolbar() {
     ...[
     h('select', { onchange: (e) => app.setDisplay(e.target.value) }, opts.map(([v, l]) => h('option', { value: v, selected: v === d.mode }, l))),
     /^(case|mode|seismic)/.test(d.mode)
-      ? h('label', { class: 'check', title: 'Amplification de la déformée' }, '×', h('input', { type: 'range', min: -1.5, max: 1.5, step: 0.1, value: Math.log10(d.scale), oninput: (e) => { d.scale = 10 ** +e.target.value; viewer.setScene(buildScene(state)); } }))
+      ? h('label', { class: 'check', title: t('Amplification de la déformée') }, '×', h('input', { type: 'range', min: -1.5, max: 1.5, step: 0.1, value: Math.log10(d.scale), oninput: (e) => { d.scale = 10 ** +e.target.value; viewer.setScene(buildScene(state)); } }))
       : null,
-    d.mode.startsWith('mode') ? h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: d.animate, onchange: (e) => app.setUi(() => (d.animate = e.target.checked)) }), ' animer') : null,
+    d.mode.startsWith('mode') ? h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: d.animate, onchange: (e) => app.setUi(() => (d.animate = e.target.checked)) }), ` ${t('animer')}`) : null,
     d.mode.startsWith('ratio')
       ? h(
           'select',
-          { title: 'Échelle de couleur des taux', onchange: (e) => app.setUi(() => (d.ratioMap = e.target.value)) },
-          h('option', { value: 'bands', selected: d.ratioMap !== 'jet' }, '4 plages'),
-          h('option', { value: 'jet', selected: d.ratioMap === 'jet' }, 'Continue (jet)'),
+          { title: t('Échelle de couleur des taux'), onchange: (e) => app.setUi(() => (d.ratioMap = e.target.value)) },
+          h('option', { value: 'bands', selected: d.ratioMap !== 'jet' }, t('4 plages')),
+          h('option', { value: 'jet', selected: d.ratioMap === 'jet' }, t('Continue (jet)')),
         )
       : null,
-    h('label', { class: 'check', title: 'Rendu volumique (décoché : filaire)' }, h('input', { type: 'checkbox', checked: d.render !== 'wire', onchange: (e) => app.setUi(() => (d.render = e.target.checked ? '3d' : 'wire')) }), ' 3D'),
+    h('label', { class: 'check', title: t('Rendu volumique (décoché : filaire)') }, h('input', { type: 'checkbox', checked: d.render !== 'wire', onchange: (e) => app.setUi(() => (d.render = e.target.checked ? '3d' : 'wire')) }), ' 3D'),
     h('span', { class: 'sep' }),
     ...[
-      ['iso', 'Iso'],
-      ['top', 'Dessus'],
-      ['front', 'Face'],
-      ['side', 'Côté'],
+      ['iso', t('Iso')],
+      ['top', t('Dessus')],
+      ['front', t('Face')],
+      ['side', t('Côté')],
     ].map(([v, l]) => h('button', { class: 'small ghost', onclick: () => viewer.setView(v) }, l)),
-    h('button', { class: 'small ghost', title: 'Recentrer', onclick: () => viewer.fit() }, '⤢'),
-    h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: d.labels, onchange: (e) => app.setUi(() => (d.labels = e.target.checked)) }), ' repères'),
-    h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: d.showAll, onchange: (e) => app.setUi(() => (d.showAll = e.target.checked)) }), ' tous nœuds'),
+    h('button', { class: 'small ghost', title: t('Recentrer'), onclick: () => viewer.fit() }, '⤢'),
+    h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: d.labels, onchange: (e) => app.setUi(() => (d.labels = e.target.checked)) }), ` ${t('repères')}`),
+    h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: d.showAll, onchange: (e) => app.setUi(() => (d.showAll = e.target.checked)) }), ` ${t('tous nœuds')}`),
     // séisme animé : commandes de lecture sur leur propre ligne
     ...(state.player ? [h('span', { class: 'break' }), ...playerControls(state.player)] : []),
     ].filter(Boolean),
@@ -425,17 +428,17 @@ function syncPlayer() {
 /** Commandes du séisme animé : état de départ, lecture, temps, vitesse, choc suivant. */
 function playerControls(p) {
   const redraw = () => viewer.setScene(buildScene(state));
-  const slider = h('input', { type: 'range', class: 'timeline', min: 0, max: p.duration, step: 0.001, value: p.t, title: 'Temps (s)', oninput: (e) => { p.seek(+e.target.value); redraw(); } });
+  const slider = h('input', { type: 'range', class: 'timeline', min: 0, max: p.duration, step: 0.001, value: p.t, title: t('Temps (s)'), oninput: (e) => { p.seek(+e.target.value); redraw(); } });
   p.onTick = (t) => (slider.value = t);
   const speeds = [[1, '×1'], [0.25, '×1/4'], [0.05, '×1/20'], [0.02, '×1/50'], [0.005, '×1/200']];
   return [
     p.history.runs.length > 1
-      ? h('select', { title: 'État statique d’où part le séisme', onchange: (e) => app.setUi(() => p.setRun(+e.target.value)) }, p.history.runs.map((run, k) => h('option', { value: k, selected: k === p.index }, `départ ${run.names.join(', ')}`)))
+      ? h('select', { title: t('État statique d’où part le séisme'), onchange: (e) => app.setUi(() => p.setRun(+e.target.value)) }, p.history.runs.map((run, k) => h('option', { value: k, selected: k === p.index }, `départ ${run.names.join(', ')}`)))
       : null,
-    h('button', { class: 'small', title: p.playing ? 'Pause' : 'Lecture', onclick: () => app.setUi(() => p.play()) }, p.playing ? '⏸' : '▶'),
+    h('button', { class: 'small', title: p.playing ? t('Pause') : t('Lecture'), onclick: () => app.setUi(() => p.play()) }, p.playing ? '⏸' : '▶'),
     slider,
-    h('select', { title: 'Vitesse de lecture (ralenti)', onchange: (e) => app.setUi(() => (p.speed = +e.target.value)) }, speeds.map(([v, l]) => h('option', { value: v, selected: v === p.speed }, l))),
-    h('button', { class: 'small ghost', title: 'Aller au choc suivant (contact qui se ferme)', disabled: !p.impacts.some((t) => t > p.t + 0.024), onclick: () => app.setUi(() => { if (p.nextImpact() && p.speed > 0.05) p.speed = 0.02; }) }, 'choc ⏭'),
+    h('select', { title: t('Vitesse de lecture (ralenti)'), onchange: (e) => app.setUi(() => (p.speed = +e.target.value)) }, speeds.map(([v, l]) => h('option', { value: v, selected: v === p.speed }, l))),
+    h('button', { class: 'small ghost', title: t('Aller au choc suivant (contact qui se ferme)'), disabled: !p.impacts.some((t) => t > p.t + 0.024), onclick: () => app.setUi(() => { if (p.nextImpact() && p.speed > 0.05) p.speed = 0.02; }) }, t('choc ⏭')),
   ].filter(Boolean);
 }
 
@@ -443,16 +446,16 @@ function renderStatus() {
   const p = state.preview;
   const errs = state.previewErrors ?? [];
   const parts = [];
-  if (p) parts.push(h('span', {}, `${p.nodes.length} nœuds · ${p.elements.length} éléments · ${p.supports.length} supports`));
+  if (p) parts.push(h('span', {}, t('{n} nœuds · {e} éléments · {s} supports', { n: p.nodes.length, e: p.elements.length, s: p.supports.length })));
   // erreurs et avertissements : un clic ouvre la liste complète
   const list = (title, items, cls) =>
-    showModal(title, h('ul', { class: `msg-list ${cls}` }, items.map((x) => h('li', {}, x))), { label: 'Messages du modèle' });
+    showModal(title, h('ul', { class: `msg-list ${cls}` }, items.map((x) => h('li', {}, x))), { label: t('Messages du modèle') });
   const warns = [...new Set([...(p?.warnings ?? []), ...(state.signalFit?.values() ?? []), ...(state.result?.warnings ?? [])])];
-  if (errs.length) parts.push(h('button', { class: 'status-link err', title: 'Voir toutes les erreurs', onclick: () => list(`Erreurs de modèle (${errs.length})`, errs, 'err') }, `⚠ ${errs.length} erreur(s) de modèle : ${errs[0]}`));
-  if (warns.length) parts.push(h('button', { class: 'status-link warn', title: 'Voir tous les avertissements', onclick: () => list(`Avertissements (${warns.length})`, warns, 'warn') }, `${warns.length} avertissement(s)`));
+  if (errs.length) parts.push(h('button', { class: 'status-link err', title: t('Voir toutes les erreurs'), onclick: () => list(t('Erreurs de modèle ({n})', { n: errs.length }), errs, 'err') }, t('⚠ {n} erreur(s) de modèle : {first}', { n: errs.length, first: errs[0] })));
+  if (warns.length) parts.push(h('button', { class: 'status-link warn', title: t('Voir tous les avertissements'), onclick: () => list(t('Avertissements ({n})', { n: warns.length }), warns, 'warn') }, t('{n} avertissement(s)', { n: warns.length })));
   if (state.selected) {
     const info = nodeInfo(state.selected);
-    parts.push(h('span', { class: 'sel' }, `Nœud ${state.selected}${info}`));
+    parts.push(h('span', { class: 'sel' }, t('Nœud {id}{info}', { id: state.selected, info })));
   }
   // solveur temporel : accélérogrammes préparés en fond
   const sg = state.signals;
@@ -461,17 +464,17 @@ function renderStatus() {
       h(
         'span',
         { class: sg.done < sg.total ? 'muted' : 'ok', title: 'Accélérogrammes du solveur temporel, préparés en fond dès la saisie du séisme : ils ne dépendent que des cas sismiques.' },
-        sg.done < sg.total ? `Accélérogrammes : ${sg.done} / ${sg.total} jeux préparés…` : `Accélérogrammes prêts (${sg.total} jeux)`,
+        sg.done < sg.total ? t('Accélérogrammes : {done} / {total} jeux préparés…', { done: sg.done, total: sg.total }) : t('Accélérogrammes prêts ({total} jeux)', { total: sg.total }),
       ),
     );
-  parts.push(h('span', { class: state.result ? 'ok' : 'muted' }, state.result ? 'Résultats à jour' : 'Résultats non calculés'));
+  parts.push(h('span', { class: state.result ? 'ok' : 'muted' }, state.result ? t('Résultats à jour') : t('Résultats non calculés')));
   $('#status').replaceChildren(...parts);
 }
 
 function nodeInfo(label) {
   const mesh = state.result?.mesh ?? state.preview;
   const i = mesh?.nodeIndex.get(label);
-  if (i === undefined) return mesh?.corners.has(label) ? ' (sommet de coude)' : '';
+  if (i === undefined) return mesh?.corners.has(label) ? t(' (sommet de coude)') : '';
   const n = mesh.nodes[i];
   return ` : (${n.x.toFixed(0)} ; ${n.y.toFixed(0)} ; ${n.z.toFixed(0)}) mm`;
 }
@@ -494,18 +497,18 @@ function openExamples() {
     viewer.setView('iso');
   };
   showModal(
-    'Modèles d’exemple',
+    t('Modèles d’exemple'),
     [
-      h('p', { class: 'muted' }, 'Le modèle choisi remplace le modèle courant (pensez à l’enregistrer).'),
+      h('p', { class: 'muted' }, t('Le modèle choisi remplace le modèle courant (pensez à l’enregistrer).')),
       h(
         'div',
         { class: 'example-list' },
         EXAMPLES.map((ex) =>
-          h('div', { class: 'example' }, h('div', {}, h('b', {}, ex.title), h('p', { class: 'help' }, ex.description)), h('button', { class: 'primary', onclick: () => load(ex) }, 'Charger')),
+          h('div', { class: 'example' }, h('div', {}, h('b', {}, ex.title), h('p', { class: 'help' }, ex.description)), h('button', { class: 'primary', onclick: () => load(ex) }, t('Charger'))),
         ),
       ),
     ],
-    { label: 'Modèles d’exemple' },
+    { label: t('Modèles d’exemple') },
   );
 }
 
@@ -523,10 +526,58 @@ function openReport() {
 
 const slug = (s) => String(s || 'etude').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
 
+/**
+ * Textes fixes de index.html (attributs data-i18n, data-i18n-title) : le texte français
+ * d'origine est gardé dans l'élément, la traduction affichée selon la langue.
+ */
+function applyStaticTexts() {
+  document.documentElement.lang = getLang();
+  for (const el of document.querySelectorAll('[data-i18n]')) {
+    // seul le premier nœud texte est traduit (le bouton « Ouvrir » contient aussi le champ fichier)
+    const node = [...el.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
+    if (!node) continue;
+    el.dataset.fr ??= node.textContent;
+    node.textContent = t(el.dataset.fr);
+  }
+  for (const el of document.querySelectorAll('[data-i18n-title]')) {
+    el.dataset.frTitle ??= el.title;
+    el.title = t(el.dataset.frTitle);
+  }
+  $('#lang').replaceChildren(
+    ...['fr', 'en'].map((l) =>
+      h('button', { class: `small ghost${l === getLang() ? ' active' : ''}`, title: l === 'fr' ? 'Français' : 'English', onclick: () => changeLang(l) }, l.toUpperCase()),
+    ),
+  );
+}
+
+function changeLang(l) {
+  if (l === getLang()) return;
+  setLang(l);
+  try {
+    localStorage.setItem(LANG_KEY, l);
+  } catch {
+    /* stockage indisponible : choix valable pour cette visite */
+  }
+  applyStaticTexts();
+  render();
+}
+
+function initLang() {
+  let stored = null;
+  try {
+    stored = localStorage.getItem(LANG_KEY);
+  } catch {
+    /* stockage indisponible */
+  }
+  setLang(detectLang(stored, navigator.languages?.length ? navigator.languages : [navigator.language ?? '']));
+  applyStaticTexts();
+}
+
 function init() {
+  initLang();
   viewer = new Viewer($('#view'), { onPick: (label) => app.select(label) });
   $('#btn-new').addEventListener('click', () => {
-    if (!confirm('Créer une nouvelle étude vide ? Le modèle courant sera remplacé (pensez à l’enregistrer).')) return;
+    if (!confirm(t('Créer une nouvelle étude vide ? Le modèle courant sera remplacé (pensez à l’enregistrer).'))) return;
     state.selected = null;
     state.quick.from = '';
     app.update((m) => Object.assign(m, emptyModel()));

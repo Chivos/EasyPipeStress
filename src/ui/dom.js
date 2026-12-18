@@ -1,5 +1,9 @@
 // Petits utilitaires DOM et éditeurs génériques pilotés par des descriptions
 // de champs ({ key, label, type, unit, options, optionLabel, placeholder, title }).
+// Les libellés, textes d'option et textes d'attente des descriptions sont écrits en
+// français et traduits ici, à l'affichage (voir src/i18n.js).
+
+import { t } from '../i18n.js';
 
 export function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
@@ -39,7 +43,7 @@ export function fieldInput(field, value, onChange, { model, focusKey } = {}) {
       const sel = h(
         'select',
         { onchange: (e) => onChange(e.target.value), ...common },
-        opts.map((o) => h('option', { value: o, selected: String(o) === String(value) }, field.optionLabel ? field.optionLabel(o) : o)),
+        opts.map((o) => h('option', { value: o, selected: String(o) === String(value) }, field.optionLabel ? t(field.optionLabel(o)) : o)),
       );
       if (!opts.map(String).includes(String(value))) sel.prepend(h('option', { value: value ?? '', selected: true }, value ? `${value} (?)` : '—'));
       return sel;
@@ -49,13 +53,13 @@ export function fieldInput(field, value, onChange, { model, focusKey } = {}) {
         type: 'text',
         inputmode: 'decimal',
         value: value ?? '',
-        placeholder: field.placeholder ?? '',
+        placeholder: t(field.placeholder ?? ''),
         class: 'num',
         onchange: (e) => onChange(parseNumber(e.target.value)),
         ...common,
       });
     default:
-      return h('input', { type: 'text', value: value ?? '', placeholder: field.placeholder ?? '', onchange: (e) => onChange(e.target.value.trim()), ...common });
+      return h('input', { type: 'text', value: value ?? '', placeholder: t(field.placeholder ?? ''), onchange: (e) => onChange(e.target.value.trim()), ...common });
   }
 }
 
@@ -68,7 +72,7 @@ export function fieldForm(fields, obj, onChange, opts = {}) {
       h(
         'label',
         { class: f.type === 'checkbox' ? 'row check' : 'row' },
-        h('span', { class: 'lbl', title: f.title }, f.label, f.unit ? h('small', {}, ` (${f.unit})`) : null),
+        h('span', { class: 'lbl', title: f.title }, t(f.label), f.unit ? h('small', {}, ` (${f.unit})`) : null),
         fieldInput(f, obj[f.key], (v) => onChange(f.key, v), { ...opts, focusKey: opts.focusPrefix ? `${opts.focusPrefix}:${f.key}` : undefined }),
       ),
     ),
@@ -76,11 +80,11 @@ export function fieldForm(fields, obj, onChange, opts = {}) {
 }
 
 /** Tableau éditable. */
-export function editableTable({ columns, rows, model, onEdit, onDelete, onAdd, addLabel = 'Ajouter', extraButtons = [], focusPrefix, rowAttrs, empty = 'Aucune ligne.' }) {
+export function editableTable({ columns, rows, model, onEdit, onDelete, onAdd, addLabel = t('Ajouter'), extraButtons = [], focusPrefix, rowAttrs, empty = t('Aucune ligne.') }) {
   const table = h(
     'table',
     { class: 'grid' },
-    h('thead', {}, h('tr', {}, columns.map((c) => h('th', { class: c.type === 'number' ? 'num' : '', title: c.title, style: c.width ? { minWidth: `${c.width}px` } : undefined }, c.label, c.unit ? h('small', {}, h('br'), c.unit) : null)), onDelete ? h('th', {}) : null)),
+    h('thead', {}, h('tr', {}, columns.map((c) => h('th', { class: c.type === 'number' ? 'num' : '', title: c.title, style: c.width ? { minWidth: `${c.width}px` } : undefined }, t(c.label), c.unit ? h('small', {}, h('br'), c.unit) : null)), onDelete ? h('th', {}) : null)),
     h(
       'tbody',
       {},
@@ -90,7 +94,7 @@ export function editableTable({ columns, rows, model, onEdit, onDelete, onAdd, a
               'tr',
               rowAttrs ? rowAttrs(row, i) : {},
               columns.map((c) => h('td', {}, c.render ? c.render(row, i, onEdit) : fieldInput(c, row[c.key], (v) => onEdit(i, c.key, v), { model, focusKey: `${focusPrefix}:${row.id ?? i}:${c.key}` }))),
-              onDelete ? h('td', {}, h('button', { class: 'icon danger', title: 'Supprimer', onclick: () => onDelete(i) }, '✕')) : null,
+              onDelete ? h('td', {}, h('button', { class: 'icon danger', title: t('Supprimer'), onclick: () => onDelete(i) }, '✕')) : null,
             ),
           )
         : h('tr', {}, h('td', { colspan: columns.length + 1, class: 'muted' }, empty)),

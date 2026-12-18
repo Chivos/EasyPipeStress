@@ -40,7 +40,12 @@ can be enabled in the *Project* tab. New projects start with RCC-M class 2;
 the choice can be changed at any time without re-entering the model. Each code has
 its own sheet in [docs/codes](docs/codes/README.md) (in French): equations
 applied, choices made and compliance with the code text, paragraph by
-paragraph. The interface and the calculation report are in French.
+paragraph.
+
+The interface is available in **English and French**: it starts in the
+browser's language and the FR / EN buttons at the top left switch it at any
+time. Help texts, warnings, the calculation report and the Excel export are
+still in French; their translation is under way.
 
 ### Analyses
 
@@ -136,7 +141,7 @@ Hovgaard problem (Code_Aster SSLL101 and SDLX02), NUREG/CR-1677 problems 1, 2
 and 5, NUREG/CR-6645 BM3 line, ASME B31.3 Appendix S example 2, thin elbow
 modes (SDLL14).
 
-`npm test` runs 219 automated tests:
+`npm test` runs 223 automated tests:
 
 - **Linear solver** against analytical solutions (cantilever, restrained
   thermal force, free expansion, natural frequencies, flat-spectrum
@@ -185,6 +190,7 @@ src/
   nonlinear.js            nonlinear static analysis by states
   transient.js            time-history seismic analysis (+ background worker)
   ui/                     3D canvas view, panels, results, report, Excel export
+  i18n.js, i18n/en.js     interface language: French text as key, English table
 tests/                    analytical validation and non-regression
 docs/                     theory, code sheets (docs/codes), open questions, validation datasets
 ```
@@ -248,6 +254,11 @@ Pour chaque code, une vérification de l'épaisseur minimale sous pression peut
 classe 2 ; le choix se change à tout moment sans ressaisir le modèle. Chaque
 code a sa fiche dans [docs/codes](docs/codes/README.md) : équations appliquées,
 choix faits et conformité au texte du code, paragraphe par paragraphe.
+
+L'interface existe en **français et en anglais** : elle s'ouvre dans la langue
+du navigateur, et les boutons FR / EN en haut à gauche la changent à tout
+moment. Les aides, les avertissements, la note de calcul et l'export Excel sont
+encore en français ; leur traduction est en cours.
 
 ### Analyses
 
@@ -348,7 +359,7 @@ auto-bloquants) et cas de validation publiés : problème de Hovgaard
 du NUREG/CR-6645, exemple 2 de l'annexe S de l'ASME B31.3, modes d'un coude
 mince (SDLL14).
 
-`npm test` exécute 219 tests automatiques :
+`npm test` exécute 223 tests automatiques :
 
 - **Solveur linéaire** : solutions analytiques (console, effort thermique
   bridé, dilatation libre, fréquences propres, oscillateur sous spectre plat,
@@ -398,6 +409,7 @@ src/
   nonlinear.js            calcul statique non linéaire par états
   transient.js            séisme temporel (+ tâche de fond)
   ui/                     vue 3D canvas, panneaux, résultats, note de calcul, export Excel
+  i18n.js, i18n/en.js     langue de l'interface : texte français comme clé, table anglaise
 tests/                    validation analytique et non-régression
 docs/                     théorie, fiches des codes (docs/codes), questions ouvertes, jeux de validation
 ```

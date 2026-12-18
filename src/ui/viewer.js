@@ -6,6 +6,7 @@ import { vec } from '../core/linalg.js';
 import { toLocalVector } from '../fem/beam3d.js';
 import { SUPPORT_KINDS } from '../components/support.js';
 import { pipeAxisAtNode } from '../core/frames.js';
+import { t } from '../i18n.js';
 
 const SUPPORT_COLORS = { anchor: '#c0392b', rest: '#2471a3', guide: '#7d3c98', restguide: '#1f618d', clamp: '#2e4053', clampguide: '#34495e', axial: '#b9770e', variable: '#148f77', constant: '#d35400', snubber: '#d32f2f', custom: '#566573' };
 
@@ -645,7 +646,7 @@ export class Viewer {
       ctx.beginPath();
       ctx.arc(q[0], q[1], 3.5, 0, 2 * Math.PI);
       ctx.fill();
-      const text = `Nœud ${mesh.nodes[hlSpec.node].label}`;
+      const text = t('Nœud {n}', { n: mesh.nodes[hlSpec.node].label });
       ctx.font = 'bold 12px system-ui, sans-serif';
       const tw = ctx.measureText(text).width;
       const bx = q[0] + r * 0.75 + 6;
@@ -683,7 +684,7 @@ export class Viewer {
     ctx.fillStyle = C.text;
     ctx.font = 'bold 11px system-ui, sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText(`Repère local — ${label}`, x0 + 8, y0 + 15);
+    ctx.fillText(t('Repère local — {label}', { label }), x0 + 8, y0 + 15);
     this.drawAxes(ctx, C, [x0 + bw / 2, y0 + 64], 32, [
       ['U', frame.U, '#c0392b'],
       ['V', frame.V, '#27ae60'],
