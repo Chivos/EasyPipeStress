@@ -205,7 +205,7 @@ export function openCatalogDialog(app) {
       h(
         'table',
         { class: 'grid' },
-        h('thead', {}, h('tr', {}, ['Repère', 'Désignation', 'Famille', 'Source', 'T (°C)', 'S valable pour'].map((x) => h('th', {}, x)))),
+        h('thead', {}, h('tr', {}, ['Repère', 'Désignation', 'Famille', 'Source', 'T (°C)', 'S valable pour'].map((x) => h('th', { class: 'nowrap' }, x)))),
         h(
           'tbody',
           {},
@@ -213,11 +213,11 @@ export function openCatalogDialog(app) {
             h(
               'tr',
               { class: e.key === st.sel ? 'sel' : '', style: { cursor: 'pointer' }, onclick: () => ((st.sel = e.key), (st.target = ''), render()) },
-              h('td', {}, e.repere),
+              h('td', { class: 'nowrap' }, e.repere),
               h('td', {}, e.designation),
               h('td', {}, FAMILIES[e.famille]),
               h('td', {}, sourceText(e)),
-              h('td', { class: 'num' }, `${fmtT(e.table[0].T)} à ${fmtT(e.table[e.table.length - 1].T)}`),
+              h('td', { class: 'num nowrap' }, `${fmtT(e.table[0].T)} à ${fmtT(e.table[e.table.length - 1].T)}`),
               h('td', {}, e.codes.map((c) => CODE_LABELS[c] ?? c).join(', ')),
             ),
           ),
