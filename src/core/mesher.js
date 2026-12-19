@@ -51,6 +51,30 @@ function junctionNormal(elems, node) {
 }
 
 /**
+ * Dérivation d'une jonction en té : l'élément qui n'appartient pas à la paire la plus
+ * opposée au nœud (le collecteur). null si la jonction n'a pas trois branches.
+ */
+function branchElement(elems, node) {
+  if (elems.length < 3) return null;
+  const dirs = elems.map((e) => (e.n1 === node ? e.R.slice(0, 3) : vec.scale(e.R.slice(0, 3), -1)));
+  let best = null;
+  for (let a = 0; a < dirs.length; a++) for (let b = a + 1; b < dirs.length; b++) if (!best || vec.dot(dirs[a], dirs[b]) < best.d) best = { a, b, d: vec.dot(dirs[a], dirs[b]) };
+  return elems.find((_, k) => k !== best.a && k !== best.b);
+}
+
+/** Piquage de la figure C 3680.2 : type propre au RCC-M, conditions d'emploi de la note (6). */
+function branchWarnings(node, run, branch, codeId, warnings) {
+  if (codeId && codeId !== 'rccm-c') {
+    warnings.push(t('Té {node} : le piquage de la figure C 3680.2 est un type du RCC-M ; avec ce code, il est calculé comme un té de fabrication non renforcé.', { node }));
+    return;
+  }
+  if (!branch) return; // jonction incomplète : signalée par le composant té
+  const Rm = run.sec.rm, Tr = run.sec.t, rm = branch.sec.rm;
+  if (Rm / Tr > 50) warnings.push(t('Té {node} : piquage hors du domaine de la figure C 3680.2 (R_m/T_r = {value} > 50).', { node, value: (Rm / Tr).toFixed(1) }));
+  if (rm / Rm > 0.5) warnings.push(t('Té {node} : piquage hors du domaine de la figure C 3680.2 (r′_m/R_m = {value} > 0,5).', { node, value: (rm / Rm).toFixed(2) }));
+}
+
+/**
  * @param model modèle utilisateur
  * @param opts.factors (elemDescriptor) → { k, i, B1, B2 } (fourni par le code)
  * @param opts.tolerant si vrai, ne lève pas d'exception (aperçu géométrique)
@@ -341,13 +365,18 @@ export function buildMesh(model, { factors = genericFactors, tolerant = false } 
       // plus grand diamètre, puis plus grande épaisseur) et s'applique aux trois branches
       const run = [...nodeElems[i]].sort((a, b) => b.sec.od - a.sec.od || b.sec.t - a.sec.t)[0];
       const plane = junctionNormal(nodeElems[i], i);
+      // piquage de la figure C 3680.2 : indices distincts pour le collecteur (paire d'éléments la
+      // plus opposée au nœud) et pour la dérivation (élément restant), calculés avec les deux sections
+      const branch = desc.teeType === 'branch' ? branchElement(nodeElems[i], i) : null;
+      if (desc.teeType === 'branch') branchWarnings(nodes[i].label, run, branch, model.code?.id, warnings);
       for (const e of nodeElems[i]) {
         const end = e.n1 === i ? 0 : 1;
-        e.endFactors[end] = factors({ ...desc, sec: run.sec, P: run.P1, Ec: run.E, params: model.code?.params ?? {} });
+        const d = branch ? { ...desc, role: e === branch ? 'branch' : 'run', branchSec: branch.sec, branchCorrosion: +branch.secDef?.corrosion || 0 } : desc;
+        e.endFactors[end] = factors({ ...d, sec: run.sec, P: run.P1, Ec: run.E, params: model.code?.params ?? {} });
         e.endFactors[end].component = desc.kind;
         e.endFactors[end].runSec = run.sec; // collecteur (module Z des piquages réduits)
         e.endFactors[end].plane = plane; // normale au plan du té (moments dans le plan / hors plan)
-        e.endFactors[end].desc = desc; // description du té (recalcul des facteurs par le code)
+        e.endFactors[end].desc = d; // description du té (recalcul des facteurs par le code)
         e.endFactors[end].runCorrosion = +run.secDef?.corrosion || 0;
       }
       tees.push({ node: i, ...desc });

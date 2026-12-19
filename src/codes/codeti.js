@@ -69,6 +69,8 @@ export const levelsFor = makeLevels(K_OPTIONS, DEFAULT_PARAMS);
 /** Coefficients du tableau C3.2.6-1 : flexibilité k, intensification i, i_o (hors plan), i_i (dans le plan). */
 export function componentFactors({ kind, sec, bend, reducer, P = 0, Ec, params = {}, teeType, pad = 0, sif = null }) {
   const same = (i, h = null) => ({ k: 1, i, ii: i, io: i, h });
+  // piquage de la figure C 3680.2 (RCC-M) : calculé comme un té de fabrication non renforcé (avertissement du mailleur)
+  if (teeType === 'branch') teeType = 'unreinforced';
   if (kind === 'reducer' && reducer) return same(reducer.i);
   if (kind === 'tee') {
     if (teeType === 'user' && sif >= 1) return same(sif);

@@ -78,10 +78,41 @@ export function rangeReductionFactor(N) {
   return 0.5;
 }
 
+/**
+ * Piquage de la figure C 3680.2 : sec est la tuyauterie principale (R_m, T_r), branchSec la
+ * tuyauterie raccordée (r′_m, T′_b, r_p rayon extérieur), role l'extrémité vérifiée.
+ *   principale : i = 0,4·(R_m/T_r)^(2/3)·(r′_m/R_m) ≥ 1,5
+ *   raccordée  : i = 1,5·(R_m/T_r)^(2/3)·(r′_m/R_m)^(1/2)·(T′_b/T_r)·(r′_m/r_p), au moins 1
+ * Le module de chaque extrémité est celui de son tube (Z = π·R_m²·T_r et π·r′_m²·T′_b).
+ */
+export function branchFactors(sec, branchSec, role) {
+  const Rm = sec.rm, Tr = sec.t, rm = branchSec.rm, Tb = branchSec.t, rp = branchSec.od / 2;
+  const a = (Rm / Tr) ** (2 / 3);
+  const i = role === 'branch' ? Math.max(1, 1.5 * a * Math.sqrt(rm / Rm) * (Tb / Tr) * (rm / rp)) : Math.max(1.5, 0.4 * a * (rm / Rm));
+  return { k: 1, i, h: null, piquage: { role: role === 'branch' ? 'branch' : 'run', Rm, Tr, rm, Tb, rp } };
+}
+
+/** Détail du calcul des indices d'un piquage de la figure C 3680.2. */
+function piquageItems({ role, Rm, Tr, rm, Tb, rp }) {
+  return [
+    [t('Rayon moyen de la tuyauterie principale R_m'), Rm, 'mm'],
+    [t('Épaisseur de la tuyauterie principale T_r'), Tr, 'mm'],
+    [t('Rayon moyen de la tuyauterie raccordée r′_m'), rm, 'mm'],
+    ...(role === 'branch'
+      ? [
+          [t('Épaisseur de la tuyauterie raccordée T′_b'), Tb, 'mm'],
+          [t('Rayon extérieur de la tuyauterie raccordée r_p'), rp, 'mm'],
+          [t('Piquage, tuyauterie raccordée (C 3680.2) : i = 1,5·(R_m/T_r)^(2/3)·(r′_m/R_m)^(1/2)·(T′_b/T_r)·(r′_m/r_p)'), 1.5 * (Rm / Tr) ** (2 / 3) * Math.sqrt(rm / Rm) * (Tb / Tr) * (rm / rp), ''],
+        ]
+      : [[t('Piquage, tuyauterie principale (C 3680.2) : i = 0,4·(R_m/T_r)^(2/3)·(r′_m/R_m) ≥ 1,5'), 0.4 * (Rm / Tr) ** (2 / 3) * (rm / Rm), '']]),
+  ];
+}
+
 /** Facteurs de flexibilité k et d'intensification i d'un élément (appelé par le mailleur). */
-export function componentFactors({ kind, sec, bend, reducer, P = 0, Ec, params = {}, teeType, pad = 0, sif = null }) {
+export function componentFactors({ kind, sec, bend, reducer, P = 0, Ec, params = {}, teeType, pad = 0, sif = null, role, branchSec }) {
   // réduction (C 3680) : k = 1, i calculé par le composant (0,5 + 0,01·α·√(D₂/t₂), 1 ≤ i ≤ 2)
   if (kind === 'reducer' && reducer) return { k: 1, i: reducer.i, h: null };
+  if (kind === 'tee' && teeType === 'branch' && branchSec) return branchFactors(sec, branchSec, role);
   if (kind === 'tee') {
     const T = sec.t;
     const r = sec.rm;
@@ -114,7 +145,8 @@ export function componentFactors({ kind, sec, bend, reducer, P = 0, Ec, params =
 export function sectionModulus(e, local, sec = e.sec) {
   const { rm, t: tn } = sec;
   const run = local?.runSec;
-  if (run && sec.od < run.od - 1e-6) {
+  // piquage de la figure C 3680.2 : module propre à chaque tube (π·r′ₘ²·T′_b pour la dérivation)
+  if (run && sec.od < run.od - 1e-6 && !local.piquage) {
     const ts = Math.min(run.t, local.i * tn);
     const Z = Math.PI * rm * rm * ts;
     return {
@@ -360,6 +392,7 @@ export const rccmC = {
           ...zItems,
           [t('Indice de contrainte i'), fac.i, ''],
           ...(fac.h != null && !fac.weld ? [[t('Caractéristique h'), fac.h, '']] : []),
+          ...(fac.piquage && !fac.weld ? piquageItems(fac.piquage) : []),
           ...(fac.weld ? [[t('Soudure bout à bout brute de soudage (extrémité de réduction)'), weld, '']] : []),
           ...(e.kind === 'reducer' && fac0 !== local && !fac.weld
             ? [

@@ -66,6 +66,8 @@ export function rangeFactor(N) {
 /** Facteurs de flexibilité k et d'intensification i_i (plan), i_o (hors plan) — tableau D300. */
 export function componentFactors({ kind, sec, bend, reducer, P = 0, Ec, params = {}, teeType, pad = 0, sif = null }) {
   const one = { k: 1, i: 1, ii: 1, io: 1, h: null };
+  // piquage de la figure C 3680.2 (RCC-M) : calculé comme un té de fabrication non renforcé (avertissement du mailleur)
+  if (teeType === 'branch') teeType = 'unreinforced';
   // soudure bout à bout, réduction : i = 1,0
   if (kind === 'reducer' && reducer) return one;
   if (kind === 'tee') {

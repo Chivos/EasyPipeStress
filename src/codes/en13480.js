@@ -106,6 +106,8 @@ const METHODS = { general: t('Générale : moment résultant, coefficient i (tab
  * jusqu'à e_pl = e_n. Notes h et i (option) : correction de pression des coudes.
  */
 export function componentFactors(desc) {
+  // piquage de la figure C 3680.2 (RCC-M) : calculé comme un té de fabrication non renforcé (avertissement du mailleur)
+  if (desc.kind === 'tee' && desc.teeType === 'branch') desc = { ...desc, teeType: 'unreinforced' };
   const f = b311Factors(desc.kind === 'tee' && desc.teeType === 'reinforced' ? { ...desc, pad: Math.min(desc.pad ?? 0, desc.sec.t) } : desc);
   if (desc.kind === 'tee' && f.h != null) return { ...f, io: f.i, ii: Math.max(1, 0.75 * f.i + 0.25) };
   if (desc.kind === 'bend' && desc.bend && f.h != null) {

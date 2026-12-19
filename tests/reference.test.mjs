@@ -204,4 +204,9 @@ test('supports non linéaires : listings complets (comparaison-listings.mjs), co
   const T = teeIndices(listing('nl-collecteur-piquage'));
   assert.equal(T.type, 'BRANCH CONN');
   assert.deepEqual([T.run.i, T.run.i75, T.branch.i, T.branch.i75], [1.5, 1.125, 3.266, 2.449]);
+  // la même variante dans l'application (type « piquage » au point 80) : tout le listing statique est
+  // retrouvé dans la même discrétisation, contraintes du point 80 comprises
+  const P = compareHeader('nl-collecteur-piquage');
+  assert.ok(within(P.rows, (r) => !dynamic(r), 'NL-COLLECTEUR-PIQUAGE') > 3300);
+  assert.ok(within(P.rows, (r) => !dynamic(r) && /point 80$/.test(r.label), 'piquage, point 80') >= 30);
 });
