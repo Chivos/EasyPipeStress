@@ -34,7 +34,8 @@ catégories, sous le même numéro.
 | 6 | RCC-M : renfort des tés de fabrication | C |
 | 7 | RCC-M : réductions | C |
 | 7 bis | RCC-M : soudures bout à bout | A – à décider |
-| 8 | RCC-M : type « piquage » | A – évolution |
+| 8 | RCC-M : type « piquage » | C |
+| 8 bis | Piquage : minimum de la dérivation, autres codes | B |
 | 9 | ASME B31.3 : facteur f et contrainte occasionnelle | A – à décider |
 | 10 | Admissibles par code | A – à décider |
 | 11 | Vérifications non reprises | A – évolution |
@@ -68,9 +69,10 @@ Non traités (pas de déplacements imposés sismiques, pas de spectres multiples
 Solveur réalisé (expérimental, au choix dans l'onglet Projet, THEORIE § 8) ;
 les choix faits sont au § 3 bis de la partie B.
 
-1. **Validation externe** — à vérifier. Le cœur du solveur est comparé à trois
+1. **Validation externe** — à vérifier. Le cœur du solveur est comparé à quatre
    cas documentés de Code_Aster (masse-ressort avec choc, masse-ressort à jeu
-   sous accélération d'appui, impact de deux poutres), et la base réduite à
+   sous accélération d'appui, chocs répétés sous excitation sinusoïdale,
+   impact de deux poutres), et la base réduite à
    deux références publiées sur des poutres (choc sur appui élastique de
    Salmon, console à butées de la méthode des pseudo-forces). Sur une
    tuyauterie, aucune comparaison avec un autre logiciel : à faire avec la
@@ -187,28 +189,6 @@ plus grand. L'application applique 1,8 par défaut aux soudures des réductions
 (comme PIPESTRESS), quelle que soit l'épaisseur, ou 1,0 au choix de
 l'utilisateur. À décider : garder ce majorant par défaut, ou appliquer la
 règle d'épaisseur du code (les cas comparés à PIPESTRESS changeraient).
-
-### 8. RCC-M : type « piquage » de la figure C 3680.2 — évolution, référence disponible
-
-Les tés sont forgés, renforcés ou non renforcés. La ligne « Piquages » de la
-figure C 3680.1 (géométrie de la figure C 3680.2) donne des indices distincts
-pour la tuyauterie principale et la tuyauterie raccordée ; les formules sont
-relevées dans [codes/RCC-M.md](codes/RCC-M.md). Type à ajouter.
-
-La variante « piquage » du cas « NL-COLLECTEUR » (`BRAN TE=0`, purge DN80 sur
-collecteur DN200) donne les indices retenus par PIPESTRESS : i = 1,5 pour le
-collecteur (minimum de la figure, la formule donnant 0,87), i = 3,266 pour la
-dérivation, Z = π·r′ₘ²·T′_b = 29 998 mm³ pour la dérivation, avec T′_b et r_p
-pris au tube de dérivation. Ce sont les valeurs de notre relevé de la figure :
-le type peut être ajouté sur cette base, avec une référence pour le tester.
-
-À faire : ajouter le type à la liste des tés (indices distincts pour le
-collecteur et pour la dérivation, module de la dérivation Z = π·r′ₘ²·T′_b,
-conditions d'emploi R_m/T_r ≤ 50 et r′_m/R_m ≤ 0,5 signalées), puis rejouer le
-listing `validation/listings/nl-collecteur-piquage.json`, dont seules les
-contraintes au point 80 diffèrent du jeu principal. À préciser à ce moment-là :
-le minimum de l'indice de la dérivation (non atteint dans ce cas), et le
-traitement des autres codes, qui n'ont pas ce type.
 
 ### 9. ASME B31.3 : facteur f et contrainte occasionnelle — à décider
 
@@ -404,6 +384,16 @@ de calcul quand la méthode alternative est choisie.
 
 ## Supports
 
+### 8 bis. Piquage de la figure C 3680.2 : minimum et autres codes — choix faits
+
+- Indice de la dérivation au moins égal à 1, règle générale de la note (2) : le
+  minimum propre de la figure pour la dérivation n'est pas relevé (il n'est pas
+  atteint sur le cas comparé). À confirmer sur le texte.
+- Avec l'EN 13480-3, l'ASME B31.3 et le CODETI, qui n'ont pas ce type, le
+  piquage est calculé comme un té de fabrication non renforcé, avec un
+  avertissement. C'est majorant (DN80 sur DN200 : i = 4,95 au lieu de 1,5 et
+  3,27). Alternative : refuser le type hors RCC-M.
+
 ### 12. Supports non linéaires — choix alignés sur PIPESTRESS
 
 Second solveur, expérimental et au choix dans le projet ; le solveur linéaire
@@ -515,6 +505,16 @@ Les notes (2) et (7) de la figure C 3680.1 confirment les hypothèses : i au
 moins égal à 1, formule valable pour une réduction concentrique avec α ≤ 60° et
 D/t ≤ 100 aux deux bouts, 2,0 au plus. L'épaisseur du corps de la réduction
 (condition c de la note 7) n'est pas contrôlée.
+
+### 8. RCC-M : type « piquage » de la figure C 3680.2 — résolu
+
+Ajouté à la liste des types de tés (décembre 2026) : indices distincts pour le
+collecteur et la dérivation, module de la dérivation Z = π·r′ₘ²·T′_b,
+conditions R_m/T_r ≤ 50 et r′_m/R_m ≤ 0,5 signalées (THEORIE § 1.3). Le
+listing `validation/listings/nl-collecteur-piquage.json` est retrouvé : seules
+les contraintes au point 80 diffèrent du jeu principal, et elles concordent
+(éq. (10) de la dérivation 61,93 MPa contre 61,90). Deux choix en découlent,
+notés au § 8 bis de la partie B.
 
 ### 14. Interface en anglais — résolu
 

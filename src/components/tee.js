@@ -8,6 +8,10 @@ import { t } from '../i18n.js';
 //  - 'reinforced'   piquage renforcé                      : h = (t_n + t_e/2)^(5/2) / (r·t_n^(3/2)),
 //                                                           4,05·t_n/r si t_e > 1,5·t_n
 //  - 'unreinforced' piquage non renforcé                  : h = t_n/r
+//  - 'branch'       piquage de la figure C 3680.2 : indices distincts pour la
+//                   tuyauterie principale et la tuyauterie raccordée (RCC-M
+//                   seulement ; les autres codes le calculent comme un té de
+//                   fabrication non renforcé, avec un avertissement)
 //  - 'user'         facteur i saisi par l'utilisateur
 // avec i = 0,9/h^(2/3) ≥ 1 et k = 1 (pas de flexibilité locale).
 
@@ -15,6 +19,7 @@ export const TEE_TYPES = {
   welding: t('Té forgé à souder (B16.9)'),
   reinforced: t('Té de fabrication renforcé'),
   unreinforced: t('Té de fabrication non renforcé'),
+  branch: t('Piquage (RCC-M, fig. C 3680.2)'),
   user: t('SIF imposé (saisie de i)'),
 };
 

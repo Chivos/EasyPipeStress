@@ -75,8 +75,23 @@ porte déjà un indice (coude). Avec t_n et r du collecteur :
 - i = 0,9/h^(2/3) ≥ 1, ou valeur imposée par l'utilisateur ;
 - facteur des charges primaires 0,75·i ≥ 1.
 
-La ligne « Piquages » de la même figure (figure C 3680.2 : indices distincts
-pour la tuyauterie principale et la tuyauterie raccordée) n'est pas reprise.
+Piquage de la figure C 3680.2 (RCC-M seulement) : indices distincts pour la
+tuyauterie principale et la tuyauterie raccordée. La dérivation est l'élément
+qui n'appartient pas à la paire la plus alignée du nœud ; le collecteur est la
+plus grande section. Avec R_m, T_r rayon moyen et épaisseur du collecteur,
+r′_m, T′_b rayon moyen et épaisseur de la dérivation, r_p son rayon extérieur :
+
+- collecteur : Z = π·R_m²·T_r, i = 0,4·(R_m/T_r)^(2/3)·(r′_m/R_m) ≥ 1,5 ;
+- dérivation : Z = π·r′_m²·T′_b,
+  i = 1,5·(R_m/T_r)^(2/3)·(r′_m/R_m)^(1/2)·(T′_b/T_r)·(r′_m/r_p) ≥ 1 ; le
+  plancher 1 est la règle générale de la note (2), le minimum propre de la
+  figure pour la dérivation restant à confirmer ;
+- conditions de la note (6) : R_m/T_r ≤ 50 et r′_m/R_m ≤ 0,5 signalées par un
+  avertissement ; les autres (renforcement, axe normal, espacement, rayons de
+  raccordement) ne sont pas contrôlées.
+
+Avec les autres codes, qui n'ont pas ce type, le piquage est calculé comme un
+té de fabrication non renforcé, avec un avertissement.
 
 Tronçon rigide de dérivation (option du projet, activée par défaut comme dans
 PIPESTRESS) : la dérivation est rigide de l'axe du collecteur jusqu'à sa paroi
@@ -564,8 +579,9 @@ Les points en attente d'une décision ou d'un texte de code sont suivis dans
 - Réponse rigide (Gupta) : la fréquence f_ZPA de la formule f₂ = (f₁ + 2·f_ZPA)/3
   est prise égale à la fréquence de coupure saisie ; la coupure doit donc être la
   fréquence où le spectre rejoint l'accélération à période nulle.
-- Coudes : pas de correction de k et i pour les extrémités à brides ; tés : pas
-  de distinction collecteur / dérivation des piquages non forgés.
+- Coudes : pas de correction de k et i pour les extrémités à brides ; tés : indices
+  distincts collecteur / dérivation pour le seul piquage de la figure C 3680.2
+  (RCC-M).
 - Supports variables (ressorts) : raideur verticale k dans tous les cas, précharge P
   vers le haut dans le cas poids propre (effort repris P − k·u) ; supports constants :
   précharge P seule. Variabilité thermique |ΔF|/P indiquée par support.

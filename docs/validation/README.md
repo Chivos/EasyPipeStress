@@ -20,7 +20,7 @@ ouvert : le cumul CQC avec masse manquante du séisme du collecteur (1,5 %).
 | `nl-jeux-seisme.json` | Modèle jumeau de ce cas, à ouvrir dans l'application (bouton Ouvrir) |
 | `valeurs-attendues-jeux.mjs` | Script qui réécrit cette fiche et ce modèle : `node docs/validation/valeurs-attendues-jeux.mjs` |
 | `nl-collecteur.fre` | Collecteur DN200 à trois dérivations (té forgé, piquage renforcé, piquage non renforcé), cinq supports non linéaires frottants, deux supports variables, un support constant, trois dispositifs auto-bloquants ; statique non linéaire, modal et séisme spectral |
-| `nl-collecteur-piquage.fre` | Même jeu de données, la purge DN80 déclarée en piquage de la figure C 3680.2 (`TE=0`), type que l'application n'a pas encore |
+| `nl-collecteur-piquage.fre` | Même jeu de données, la purge DN80 déclarée en piquage de la figure C 3680.2 (`TE=0`), type « Piquage » de l'application |
 | `nl-collecteur-valeurs-attendues.md` | Valeurs attendues du cas « NL-COLLECTEUR », efforts dans la convention du logiciel de comparaison (action du support sur la tuyauterie) |
 | `valeurs-attendues-collecteur.mjs` | Script qui réécrit ces deux jeux de données et cette fiche, après avoir contrôlé que leurs coordonnées sont celles du modèle : `node docs/validation/valeurs-attendues-collecteur.mjs` |
 | `listings/*.json` | Valeurs relevées dans les listings du logiciel de comparaison (points, déplacements, supports, efforts et contraintes par élément, fréquences) : repères et nombres seulement |

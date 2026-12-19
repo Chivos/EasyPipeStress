@@ -904,6 +904,48 @@ test('RCC-M, figure C 3680.1 : piquage renforcé, h = 4,05 t_n/r au-delà de t_e
   near(componentFactors({ kind: 'tee', teeType: 'unreinforced', sec }).h, 7.11 / sec.rm, 1e-12, 'piquage non renforcé');
 });
 
+test('RCC-M, figure C 3680.2 : piquage, indices distincts pour le collecteur et la dérivation', () => {
+  // collecteur DN200 (219,1 × 8,18), dérivation DN80 (88,9 × 5,49) : valeurs retenues par le logiciel de
+  // référence sur la variante « piquage » du cas NL-COLLECTEUR (docs/validation)
+  const run = pipeSection({ od: 219.1, t: 8.18 });
+  const br = pipeSection({ od: 88.9, t: 5.49 });
+  const f = (role) => componentFactors({ kind: 'tee', teeType: 'branch', sec: run, branchSec: br, role });
+  const a = (run.rm / run.t) ** (2 / 3);
+  near(0.4 * a * (br.rm / run.rm), 0.8696, 1e-3, 'collecteur : formule sous le minimum');
+  assert.equal(f('run').i, 1.5, 'collecteur : i ≥ 1,5');
+  near(f('branch').i, 1.5 * a * Math.sqrt(br.rm / run.rm) * (br.t / run.t) * (br.rm / (br.od / 2)), 1e-12, 'dérivation : formule');
+  near(f('branch').i, 3.266, 2e-4, 'dérivation : valeur du logiciel de référence');
+  // sur un modèle : rôles des trois extrémités, module propre de la dérivation, conditions d'emploi
+  const build = (branchOd, branchT, code) => {
+    const m = emptyModel();
+    m.materials = [{ id: 'M', name: 'm', density: 7850, nu: 0.3, table: [{ T: 20, E: 200000, alpha: 12, S: 120, Sy: 240 }, { T: 300, E: 190000, alpha: 13, S: 120, Sy: 200 }] }];
+    m.sections = [{ id: 'R', od: 219.1, t: 8.18, millTol: 0, corrosion: 0, fluidDensity: 0, insulThk: 0, insulDensity: 0 }, { id: 'B', od: branchOd, t: branchT, millTol: 0, corrosion: 0, fluidDensity: 0, insulThk: 0, insulDensity: 0 }];
+    m.loadCases = [{ id: 'W', type: 'weight', label: 'Poids', enabled: true }];
+    m.settings.teeRigidBranch = false;
+    const pipe = (n1, n2, dx, dy, section) => ({ type: 'pipe', n1, n2, dx, dy, dz: 0, section, material: 'M', T1: 20, P1: 1 });
+    m.components.push(pipe('10', '20', 2000, 0, 'R'), pipe('20', '30', 2000, 0, 'R'), pipe('20', '40', 0, 1500, 'B'));
+    m.components.push({ type: 'tee', node: '20', teeType: 'branch', pad: '', sif: '', label: 'P' });
+    for (const n of ['10', '30', '40']) m.components.push({ type: 'support', node: n, kind: 'anchor', stiffness: '', dofs: '', imposed: '', label: `A${n}` });
+    if (code) m.code = { ...m.code, id: code };
+    return runAnalysis(normalizeModel(ensureIds(m)));
+  };
+  const r = build(88.9, 5.49);
+  const at20 = r.check.rows.filter((x) => x.node === '20' && x.eq === '6');
+  assert.equal(at20.length, 3);
+  const branchRow = at20.find((x) => x.elem.includes('40'));
+  near(branchRow.detail.i, f('branch').i, 1e-12, 'indice de la dérivation');
+  near(branchRow.detail.Z, Math.PI * br.rm ** 2 * br.t, 1e-12, 'Z = π·r′ₘ²·T′_b');
+  for (const x of at20.filter((x) => x !== branchRow)) {
+    assert.equal(x.detail.i, 1.5, `indice du collecteur (${x.elem})`);
+    near(x.detail.Z, Math.PI * run.rm ** 2 * run.t, 1e-12, `Z = π·R_m²·T_r (${x.elem})`);
+  }
+  assert.ok(!r.warnings.some((w) => w.includes('C 3680.2')), 'dans le domaine');
+  // r′_m/R_m > 0,5 : avertissement ; autre code : calculé comme un té de fabrication non renforcé
+  assert.ok(build(168.3, 7.11).warnings.some((w) => w.includes('C 3680.2') && w.includes('0,5')));
+  const b31 = build(88.9, 5.49, 'b31-3');
+  assert.ok(b31.warnings.some((w) => w.includes('C 3680.2') && w.includes('non renforcé')));
+});
+
 test('RCC-M, figure C 3680.1 : domaine D_o/t_n ≤ 100 signalé', () => {
   const build = (t) => {
     const m = setup({ density: 7850, maxLen: 500 });

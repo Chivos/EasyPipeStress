@@ -112,7 +112,8 @@ combined spectrally:
 
 - **Geometry**: quick entry of pipes by DX/DY/DZ from a node, bends inserted
   automatically at changes of direction (radius from ASME B16.9 or entered),
-  tees (forged, fabricated reinforced or not, or imposed SIF), concentric and
+  tees (forged, fabricated reinforced or not, RCC-M branch connection with
+  separate run and branch indices, or imposed SIF), concentric and
   eccentric reducers, valves and rigid in-line equipment (optionally with an
   off-axis centre of gravity: actuator, handwheel), point masses.
   Standard pipe sizes from ASME B36.10M / B36.19M. Tools to split a pipe or to
@@ -141,7 +142,7 @@ Hovgaard problem (Code_Aster SSLL101 and SDLX02), NUREG/CR-1677 problems 1, 2
 and 5, NUREG/CR-6645 BM3 line, ASME B31.3 Appendix S example 2, thin elbow
 modes (SDLL14).
 
-`npm test` runs 225 automated tests:
+`npm test` runs 226 automated tests:
 
 - **Linear solver** against analytical solutions (cantilever, restrained
   thermal force, free expansion, natural frequencies, flat-spectrum
@@ -329,7 +330,8 @@ d'être cumulée spectralement :
 
 - **Géométrie** : saisie rapide des tubes par DX/DY/DZ depuis un nœud, coudes
   insérés automatiquement aux changements de direction (rayon ASME B16.9 ou
-  saisi), tés (forgé, de fabrication renforcé ou non, ou SIF imposé),
+  saisi), tés (forgé, de fabrication renforcé ou non, piquage du RCC-M à indices
+  distincts collecteur / dérivation, ou SIF imposé),
   réductions concentriques et excentriques, robinets et équipements rigides en
   ligne (centre de gravité excentré en option : actionneur, volant), masses
   ponctuelles. Sections normalisées ASME B36.10M / B36.19M.
@@ -360,7 +362,7 @@ auto-bloquants) et cas de validation publiés : problème de Hovgaard
 du NUREG/CR-6645, exemple 2 de l'annexe S de l'ASME B31.3, modes d'un coude
 mince (SDLL14).
 
-`npm test` exécute 225 tests automatiques :
+`npm test` exécute 226 tests automatiques :
 
 - **Solveur linéaire** : solutions analytiques (console, effort thermique
   bridé, dilatation libre, fréquences propres, oscillateur sous spectre plat,

@@ -404,7 +404,13 @@ const HEADER_CONTACTS = ['A1', 'A2', 'G2', 'G1', 'A3'];
 
 export function compareHeader(name = 'nl-collecteur') {
   const L = listing(name);
-  const runs = runsOf(() => nonlinearHeader(), L, HEADER_MAP, { nl: (m) => m, lin: bilateral });
+  // variante « piquage » : la purge DN80 (té T3, point 80) en piquage de la figure C 3680.2
+  const model = () => {
+    const m = nonlinearHeader();
+    if (name === 'nl-collecteur-piquage') m.components.find((c) => c.type === 'tee' && String(c.node) === '80').teeType = 'branch';
+    return m;
+  };
+  const runs = runsOf(model, L, HEADER_MAP, { nl: (m) => m, lin: bilateral });
   const D = caseDefs({ seismic: 'S1-C' });
   const cases = [
     D.weight('1', 'lin', 'poids, supports bilatéraux'),
@@ -544,7 +550,7 @@ function headerSheet() {
     '8. **Robinets.** Le logiciel de référence modélise un robinet par un tube de même rayon moyen et d’épaisseur multipliée par le facteur `TH` ; son inertie de flexion est alors multipliée par 11,9 (DN150) ou 14,3 (DN80) pour `TH=10`, et non par 10 comme la « rigidité × tube » de l’application. C’est l’origine des 0,1 à 0,2 % d’écart du cas de dilatation dans le calcul normal ; la même discrétisation reprend ces facteurs. Il concentre aussi la masse du robinet en son milieu, quand l’application la répartit sur sa longueur : d’où l’écart de 2,7 % sur le mode 28 du calcul normal.',
     '9. **Analyse modale.** 36 modes des deux côtés. Dans la même discrétisation, les 36 fréquences concordent à 0,06 Hz près.',
     '10. **Séisme : un écart reste à expliquer.** Déplacements à 0,2 %, moments à 0,3 %, mais réactions jusqu’à 1,5 % de la plus grande (3,6 % sur la réaction axiale de PF1) et éq. (10) à 0,9 %, dans le calcul normal comme dans la même discrétisation. Sur le cas « NL-JEUX-SEISME » (cumul quadratique des modes, sans masse manquante), le séisme concorde à 0,1 % : l’écart vient donc du cumul CQC ou de la correction de masse manquante, pas des modes. L’amortissement du cumul CQC n’est pas donné dans le jeu de données (champ `BT` de la carte `SPEC`). Pour trancher : relancer avec `BT=5.` sur la carte `SPEC` et `GC=1` sur la carte `TITL`, qui imprime les réponses mode par mode.',
-    `11. **Variante « piquage » (figure C 3680.2).** Le jeu de données \`nl-collecteur-piquage.fre\` (\`TE=0\` au point 80) donne exactement les mêmes déplacements, efforts et moments ; seules changent les contraintes au point 80. Indices retenus par le logiciel de référence : i = ${f(TP.run.i, 1)} pour le collecteur (0,75 i = ${f(TP.run.i75)}) et i = ${f(TP.branch.i)} pour la dérivation (0,75 i = ${f(TP.branch.i75)}), module de la dérivation ${f(TP.zBranch / 1e3, 0)} × 10³ mm³ = π·r′ₘ²·T′_b. Ce sont les valeurs de la figure, calculées d’avance dans la fiche des valeurs attendues (1,5 et 3,266). Le type peut être ajouté à l’application sur cette base.`,
+    `11. **Variante « piquage » (figure C 3680.2).** Le jeu de données \`nl-collecteur-piquage.fre\` (\`TE=0\` au point 80) donne exactement les mêmes déplacements, efforts et moments ; seules changent les contraintes au point 80. Indices retenus par le logiciel de référence : i = ${f(TP.run.i, 1)} pour le collecteur (0,75 i = ${f(TP.run.i75)}) et i = ${f(TP.branch.i)} pour la dérivation (0,75 i = ${f(TP.branch.i75)}), module de la dérivation ${f(TP.zBranch / 1e3, 0)} × 10³ mm³ = π·r′ₘ²·T′_b. Ce sont les valeurs de la figure, calculées d’avance dans la fiche des valeurs attendues (1,5 et 3,266). Le type « Piquage » de l’application les retrouve : le jeu de données y est rejoué en entier, sans écart hors tolérance.`,
   ];
   return sheet('Cas « NL-COLLECTEUR » — comparaison avec le logiciel de référence', 'nl-collecteur.fre', H, {
     notes,
