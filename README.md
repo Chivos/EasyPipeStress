@@ -142,13 +142,14 @@ Hovgaard problem (Code_Aster SSLL101 and SDLX02), NUREG/CR-1677 problems 1, 2
 and 5, NUREG/CR-6645 BM3 line, ASME B31.3 Appendix S example 2, thin elbow
 modes (SDLL14).
 
-`npm test` runs 226 automated tests:
+`npm test` runs 230 automated tests:
 
 - **Linear solver** against analytical solutions (cantilever, restrained
   thermal force, free expansion, natural frequencies, flat-spectrum
   oscillator, missing mass, CQC coefficients, bend factors), the Code_Aster
   straight pipe case SSLL106 (end loads, gravity, free expansion, natural
-  frequencies) and the published benchmarks above.
+  frequencies), the Kleinlogel portal frames (forms 1 and 99: thermal
+  expansion, line load, point load) and the published benchmarks above.
 - **Nonlinear static solver** against analytical contact and friction solutions,
   including the Code_Aster case SSND116 (gapped support with Coulomb friction);
   three cases with gaps, lift-off and friction were also compared, value by
@@ -362,13 +363,14 @@ auto-bloquants) et cas de validation publiés : problème de Hovgaard
 du NUREG/CR-6645, exemple 2 de l'annexe S de l'ASME B31.3, modes d'un coude
 mince (SDLL14).
 
-`npm test` exécute 226 tests automatiques :
+`npm test` exécute 230 tests automatiques :
 
 - **Solveur linéaire** : solutions analytiques (console, effort thermique
   bridé, dilatation libre, fréquences propres, oscillateur sous spectre plat,
   masse manquante, coefficients CQC, facteurs de coude), cas du tuyau droit
   SSLL106 de Code_Aster (efforts en bout, pesanteur, dilatation libre,
-  fréquences propres) et cas publiés ci-dessus.
+  fréquences propres), portiques de Kleinlogel (formes 1 et 99 : dilatation,
+  charge répartie, charge ponctuelle) et cas publiés ci-dessus.
 - **Solveur non linéaire statique** : solutions analytiques de contact et de
   frottement, dont le cas SSND116 de Code_Aster (appui à jeu avec frottement de
   Coulomb) ; trois cas à jeux, décollement et frottement ont aussi été

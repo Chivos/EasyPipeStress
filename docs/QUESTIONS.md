@@ -251,6 +251,12 @@ pesanteur, dilatation libre et fréquences propres, à 10⁻⁴ près des formul
 pour les déplacements et à 0,3 % pour les fréquences. Le mode de torsion du
 document (157 Hz) n'existe pas dans l'application : voir § 13 bis.
 
+Fait : portiques de Kleinlogel, formes 1 et 99, repris du manuel de vérification
+de ROHR2 (`tests/kleinlogel.test.mjs`) : moments aux angles et réactions sous
+dilatation, charge répartie (poids de la seule traverse) et charge ponctuelle,
+à 10⁻⁵ près de la méthode des forces avec souplesse axiale ; les valeurs
+publiées (flexion seule) sont retrouvées à 0,55 % au plus, comme par ROHR2.
+
 Le manuel de vérification de ROHR2 (rév. 1.7) reprend plusieurs de ces cas avec
 leurs fichiers de données. Faits : problèmes 2 (structure à quatre pieds) et 5
 (ligne à deux robinets) du volume 1. Pour le problème 5, trois données ne se
@@ -260,8 +266,6 @@ des deux appuis raides et le module des robinets. Le texte du rapport
 (description du problème 5 et listing des données) permettrait de les
 confirmer. Faisables avec l'application actuelle, par ordre d'intérêt :
 
-- portiques de Kleinlogel, formes 1 et 99 (formules closes : dilatation, charge
-  ponctuelle, charge répartie reproduite par le poids de la traverse) ;
 - problème 6 sans regroupement des modes (31 modes, un spectre par direction) ;
 - problème 4 (circuit primaire à deux boucles, 30 modes, valeurs propres quasi
   doubles) ;
