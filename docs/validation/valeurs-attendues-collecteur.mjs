@@ -257,12 +257,13 @@ export function checkAnalysisOrder(text) {
 }
 
 /**
- * Contrôle du jeu de données : ordre des cartes d'analyse, coordonnées des points (cumul des cartes TANG, BRAN, VALV depuis
- * les ancrages et jonctions) égales à celles des nœuds du modèle, lignes de 80 caractères au plus.
+ * Contrôle du jeu de données : ordre des cartes d'analyse, coordonnées des points (cumul des cartes TANG, BRAN, VALV, CRED,
+ * ERED depuis les ancrages et jonctions) égales à celles des nœuds du modèle, lignes de 80 caractères au plus. `origins` :
+ * points de départ des parties du modèle (mm).
  */
-function checkDeck(text, model) {
-  const nodes = new Map([['10', [0, 0, 0]]]);
-  let pending = model.components.filter((c) => c.type === 'pipe' || c.type === 'valve');
+function checkDeck(text, model, origins = {}) {
+  const nodes = new Map([['10', [0, 0, 0]], ...Object.entries(origins)]);
+  let pending = model.components.filter((c) => c.type === 'pipe' || c.type === 'valve' || c.type === 'reducer');
   for (let guard = 0; pending.length && guard < 100; guard++) {
     pending = pending.filter((c) => {
       const a = nodes.get(c.n1);
@@ -284,7 +285,7 @@ function checkDeck(text, model) {
       if (card === 'JUNC' || !pos) pos = seen.get(f.PT);
       if (!pos) throw new Error(`jeu de données, ligne ${i + 1} : point ${f.PT} inconnu`);
     }
-    if (['TANG', 'BRAN', 'VALV'].includes(card)) {
+    if (['TANG', 'BRAN', 'VALV', 'CRED', 'ERED'].includes(card)) {
       pos = [pos[0] + (+f.DX || 0) * 1000, pos[1] + (+f.DY || 0) * 1000, pos[2] + (+f.DZ || 0) * 1000];
       seen.set(f.PT, pos);
       const ref = nodes.get(f.PT);
@@ -294,7 +295,8 @@ function checkDeck(text, model) {
       }
     }
   });
-  if (checked !== nodes.size - 1) throw new Error(`points contrôlés : ${checked} sur ${nodes.size - 1}`);
+  const free = nodes.size - 1 - Object.keys(origins).length;
+  if (checked !== free) throw new Error(`points contrôlés : ${checked} sur ${free}`);
   return checked;
 }
 

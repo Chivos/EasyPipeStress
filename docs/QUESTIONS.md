@@ -26,7 +26,7 @@ catégories, sous le même numéro.
 | 2 | Module d'élasticité du modal et du séisme | B |
 | 3 | Mouvements sismiques différentiels d'ancrages | A – évolution |
 | 3 bis | Solveur temporel | A (points ouverts) et B (choix faits) |
-| 3 ter | Cumul CQC et masse manquante : écart avec PIPESTRESS | A – à vérifier |
+| 3 ter | Cumul CQC et masse manquante : écart avec PIPESTRESS | C |
 | 3 quater | Comparaisons à faire avec PIPESTRESS | A – à vérifier |
 | 4 | CODETI : module de l'étendue M_C | B |
 | 5 | CODETI : torsion de la méthode alternative | B |
@@ -116,27 +116,6 @@ les choix faits sont au § 3 bis de la partie B.
    rigide (cas de Salmon, THEORIE § 8.7) ; une meilleure suite de vecteurs est
    à chercher.
 
-### 3 ter. Cumul CQC et masse manquante : écart avec PIPESTRESS — à vérifier
-
-Sur le cas « NL-COLLECTEUR » (cumul CQC des modes, correction de masse
-manquante), les réactions sismiques s'écartent de 1,5 % de la plus grande
-(3,6 % sur la réaction axiale de l'ancrage PF1) et l'éq. (10) de 0,9 %, alors
-que les 36 fréquences concordent à 0,06 Hz dans la même discrétisation et que
-le séisme du cas « NL-JEUX-SEISME » (cumul quadratique, sans masse manquante)
-concorde à 0,1 %. L'écart vient donc du cumul CQC ou de la correction de masse
-manquante ; aucune des règles essayées (amortissement de 1 à 7 %, couplage des
-seuls modes voisins, Rosenblueth) ne retrouve toutes les valeurs. Détail dans
-[validation/comparaison-collecteur.md](validation/comparaison-collecteur.md).
-
-À faire : relancer `nl-collecteur.fre` dans PIPESTRESS avec
-
-- `BT=5.` sur la carte `SPEC` : amortissement du cumul CQC, absent du jeu de
-  données actuel ;
-- `GC=1` sur la carte `TITL` : impression des réponses mode par mode et des
-  solutions rigides (cas 901 à 939), pour comparer terme à terme ;
-- `BL=3` sur la carte `TITL`, à cette occasion : poids réparti en statique,
-  comme l'application, ce qui supprime l'écart de discrétisation sur le poids.
-
 ### 3 quater. Comparaisons à faire avec PIPESTRESS — à faire
 
 Points à comparer avec le logiciel de référence dès qu'un jeu de données
@@ -147,11 +126,20 @@ adapté est disponible :
    L'import d'accélérogrammes, préalable côté application, est fait : il reste
    à exporter les signaux d'un cas (bouton de la carte du calcul temporel), à
    les donner à PIPESTRESS et à comparer.
-2. **Modes propres et séisme au module à chaud** (§ 2) : carte FREQ avec
-   `RF` désignant un cas à la température de service, comparé à l'option
-   « à chaud » de l'application.
-3. **Cumul CQC et masse manquante** (§ 3 ter) : relance de `nl-collecteur.fre`
-   avec `BT=5.` et `GC=1`.
+2. **Jeu de données groupé `validation/nl-essais.fre`** : prêt, à exécuter.
+   Un seul passage pour cinq questions, détaillées dans
+   [validation/nl-essais-valeurs-attendues.md](validation/nl-essais-valeurs-attendues.md) :
+   - poids réparti en statique (`TITL BL=3`), comme l'application ;
+   - réponses mode par mode imprimées (`TITL GC=1`) ;
+   - modes au module à chaud (`FREQ RF=2`), comparés à l'option « à chaud »
+     de l'application (§ 2) ;
+   - même séisme combiné quatre fois : amortissement par défaut (N-411-1),
+     5 % constant, méthode de Gupta, cumul quadratique ;
+   - cinq réductions en RCC-M : indice du corps et des soudures, angle déduit,
+     élargissement, soudures brutes au-delà de 4,75 mm (§ 7 bis).
+
+   Variante en une ligne : `BL=8` au lieu de `BL=3` ajoute l'inertie de
+   rotation des masses (§ 13 bis).
 
 ## Codes de vérification
 
@@ -188,7 +176,10 @@ soudage, dès que t_n > 4,75 mm et que le défaut d'alignement ne dépasse pas
 plus grand. L'application applique 1,8 par défaut aux soudures des réductions
 (comme PIPESTRESS), quelle que soit l'épaisseur, ou 1,0 au choix de
 l'utilisateur. À décider : garder ce majorant par défaut, ou appliquer la
-règle d'épaisseur du code (les cas comparés à PIPESTRESS changeraient).
+règle d'épaisseur du code (les cas comparés à PIPESTRESS changeraient). Le jeu
+`validation/nl-essais.fre` montrera ce que fait PIPESTRESS avec des soudures
+déclarées brutes sur une épaisseur de 7,11 mm (réduction R1), et avec un défaut
+d'alignement déclaré de 0,5 mm (réduction R2).
 
 ### 9. ASME B31.3 : facteur f et contrainte occasionnelle — à décider
 
@@ -336,9 +327,10 @@ Le module à chaud est traité chargement par chargement.
   (8,14 → 7,78 Hz sur la ligne DN150) ; efforts sismiques aux supports de −4 %
   à +7 %, selon la position des modes sur le spectre. Les cas de validation à
   température ambiante ne changent pas.
-- **À faire** : comparaison avec PIPESTRESS au module à chaud, en désignant
-  sur la carte FREQ (champ RF) un cas de référence à la température de service
-  (voir § 3 quater).
+- **Comparaison avec PIPESTRESS** : la règle est confirmée sur le cas
+  « NL-JEUX-SEISME » (`RF=2`, module saisi à la main, fréquences à 0,06 Hz).
+  Le jeu `validation/nl-essais.fre` la reprend avec l'option « à chaud » de
+  l'application (§ 3 quater).
 
 ### 3 bis. Solveur temporel : choix faits
 
@@ -455,12 +447,10 @@ sur le calcul statique non linéaire de PIPESTRESS (aide en ligne).
   même discrétisation que PIPESTRESS (poids et masses concentrés aux points de
   masse, réglage `bodyLoads: 'lumped'` sans saisie dans l'interface), tous les
   résultats statiques et les fréquences sont retrouvés à l'arrondi du listing.
-- **Point ouvert (séisme du collecteur)** : avec le cumul CQC et la correction
-  de masse manquante, les réactions sismiques s'écartent de 1,5 % (3,6 % sur la
-  réaction axiale d'un ancrage), alors que le cumul quadratique sans masse
-  manquante du cas « NL-JEUX-SEISME » concorde à 0,1 %. L'amortissement du
-  cumul CQC n'est pas donné dans le jeu de données (champ `BT` de `SPEC`).
-  Suivi au point 3 ter (partie A).
+- **Séisme du collecteur** : avec l'amortissement par défaut du logiciel
+  (Code Case N-411-1, le jeu de données n'en donnant pas), cumul CQC et masse
+  manquante concordent à 0,04 % dans la même discrétisation (point 3 ter,
+  partie C).
 - **Écarts de modélisation relevés, sans modification pour le moment** :
   robinet = tube de même rayon moyen et d'épaisseur × `TH` dans PIPESTRESS
   (inertie de flexion × 11,9 à 14,3 pour `TH=10`), raideur × 10 uniforme dans
@@ -497,6 +487,21 @@ calculs spectraux, support libre puis bloqué — ne sont pas mises en œuvre :
 gênant.
 
 # C. Résolus
+
+### 3 ter. Cumul CQC et masse manquante : écart avec PIPESTRESS — résolu
+
+Sur le cas « NL-COLLECTEUR », les réactions sismiques s'écartaient de 1,5 % de
+la plus grande (3,6 % sur la réaction axiale de PF1). Cause : le jeu de données
+ne donne pas d'amortissement sur la carte `SPEC` (champ `BT`), et PIPESTRESS
+prend alors celui du Code Case N-411-1 (aide en ligne, carte SPEC) : 5 %
+jusqu'à 10 Hz, 2 % à partir de 20 Hz, variation linéaire entre les deux.
+Rejoué avec la loi d'amortissement variable de l'application (5 % → 2 %, de 10
+à 20 Hz), le séisme concorde à 0,04 % dans la même discrétisation (contre
+1,5 %). Le cumul CQC et la correction de masse manquante de l'application sont
+donc ceux du logiciel. La comparaison (`comparaison-listings.mjs`) reprend
+désormais cet amortissement pour le collecteur ; l'exemple de l'application
+garde 5 % constant. Le jeu `validation/nl-essais.fre` le vérifie dans l'autre
+sens (`BT=5.`).
 
 ### 6. RCC-M : renfort des tés de fabrication — résolu
 

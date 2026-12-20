@@ -19,7 +19,7 @@ Fiche produite par `comparaison-listings.mjs` à partir du listing du jeu de don
 7. **Étendue.** Le cas 200 (étendue entre les deux états non linéaires) n’est pas ramené au module à froid, comme constaté sur le cas « NL-APPUI-JEU » : ses contraintes sont retrouvées sans le facteur E_froid/E_chaud. Le cas de dilatation linéaire (cas 2) le porte, avec un module à froid pris à 21,1 °C (202 931 MPa) : 0,03 % de moins que dans l’application.
 8. **Robinets.** Le logiciel de référence modélise un robinet par un tube de même rayon moyen et d’épaisseur multipliée par le facteur `TH` ; son inertie de flexion est alors multipliée par 11,9 (DN150) ou 14,3 (DN80) pour `TH=10`, et non par 10 comme la « rigidité × tube » de l’application. C’est l’origine des 0,1 à 0,2 % d’écart du cas de dilatation dans le calcul normal ; la même discrétisation reprend ces facteurs. Il concentre aussi la masse du robinet en son milieu, quand l’application la répartit sur sa longueur : d’où l’écart de 2,7 % sur le mode 28 du calcul normal.
 9. **Analyse modale.** 36 modes des deux côtés. Dans la même discrétisation, les 36 fréquences concordent à 0,06 Hz près.
-10. **Séisme : un écart reste à expliquer.** Déplacements à 0,2 %, moments à 0,3 %, mais réactions jusqu’à 1,5 % de la plus grande (3,6 % sur la réaction axiale de PF1) et éq. (10) à 0,9 %, dans le calcul normal comme dans la même discrétisation. Sur le cas « NL-JEUX-SEISME » (cumul quadratique des modes, sans masse manquante), le séisme concorde à 0,1 % : l’écart vient donc du cumul CQC ou de la correction de masse manquante, pas des modes. L’amortissement du cumul CQC n’est pas donné dans le jeu de données (champ `BT` de la carte `SPEC`). Pour trancher : relancer avec `BT=5.` sur la carte `SPEC` et `GC=1` sur la carte `TITL`, qui imprime les réponses mode par mode.
+10. **Séisme : amortissement par défaut du logiciel.** Le jeu de données ne donne pas d’amortissement (champ `BT` de la carte `SPEC`) : le logiciel de référence prend alors celui du Code Case N-411-1, 5 % jusqu’à 10 Hz, 2 % à partir de 20 Hz, variation linéaire entre les deux. L’application est rejouée avec cette loi (réglage « amortissement variable » du cas sismique ; l’exemple livré garde 5 % constant). Le cumul CQC et la correction de masse manquante concordent alors à 0,04 % dans la même discrétisation, éq. (10) comprise. Avec 5 % constant, l’écart atteignait 1,5 % sur les réactions (3,6 % sur la réaction axiale de PF1).
 11. **Variante « piquage » (figure C 3680.2).** Le jeu de données `nl-collecteur-piquage.fre` (`TE=0` au point 80) donne exactement les mêmes déplacements, efforts et moments ; seules changent les contraintes au point 80. Indices retenus par le logiciel de référence : i = 1,5 pour le collecteur (0,75 i = 1,125) et i = 3,266 pour la dérivation (0,75 i = 2,449), module de la dérivation 30 × 10³ mm³ = π·r′ₘ²·T′_b. Ce sont les valeurs de la figure, calculées d’avance dans la fiche des valeurs attendues (1,5 et 3,266). Le type « Piquage » de l’application les retrouve : le jeu de données y est rejoué en entier, sans écart hors tolérance.
 
 ## 2. Synthèse par cas
@@ -43,14 +43,14 @@ Fiche produite par `comparaison-listings.mjs` à partir du listing du jeu de don
 | Cas 101 — poids + dilatation à 300 °C, non linéaire | support | 57 | 20271 N | 17 N | 0.08 % | 2 N | 0.01 % |
 | Cas 101 — poids + dilatation à 300 °C, non linéaire | frottement | 17 | 3263 N | 4 N | 0.11 % | 1 N | 0.04 % |
 | Cas 101 — poids + dilatation à 300 °C, non linéaire | moment | 196 | 15472 N·m | 20 N·m | 0.13 % | 3 N·m | 0.02 % |
-| Cas 70 — séisme spectral | déplacement | 297 | 12.658 mm | 0.027 mm | 0.22 % | 0.024 mm | 0.19 % |
-| Cas 70 — séisme spectral | support | 57 | 8322 N | 117 N | 1.41 % | 129 N | 1.55 % |
-| Cas 70 — séisme spectral | moment | 196 | 9525 N·m | 34 N·m | 0.36 % | 32 N·m | 0.33 % |
+| Cas 70 — séisme spectral | déplacement | 297 | 12.658 mm | 0.010 mm | 0.08 % | 0.002 mm | 0.02 % |
+| Cas 70 — séisme spectral | support | 57 | 8322 N | 24 N | 0.29 % | 3 N | 0.04 % |
+| Cas 70 — séisme spectral | moment | 196 | 9525 N·m | 15 N·m | 0.16 % | 3 N·m | 0.04 % |
 | Cas 200 — étendue 101 − 100 | moment | 196 | 15503 N·m | 14 N·m | 0.09 % | 3 N·m | 0.02 % |
 | Cas 200 — étendue 101 − 100 | contrainte | 188 | 171.16 MPa | 0.14 MPa | 0.08 % | 0.03 MPa | 0.02 % |
 | Cas 400 — éq. (8), poids + pression + étendue | contrainte | 188 | 190.37 MPa | 0.28 MPa | 0.14 % | 0.03 MPa | 0.02 % |
-| Cas 500 — éq. (10) niveau C, poids du cas 1 | contrainte | 188 | 74.38 MPa | 0.65 MPa | 0.88 % | 0.68 MPa | 0.91 % |
-| Cas 510 — éq. (10) niveau C, poids du cas 100 | contrainte | 188 | 74.35 MPa | 0.65 MPa | 0.87 % | 0.68 MPa | 0.91 % |
+| Cas 500 — éq. (10) niveau C, poids du cas 1 | contrainte | 188 | 74.38 MPa | 0.20 MPa | 0.26 % | 0.02 MPa | 0.02 % |
+| Cas 510 — éq. (10) niveau C, poids du cas 100 | contrainte | 188 | 74.35 MPa | 0.20 MPa | 0.26 % | 0.02 MPa | 0.02 % |
 | Fréquences propres | fréquence | 36 | 103.91 Hz | 2.16 Hz | 2.08 % | 0.06 Hz | 0.05 % |
 
 ## 3. Supports non linéaires, cas 100 (poids seul à froid)
@@ -244,61 +244,61 @@ Zone 1 : contact du côté −, zone 4 : contact du côté +. Frottement : force
 
 | Grandeur | Unité | Référence | Application | Même discrétisation |
 |---|---|---:|---:|---:|
-| PF1 FX | N | 3557 | 3674 | 3686 |
-| PF1 FY | N | 2972 | 2969 | 2973 |
-| PF1 FZ | N | 420 | 426 | 425 |
-| PF1 MX | N·m | 245 | 243 | 243 |
-| PF1 MY | N·m | 251 | 255 | 254 |
-| PF1 MZ | N·m | 6537 | 6531 | 6541 |
-| PF2 FX | N | 2567 | 2552 | 2564 |
-| PF2 FY | N | 1807 | 1825 | 1820 |
-| PF2 FZ | N | 3092 | 3097 | 3095 |
-| PF2 MX | N·m | 1267 | 1274 | 1269 |
-| PF2 MY | N·m | 8322 | 8331 | 8327 |
-| PF2 MZ | N·m | 4457 | 4490 | 4477 |
-| PF3 FX | N | 414 | 440 | 439 |
-| PF3 FY | N | 3154 | 3151 | 3155 |
-| PF3 FZ | N | 2691 | 2692 | 2692 |
-| PF3 MX | N·m | 5374 | 5370 | 5377 |
-| PF3 MY | N·m | 679 | 724 | 719 |
-| PF3 MZ | N·m | 70 | 80 | 78 |
-| PF4 FX | N | 345 | 344 | 342 |
-| PF4 FY | N | 594 | 588 | 589 |
-| PF4 FZ | N | 647 | 642 | 644 |
-| PF4 MX | N·m | 106 | 104 | 103 |
-| PF4 MY | N·m | 1472 | 1470 | 1470 |
-| PF4 MZ | N·m | 1062 | 1055 | 1056 |
+| PF1 FX | N | 3557 | 3533 | 3558 |
+| PF1 FY | N | 2972 | 2969 | 2972 |
+| PF1 FZ | N | 420 | 421 | 420 |
+| PF1 MX | N·m | 245 | 246 | 245 |
+| PF1 MY | N·m | 251 | 251 | 251 |
+| PF1 MZ | N·m | 6537 | 6529 | 6538 |
+| PF2 FX | N | 2567 | 2556 | 2568 |
+| PF2 FY | N | 1807 | 1814 | 1807 |
+| PF2 FZ | N | 3092 | 3096 | 3093 |
+| PF2 MX | N·m | 1267 | 1272 | 1267 |
+| PF2 MY | N·m | 8322 | 8330 | 8325 |
+| PF2 MZ | N·m | 4457 | 4473 | 4459 |
+| PF3 FX | N | 414 | 415 | 414 |
+| PF3 FY | N | 3154 | 3150 | 3154 |
+| PF3 FZ | N | 2691 | 2691 | 2692 |
+| PF3 MX | N·m | 5374 | 5368 | 5375 |
+| PF3 MY | N·m | 679 | 681 | 679 |
+| PF3 MZ | N·m | 70 | 71 | 70 |
+| PF4 FX | N | 345 | 346 | 345 |
+| PF4 FY | N | 594 | 593 | 594 |
+| PF4 FZ | N | 647 | 646 | 647 |
+| PF4 MX | N·m | 106 | 108 | 106 |
+| PF4 MY | N·m | 1472 | 1473 | 1473 |
+| PF4 MZ | N·m | 1062 | 1061 | 1062 |
 | A1 FX | N | 0 | 0 | 0 |
 | A1 FY | N | 0 | 0 | 0 |
-| A1 FZ | N | 928 | 947 | 945 |
+| A1 FZ | N | 928 | 929 | 928 |
 | V1 FX | N | 0 | 0 | 0 |
 | V1 FY | N | 0 | 0 | 0 |
 | V1 FZ | N | 3 | 3 | 3 |
 | SN1 FX | N | 0 | 0 | 0 |
 | SN1 FY | N | 0 | 0 | 0 |
-| SN1 FZ | N | 1785 | 1805 | 1800 |
+| SN1 FZ | N | 1785 | 1791 | 1786 |
 | A2 FX | N | 0 | 0 | 0 |
 | A2 FY | N | 0 | 0 | 0 |
-| A2 FZ | N | 2778 | 2788 | 2777 |
+| A2 FZ | N | 2778 | 2790 | 2779 |
 | G2 FX | N | 0 | 0 | 0 |
-| G2 FY | N | 3886 | 3910 | 3913 |
+| G2 FY | N | 3886 | 3884 | 3887 |
 | G2 FZ | N | 0 | 0 | 0 |
 | V2 FX | N | 0 | 0 | 0 |
 | V2 FY | N | 0 | 0 | 0 |
 | V2 FZ | N | 276 | 276 | 276 |
 | SN3 FX | N | 0 | 0 | 0 |
-| SN3 FY | N | 4587 | 4611 | 4612 |
+| SN3 FY | N | 4587 | 4589 | 4588 |
 | SN3 FZ | N | 0 | 0 | 0 |
-| G1 FX | N | 3086 | 3096 | 3104 |
+| G1 FX | N | 3086 | 3076 | 3086 |
 | G1 FY | N | 0 | 0 | 0 |
 | G1 FZ | N | 0 | 0 | 0 |
 | A3 FX | N | 0 | 0 | 0 |
 | A3 FY | N | 0 | 0 | 0 |
-| A3 FZ | N | 2845 | 2847 | 2848 |
+| A3 FZ | N | 2845 | 2844 | 2846 |
 | C1 FX | N | 0 | 0 | 0 |
 | C1 FY | N | 0 | 0 | 0 |
 | C1 FZ | N | 0 | 0 | 0 |
-| SN2 FX | N | 475 | 472 | 472 |
+| SN2 FX | N | 475 | 476 | 475 |
 | SN2 FY | N | 0 | 0 | 0 |
 | SN2 FZ | N | 0 | 0 | 0 |
 
@@ -336,15 +336,15 @@ Points 30 (té forgé), 50 (piquage renforcé), 80 (piquage non renforcé) ; les
 
 | Grandeur | Unité | Référence | Application | Même discrétisation |
 |---|---|---:|---:|---:|
-| tangent Z006–30, point 30 | MPa | 47.01 | 46.92 | 47.03 |
-| tangent 30–Z007, point 30 | MPa | 34.82 | 34.67 | 34.73 |
-| tangent Z014–50, point 50 | MPa | 41.60 | 41.60 | 41.53 |
-| tangent 50–Z015, point 50 | MPa | 42.79 | 42.70 | 42.71 |
-| tangent Z025–80, point 80 | MPa | 74.35 | 74.31 | 74.35 |
-| tangent 80–Z026, point 80 | MPa | 69.37 | 69.30 | 69.35 |
-| tangent 30–31, point 30 | MPa | 50.68 | 50.63 | 50.67 |
-| tangent 50–51, point 50 | MPa | 45.91 | 45.26 | 45.23 |
-| tangent 80–81, point 80 | MPa | 62.77 | 62.88 | 62.75 |
+| tangent Z006–30, point 30 | MPa | 47.01 | 46.91 | 47.02 |
+| tangent 30–Z007, point 30 | MPa | 34.82 | 34.76 | 34.82 |
+| tangent Z014–50, point 50 | MPa | 41.60 | 41.67 | 41.61 |
+| tangent 50–Z015, point 50 | MPa | 42.79 | 42.79 | 42.79 |
+| tangent Z025–80, point 80 | MPa | 74.35 | 74.33 | 74.35 |
+| tangent 80–Z026, point 80 | MPa | 69.37 | 69.32 | 69.38 |
+| tangent 30–31, point 30 | MPa | 50.68 | 50.64 | 50.68 |
+| tangent 50–51, point 50 | MPa | 45.91 | 45.95 | 45.92 |
+| tangent 80–81, point 80 | MPa | 62.77 | 62.97 | 62.75 |
 
 ## 11. Fréquences propres
 
