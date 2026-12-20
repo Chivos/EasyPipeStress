@@ -5,8 +5,8 @@ par l'application, pour valider le solveur non linéaire (§ 7 de
 [THEORIE.md](../THEORIE.md)). Les cinq jeux de données ont été exécutés ;
 résultats dans [comparaison.md](comparaison.md) (cas « NL-APPUI-JEU », sans et
 avec frottement), [comparaison-jeux-seisme.md](comparaison-jeux-seisme.md) et
-[comparaison-collecteur.md](comparaison-collecteur.md). Un seul point reste
-ouvert : le cumul CQC avec masse manquante du séisme du collecteur (1,5 %).
+[comparaison-collecteur.md](comparaison-collecteur.md). Le jeu groupé
+`nl-essais.fre` est prêt et reste à exécuter.
 
 | Fichier | Contenu |
 |---|---|
@@ -25,6 +25,9 @@ ouvert : le cumul CQC avec masse manquante du séisme du collecteur (1,5 %).
 | `valeurs-attendues-collecteur.mjs` | Script qui réécrit ces deux jeux de données et cette fiche, après avoir contrôlé que leurs coordonnées sont celles du modèle : `node docs/validation/valeurs-attendues-collecteur.mjs` |
 | `listings/*.json` | Valeurs relevées dans les listings du logiciel de comparaison (points, déplacements, supports, efforts et contraintes par élément, fréquences) : repères et nombres seulement |
 | `lire-listing.mjs` | Outil qui produit ces fichiers à partir de la sortie d'un calcul : `node docs/validation/lire-listing.mjs sortie.txt > docs/validation/listings/cas.json` |
+| `nl-essais.fre` | Jeu groupé, un seul passage pour cinq questions : poids réparti (`BL=3`), réponses modales imprimées (`GC=1`), modes au module à chaud (`FREQ RF=2`), même séisme combiné quatre fois (amortissement par défaut, 5 %, Gupta, cumul quadratique), ligne séparée à cinq réductions |
+| `nl-essais-valeurs-attendues.md` | Questions posées par ce jeu et valeurs de l'application |
+| `valeurs-attendues-essais.mjs` | Script qui réécrit ce jeu et cette fiche, après contrôle de l'ordre des cartes et des coordonnées : `node docs/validation/valeurs-attendues-essais.mjs` |
 | `comparaison-collecteur.md`, `comparaison-jeux-seisme.md` | Comparaison complète de ces deux cas : chaque valeur du listing face au calcul normal et au calcul dans la même discrétisation |
 | `comparaison-listings.mjs` | Script qui réécrit ces deux fiches : `node docs/validation/comparaison-listings.mjs` |
 | `comparaison.md` | Résultats de la comparaison : valeurs des listings du logiciel de comparaison, valeurs de l'application, écarts et leur origine |
@@ -116,9 +119,10 @@ concentre poids et masses (réglage `bodyLoads: 'lumped'` du modèle, sans saisi
 dans l'interface). Dans cette même discrétisation, tous les résultats statiques
 et les fréquences sont retrouvés à l'arrondi du listing.
 
-Point ouvert : le séisme du collecteur (CQC, correction de masse manquante)
-s'écarte de 1,5 % sur les réactions, alors que celui du cas « NL-JEUX-SEISME »
-(cumul quadratique, sans masse manquante) concorde à 0,1 %. Pour trancher à une
-prochaine exécution : `BT=5.` sur la carte `SPEC` (amortissement du cumul CQC,
-absent du jeu de données), `GC=1` sur la carte `TITL` (réponses imprimées mode
-par mode), et `BL=3` pour répartir le poids.
+Séisme du collecteur (CQC, correction de masse manquante) : l'écart de 1,5 %
+d'abord constaté sur les réactions venait de l'amortissement. Le jeu de données
+n'en donne pas (champ `BT` de la carte `SPEC`), et le logiciel prend alors celui
+du Code Case N-411-1 : 5 % jusqu'à 10 Hz, 2 % à partir de 20 Hz. Avec cette loi
+(réglage « amortissement variable » de l'application), le séisme concorde à
+0,04 % dans la même discrétisation. `comparaison-listings.mjs` l'applique au
+collecteur ; l'exemple livré garde 5 % constant.
