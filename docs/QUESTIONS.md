@@ -254,7 +254,21 @@ Sans modification tant que le choix n'est pas fait.
 
 ### 13. Cas de la littérature à ajouter — évolution
 
-NUREG/CR-1677 problèmes 3, 5 et 7.
+Fait : NUREG/CR-1677 vol. 1, problèmes 3, 5 et 7, relus dans le rapport
+(`tests/reference.test.mjs`, exemples de l'application ; résultats dans
+[THEORIE](THEORIE.md) § 6).
+
+- **Problème 3** : la contradiction du rapport est levée. Ses fréquences
+  viennent d'un calcul où les ressorts des nœuds 11 et 13 sont suivant Z, ses
+  déplacements et réactions d'un calcul où ils sont suivant Y. L'application
+  retrouve les deux.
+- **Problème 5** : les modules et les appuis raides supposés sont confirmés par
+  le listing. Trois données sont corrigées : module des robinets (75,6 au lieu
+  de 78,6·10⁶ psi), ressort du nœud 13 (450 au lieu de 430 lb/in) et masse du
+  nœud 25 (0,59369 au lieu de 0,77519 lb·s²/in). L'écart de 1 % sur la septième
+  fréquence venait d'une valeur de référence inexacte (22,58 au lieu de 22,38 Hz).
+- **Problème 7** : retrouvé, y compris les deux solutions à modes voisins
+  regroupés, recomposées dans le test à partir des modes.
 
 Fait : cas Code_Aster SSLL106 (tuyau droit oblique encastré, V3.01.106), en
 validation interne (`tests/aster-ssll106.test.mjs`) : six efforts en bout,
@@ -268,27 +282,20 @@ dilatation, charge répartie (poids de la seule traverse) et charge ponctuelle,
 à 10⁻⁵ près de la méthode des forces avec souplesse axiale ; les valeurs
 publiées (flexion seule) sont retrouvées à 0,55 % au plus, comme par ROHR2.
 
-Le manuel de vérification de ROHR2 (rév. 1.7) reprend plusieurs de ces cas avec
-leurs fichiers de données. Faits : problèmes 2 (structure à quatre pieds) et 5
-(ligne à deux robinets) du volume 1. Pour le problème 5, trois données ne se
-lisent pas dans le modèle ROHR2 et ont été fixées en comparant les fréquences à
-celles du rapport : l'affectation des deux modules d'élasticité, les directions
-des deux appuis raides et le module des robinets. Le texte du rapport
-(description du problème 5 et listing des données) permettrait de les
-confirmer. Faisables avec l'application actuelle, par ordre d'intérêt :
+Faisables avec l'application actuelle, par ordre d'intérêt (le rapport et le
+manuel de vérification de ROHR2, rév. 1.7, donnent les données) :
 
 - problème 6 sans regroupement des modes (31 modes, un spectre par direction) ;
 - problème 4 (circuit primaire à deux boucles, 30 modes, valeurs propres quasi
   doubles) ;
-- NUREG/CR-1677 vol. 2, problèmes 1a, 2a, 3a (spectre enveloppe) ;
-- problème 3 du volume 1 (fréquences seulement : le rapport se contredit sur la
-  direction de deux appuis).
+- NUREG/CR-1677 vol. 2, problèmes 1a, 2a, 3a (spectre enveloppe).
 
-Hors de portée aujourd'hui : regroupement des modes voisins à 10 % (problème
-6b ; le problème 2 montre son effet sur une composante secondaire), mouvements
-d'appuis indépendants (volume 2, variantes b et c), étendue entre deux cas
-d'exploitation (ASME B31.3, annexe S, exemple 3), charges réparties et profilés
-(cas de Timoshenko).
+Hors de portée aujourd'hui : regroupement des modes voisins à 10 % dans
+l'application elle-même (les tests des problèmes 2 et 7 le recomposent à partir
+des modes ; sur le problème 7, il augmente certains déplacements de 18 à 21 %
+par rapport à la SRSS), mouvements d'appuis indépendants (volume 2, variantes b
+et c), étendue entre deux cas d'exploitation (ASME B31.3, annexe S, exemple 3),
+charges réparties et profilés (cas de Timoshenko).
 
 ### 13 bis. Inertie de rotation des masses — à décider
 

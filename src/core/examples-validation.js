@@ -15,7 +15,7 @@ const pipe = (base) => (n1, n2, d) => ({ type: 'pipe', n1, n2, dx: d[0] * IN, dy
 const material = (id, name, E, density) => ({ id, name, density, nu: 0.3, table: [{ T: 20, E, alpha: 12, S: 1000, Sy: 1000 }, { T: 400, E, alpha: 12, S: 1000, Sy: 1000 }] });
 const section = (id, name, od, t) => ({ id, name, od, t, millTol: 0, corrosion: 0, fluidDensity: 0, insulThk: 0, insulDensity: 0 });
 
-// Spectre des problèmes 1 et 2 de NUREG/CR-1677 vol. 1 : période (s), accélération (in/s²).
+// Spectre des problèmes 1, 2 et 3 de NUREG/CR-1677 vol. 1 : période (s), accélération (in/s²).
 const NUREG1677_SPECTRUM = [[0.001698, 145], [0.0286, 380], [0.058, 775], [0.071, 775], [0.091, 440], [0.114, 1188], [0.141, 1188], [0.172, 700], [0.2, 871], [0.25, 871], [0.323, 400]];
 /** Le même spectre en points [fréquence (Hz), accélération (g)] de l'application. */
 const nureg1677Spectrum = () => NUREG1677_SPECTRUM.map(([T, a]) => [Math.round(1e5 / T) / 1e5, Math.round((a / G_IN) * 1e6) / 1e6]).sort((a, b) => a[0] - b[0]);
@@ -139,19 +139,100 @@ export function nureg1677p2() {
   return ensureIds(m);
 }
 
+/** Cas sismique commun aux problèmes 3 et 7 : SRSS des modes et des directions, sans masse manquante. */
+const nureg1677Seismic = (cutoff, spectra) => ({
+  id: 'S1',
+  type: 'seismic',
+  label: t('Séisme (NUREG/CR-1677)'),
+  enabled: true,
+  method: 'spectral',
+  dampingLaw: 'constant',
+  damping: 2,
+  cutoff,
+  maxModes: 60,
+  modal: 'SRSS',
+  directional: 'SRSS',
+  rigid: 'none',
+  interp: 'period',
+  sameHorizontal: true,
+  missingMass: false,
+  levels: [{ level: 'C', enabled: true, factor: 1 }],
+  spectra,
+});
+
+/**
+ * NUREG/CR-1677 vol. 1, problème 3 : extension du problème 1 avec un piquage, deux supports à
+ * ressort, trois appuis raides dont un incliné, trois extrémités (nœud 17 rotulé) ; tube à masse
+ * répartie, 350 psi raidissant les coudes, dix modes, spectre du problème 1.
+ * Données du listing du rapport (p. 81 à 90) :
+ *  - la masse répartie (5,639·10⁻³ lb·s²/in par pouce) est concentrée aux nœuds du rapport, par
+ *    moitié de chaque élément, comme dans EPIPE ; le tube est donc sans masse ici ;
+ *  - l'appui incliné du nœud 15, direction (−1 ; 1 ; 1,4), est une bielle : un barreau de 40 in,
+ *    de raideur axiale 10⁸ lb/in et de flexion négligeable, ancré au nœud 29.
+ * Le rapport se contredit sur les ressorts des nœuds 11 et 13. Sa première table des nœuds les met
+ * suivant Y ; la seconde (« generated nodal data ») échange les nœuds 27 et 28, ce qui les couche à
+ * 1,4° de Z. Ses fréquences (7,118 Hz…) viennent des ressorts suivant Z, ses déplacements et
+ * réactions des ressorts suivant Y. Les ressorts sont ici suivant Y (figure 3.1) ; les fréquences
+ * correspondantes sont celles du jeu de vérification ANSYS vm-nr1677-1-3a (9,360 Hz…).
+ * Repères : nœuds du rapport ; coudes 3, 4, 5 = B3A, B3M, B3B ; 7, 8, 9 = B7A, B7M, B7B ;
+ * 14 = B14A ; 19 = B19A, 20 = B19B. Axes du rapport (Y vertical).
+ */
+export function nureg1677p3() {
+  const m = emptyModel();
+  m.meta.title = t('NUREG/CR-1677 vol. 1, problème 3 – ligne à piquage et appui incliné');
+  m.meta.notes = t('Benchmark NRC (BNL, 1980). Tube 7,288" × 0,241", quatre coudes de rayon 36,3 in raidis par 350 psi, piquage au nœud 12, masse de 1,518 lb·s²/in au nœud 18 ; ressorts verticaux aux nœuds 11 et 13, appuis raides aux nœuds 7 (Z), 9 (X) et 15 (incliné, représenté par une bielle), nœud 17 rotulé. Masse répartie concentrée aux nœuds du rapport ; spectre du problème 1, facteurs X = 1, Y = 0,667, Z = 1 ; 10 modes, SRSS, sans masse manquante. Références : fréquences 9,36 / 12,71 / 15,38 / 17,80 / 21,60 / 25,10 / 32,03 / 38,07 / 40,29 / 48,90 Hz ; déplacements et réactions du rapport. Les fréquences imprimées dans le rapport (7,118 Hz…) sont celles d’un autre calcul, aux ressorts couchés suivant Z. La vérification RCC-M n’a pas de sens ici (contrainte admissible fictive).');
+  m.code = { id: 'rccm-c', params: { ...m.code.params, pressureCorrection: true } };
+  m.settings = { ...m.settings, vertical: 'Y', meshMaxLength: 5000, bendDivisionAngle: 5 };
+  // bielle : raideur axiale K, longueur L, barreau plein d'aire K·L/E
+  const [K, L, E] = [1e8, 40, 1e15];
+  const rod = 2 * Math.sqrt((K * L) / E / Math.PI);
+  m.materials = [material('NRC3', t('Matériau du problème 3 (E = 24·10⁶ psi, masse aux nœuds)'), 24e6 * PSI, 0), material('BIELLE', t('Bielle de l’appui incliné (raideur 10⁸ lb/in, sans masse)'), E * PSI, 0)];
+  // admissible fictive à l'échelle de cette section minuscule : la bielle ne pilote pas le taux de travail
+  for (const row of m.materials[1].table) row.S = row.Sy = 1e9;
+  m.sections = [section('P3', t('Tube 7,288" × 0,241"'), 7.288 * IN, 0.241 * IN), section('BIELLE', t('Bielle de l’appui incliné'), rod * IN, 0.499 * rod * IN)];
+  const p = pipe({ section: 'P3', material: 'NRC3', T1: 20, P1: 350 * PSI });
+  m.components.push(
+    p('1', '2', [0, 54.45, 0]), p('2', 'B3', [0, 90.75, 0]), p('B3', '6', [54.15, 0, 0]), p('6', 'B7', [54.15, 0, 0]),
+    p('B7', '10', [0, 0, 56.8]), p('10', '11', [0, 0, 20.5]), p('11', '12', [0, 0, 20.5]), p('12', '13', [0, 0, 20.5]),
+    p('13', 'B14', [0, 0, 106.8]), p('B14', '15', [0, 36.3, 0]), p('15', '16', [0, 54.5, 0]), p('16', '17', [0, 54, 0]),
+    p('12', '18', [40, 0, 0]), p('18', 'B19', [76.3, 0, 0]), p('B19', '21', [0, 0, -77.8]),
+  );
+  const n = Math.hypot(1, 1, 1.4);
+  m.components.push(pipe({ section: 'BIELLE', material: 'BIELLE', T1: 20, P1: 0 })('15', '29', [-L / n, L / n, (1.4 * L) / n]));
+  for (const node of ['B3', 'B7', 'B14', 'B19']) m.components.push({ type: 'bend', node, radiusType: '', radius: 36.3 * IN, t: '', divisions: '' });
+  // masse répartie concentrée aux nœuds : [de, à, longueur (in)] des éléments du rapport
+  const arc = (36.3 * Math.PI) / 2;
+  const elements = [
+    ['1', '2', 54.45], ['2', 'B3A', 54.45], ['B3A', 'B3M', arc / 2], ['B3M', 'B3B', arc / 2], ['B3B', '6', 17.85], ['6', 'B7A', 17.85], ['B7A', 'B7M', arc / 2], ['B7M', 'B7B', arc / 2],
+    ['B7B', '10', 20.5], ['10', '11', 20.5], ['11', '12', 20.5], ['12', '13', 20.5], ['13', 'B14A', 70.5], ['B14A', '15', arc], ['15', '16', 54.5], ['16', '17', 54],
+    ['12', '18', 40], ['18', 'B19A', 40], ['B19A', 'B19B', arc], ['B19B', '21', 41.5],
+  ];
+  const lumped = new Map([['18', 1.518]]);
+  for (const [a, b, len] of elements) for (const node of [a, b]) lumped.set(node, (lumped.get(node) ?? 0) + (5.639e-3 * len) / 2);
+  for (const node of ['1', '17', '21']) lumped.delete(node); // extrémités bloquées
+  for (const [node, v] of lumped) m.components.push({ type: 'mass', node, mass: Math.round(v * SLINCH * 1e4) / 1e4, label: '' });
+  for (const node of ['1', '21', '29']) m.components.push({ type: 'support', node, kind: 'anchor', label: `A${node}` });
+  const LBIN = LBF / IN; // N/mm par lb/in
+  for (const [node, dofs, k, label] of [['17', 'DX DY DZ', '', 'A17'], ['B7A', 'DZ', 1e8, 'R7'], ['B7B', 'DX', 1e8, 'R9'], ['11', 'DY', 1e4, 'R11'], ['13', 'DY', 1e4, 'R13']]) {
+    m.components.push({ type: 'support', node, kind: 'custom', dofs, stiffness: k && Math.round(k * LBIN * 1e4) / 1e4, preload: '', imposed: '', label });
+  }
+  const points = nureg1677Spectrum();
+  // dix modes : le onzième est au-delà de 50 Hz
+  m.loadCases = [nureg1677Seismic(50, Object.fromEntries(['X', 'Y', 'Z'].map((d) => [d, { factor: d === 'Y' ? 0.667 : 1, points: points.map((q) => [...q]) }])))];
+  return ensureIds(m);
+}
+
 /**
  * NUREG/CR-1677 vol. 1, problème 5 : ligne réelle entre deux ancrages, en tube de 14 in puis de
  * 12,75 in à paroi épaisse, dix coudes, deux robinets avec leur tige, cinq supports intermédiaires ;
  * quatorze masses ponctuelles (tube sans masse répartie), spectre propre au problème, facteurs
  * 1 / 0,667 / 1, onze modes, SRSS des modes et des directions, sans masse manquante.
  * Les robinets sont des tubes épais dont le module est multiplié par trois (pratique de l'époque).
- * Données relevées dans le modèle du manuel de vérification de ROHR2 (SIGMA Ingenieurgesellschaft,
- * fichier Problem5_1) : cotes en pieds arrondis au millième, masses, raideurs et spectre.
- * Trois points ne s'y lisent pas et ont été fixés en comparant les fréquences à celles du rapport
- * (écart quadratique de 0,4 % pour la combinaison retenue, plus de 1,2 % pour les autres) :
- *  - le module de 26,2·10⁶ psi va à la ligne de 14 in, celui de 25,2·10⁶ psi au tube épais de 12,75 in ;
- *  - l'appui raide du nœud 18 bloque Y et Z, celui du nœud 7 bloque Y ;
- *  - le module des robinets est pris à trois fois 26,2·10⁶ psi (effet inférieur à 0,1 %).
+ * Données relevées d'abord dans le modèle du manuel de vérification de ROHR2 (SIGMA
+ * Ingenieurgesellschaft, fichier Problem5_1), puis contrôlées sur le listing du rapport (p. 218 à
+ * 227), qui confirme les modules et les directions des appuis raides. Trois valeurs en viennent :
+ * le module des robinets (75,6·10⁶ psi, soit 3 × 25,2·10⁶), et, là où le modèle ROHR2 diffère, la
+ * raideur du ressort du nœud 13 (450 lb/in) et la masse du nœud 25 (0,59369 lb·s²/in).
  * Repères : nœuds du rapport, sauf sur les coudes, où chaque coude porte le numéro de son premier
  * nœud (coude B4 : nœuds 4 = B4A et 5 = B4B). Les coudes B6 et B7 se suivent sans partie droite :
  * le nœud 7 est B6B. De même 2 = B2A, 3 = B2B, 6 = B6A, 8 = B7B, 9 = B9A, 10 = B9B, 13 = B13A,
@@ -160,12 +241,12 @@ export function nureg1677p2() {
 export function nureg1677p5() {
   const m = emptyModel();
   m.meta.title = t('NUREG/CR-1677 vol. 1, problème 5 – ligne à deux robinets');
-  m.meta.notes = t('Benchmark NRC (BNL, 1980), tiré d’une ligne réelle. Tube 14" × 0,438" puis 12,75" × 1,312", dix coudes, deux robinets (tubes épais à module triplé) avec leur tige, ancrages aux nœuds 1 et 33, appuis raides aux nœuds 7 (Y) et 18 (Y, Z), ressorts verticaux aux nœuds 13, 25 et 31 ; tube sans masse, 14 masses ponctuelles. Spectre du problème (interpolation linéaire en période), facteurs X = 1, Y = 0,667, Z = 1 ; 11 modes, SRSS, sans masse manquante. Références : fréquences 4,04 / 4,26 / 9,12 / 11,12 / 17,11 / 18,17 / 22,58 / 27,19 / 28,01 / 37,98 / 40,97 Hz ; déplacements des nœuds 8 (B7B), 15 et 23. Nœuds des coudes : 4 = B4A, 5 = B4B, 7 = B6B, etc. La vérification RCC-M n’a pas de sens ici (contrainte admissible fictive).');
+  m.meta.notes = t('Benchmark NRC (BNL, 1980), tiré d’une ligne réelle. Tube 14" × 0,438" puis 12,75" × 1,312", dix coudes, deux robinets (tubes épais à module triplé) avec leur tige, ancrages aux nœuds 1 et 33, appuis raides aux nœuds 7 (Y) et 18 (Y, Z), ressorts verticaux aux nœuds 13, 25 et 31 ; tube sans masse, 14 masses ponctuelles. Spectre du problème (interpolation linéaire en période), facteurs X = 1, Y = 0,667, Z = 1 ; 11 modes, SRSS, sans masse manquante. Références : fréquences 4,036 / 4,257 / 9,116 / 11,19 / 17,11 / 18,17 / 22,38 / 27,19 / 28,01 / 37,98 / 40,97 Hz ; déplacements des nœuds 8 (B7B), 15 et 23. Nœuds des coudes : 4 = B4A, 5 = B4B, 7 = B6B, etc. La vérification RCC-M n’a pas de sens ici (contrainte admissible fictive).');
   m.settings = { ...m.settings, vertical: 'Y', meshMaxLength: 5000, bendDivisionAngle: 5 };
   m.materials = [
     material('NRC5A', t('Ligne de 14" (E = 26,2·10⁶ psi, sans masse)'), 26.2e6 * PSI, 0),
     material('NRC5B', t('Tube épais de 12,75" et tiges (E = 25,2·10⁶ psi, sans masse)'), 25.2e6 * PSI, 0),
-    material('NRC5V', t('Corps de robinet (module triplé : 78,6·10⁶ psi, sans masse)'), 78.6e6 * PSI, 0),
+    material('NRC5V', t('Corps de robinet (module triplé : 75,6·10⁶ psi, sans masse)'), 75.6e6 * PSI, 0),
   ];
   m.sections = [
     section('T14', t('Tube 14" × 0,438"'), 14 * IN, 0.438 * IN),
@@ -199,12 +280,12 @@ export function nureg1677p5() {
   for (const node of ['B20', 'B30', 'B32']) m.components.push({ type: 'bend', node, radiusType: '', radius: 18 * IN, t: '', divisions: '' });
   // masses (lb·s²/in) : nœuds 4, 7, 10, 11, 12, 13, 15, 18, 22 et 27 (robinets), 23 et 28 (têtes de tige), 25, 31
   const masses = [['B4A', 2.81159], ['B6B', 4.04317], ['B9B', 2.54889], ['11', 1.40629], ['12', 1.45029], ['B13A', 1.86849], ['15', 2.85658], ['18', 2.02459],
-    ['22', 6.78566], ['23', 0.63406], ['25', 0.77519], ['27', 6.95386], ['28', 0.63406], ['B30B', 3.73959]];
+    ['22', 6.78566], ['23', 0.63406], ['25', 0.59369], ['27', 6.95386], ['28', 0.63406], ['B30B', 3.73959]];
   for (const [node, v] of masses) m.components.push({ type: 'mass', node, mass: Math.round(v * SLINCH * 1e4) / 1e4, label: '' });
   m.components.push({ type: 'support', node: '1', kind: 'anchor', label: 'A1' }, { type: 'support', node: '33', kind: 'anchor', label: 'A33' });
   // appuis élastiques (lb/in) : nœud, directions, raideur
   const LBIN = LBF / IN; // N/mm par lb/in
-  for (const [node, dofs, k, label] of [['B6B', 'DY', 1e7, 'R7'], ['B13A', 'DY', 430, 'R13'], ['18', 'DY DZ', 1e7, 'R18'], ['25', 'DY', 800, 'R25'], ['B30B', 'DY', 600, 'R31']]) {
+  for (const [node, dofs, k, label] of [['B6B', 'DY', 1e7, 'R7'], ['B13A', 'DY', 450, 'R13'], ['18', 'DY DZ', 1e7, 'R18'], ['25', 'DY', 800, 'R25'], ['B30B', 'DY', 600, 'R31']]) {
     m.components.push({ type: 'support', node, kind: 'custom', dofs, stiffness: Math.round(k * LBIN * 1e4) / 1e4, preload: '', imposed: '', label });
   }
   // spectre du problème : période (s), accélération (in/s²)
@@ -232,6 +313,78 @@ export function nureg1677p5() {
       spectra: Object.fromEntries(['X', 'Y', 'Z'].map((d) => [d, { factor: d === 'Y' ? 0.667 : 1, points: points.map((q) => [...q]) }])),
     },
   ];
+  return ensureIds(m);
+}
+
+/**
+ * NUREG/CR-1677 vol. 1, problème 7 : réseau réel à quatre branches et cinq ancrages, en
+ * tube de 4 in et de 3 in, treize coudes, huit vannes (tubes à module triplé), quatre ressorts de
+ * 1 lb/in et deux appuis raides ; vingt-trois masses ponctuelles (tube sans masse répartie), un
+ * spectre horizontal et un spectre vertical, vingt-deux modes, sans masse manquante.
+ * Données du listing du rapport (p. 331 à 346), identiques à celles du jeu de vérification ANSYS
+ * vm-nr1677-1-7a. Les ancrages intermédiaires (10⁹ lb/in, 10¹¹ in·lb/rad) sont pris rigides.
+ * Le rapport ajoute en valeur absolue les modes distants de moins de 10 % ; l'application donne la
+ * SRSS, et le test recompose les deux solutions du rapport (7a et 7b) à partir des modes.
+ * Repères : nœuds du rapport ; chaque coude porte le numéro de son premier nœud (B2 : nœuds
+ * 2 = B2A et 4 = B2B ; B31 : 31 et 33…). Axes du rapport (Y vertical).
+ */
+export function nureg1677p7() {
+  const m = emptyModel();
+  m.meta.title = t('NUREG/CR-1677 vol. 1, problème 7 – réseau à cinq ancrages');
+  m.meta.notes = t('Benchmark NRC (BNL, 1980), tiré d’une installation réelle. Tubes 4,5" × 0,337" et 3,5" × 0,300", treize coudes, huit vannes (module triplé), cinq ancrages, deux appuis raides verticaux aux nœuds 20 et 110, quatre ressorts de 1 lb/in ; tube sans masse, 23 masses ponctuelles. Un spectre horizontal et un spectre vertical (interpolation linéaire en période), facteurs 1 ; 22 modes, SRSS, sans masse manquante. Références : fréquences 5,034 / 7,813 / 8,193 / 8,977 / 9,312 / 9,895 / 13,22 / 14,96 / 15,07 / 17,75 Hz, etc., jusqu’à 48,09 Hz. Le rapport regroupe les modes voisins (somme en valeur absolue) : certains de ses déplacements sont plus grands que ceux de la SRSS. La vérification RCC-M n’a pas de sens ici (contrainte admissible fictive).');
+  m.settings = { ...m.settings, vertical: 'Y', meshMaxLength: 5000, bendDivisionAngle: 5 };
+  m.materials = [
+    material('NRC7', t('Tube du problème 7 (E = 27·10⁶ psi, sans masse)'), 27e6 * PSI, 0),
+    material('NRC7V', t('Vannes (module triplé : 81·10⁶ psi, sans masse)'), 81e6 * PSI, 0),
+  ];
+  m.sections = [section('T4', t('Tube 4,5" × 0,337"'), 4.5 * IN, 0.337 * IN), section('T3', t('Tube 3,5" × 0,300"'), 3.5 * IN, 0.3 * IN)];
+  // coordonnées (in) des nœuds et des sommets de coudes (B…) ; Y = H sur la partie horizontale
+  const H = -71.04;
+  const P = {
+    1: [0, 0, 0], B2: [0, -12, 0], 5: [0, -12, -38.04], 6: [0, -12, -54], B6: [0, -12, -60], 10: [0, -36, -60], B11: [0, H, -60], 15: [0, H, -36], B16: [0, H, 0],
+    18: [-6, H, 0], 20: [-21.96, H, 0], 25: [-57.96, H, 0], 30: [-117, H, 0], 60: [-165, H, 0], 65: [-213, H, 0], 70: [-255, H, 0],
+    B31: [-141, H, -24], 35: [-141, H, -46.56], 40: [-141, H, -82.56], B41: [-141, H, -106.56], 44: [-136.5, H, -106.56], 45: [-122.46, H, -106.56],
+    B46: [-92.94, H, -106.56], 50: [-92.94, -91.08, -106.56], 55: [-92.94, -107.04, -106.56],
+    B71: [-279, H, -24], 75: [-279, H, -46.56], 80: [-279, H, -82.56], B81: [-279, H, -106.56], 84: [-274.5, H, -106.56], 85: [-260.46, H, -106.56],
+    B86: [-230.94, H, -106.56], 90: [-230.94, -91.08, -106.56], 95: [-230.94, -107.04, -106.56],
+    98: [-259.08, H, 0], 100: [-263.04, H, 0], 105: [-315, H, 0], 110: [-375, H, 0], B111: [-417, H, 0], 115: [-417, H, -18.12], 120: [-417, H, -78.12],
+    B121: [-417, H, -106.68], 124: [-412.5, H, -106.68], 125: [-398.46, H, -106.68], B126: [-368.94, H, -106.68], 130: [-368.94, -91.08, -106.68], 140: [-368.94, -107.04, -106.68],
+  };
+  // tronçons : [section, nœuds successifs] ; vannes entre les nœuds de VALVES
+  const runs = [
+    ['T4', '1 B2 5 6 B6 10 B11 15 B16 18 20 25 30 60 65 70 98 100'],
+    ['T3', '30 B31 35 40 B41 44 45 B46 50 55'],
+    ['T3', '70 B71 75 80 B81 84 85 B86 90 95'],
+    ['T3', '100 105 110 B111 115 120 B121 124 125 B126 130 140'],
+  ];
+  const VALVES = new Set(['5-6', '18-20', '44-45', '50-55', '84-85', '90-95', '124-125', '130-140']);
+  for (const [sec, list] of runs) {
+    const nodes = list.split(' ');
+    for (let k = 1; k < nodes.length; k++) {
+      const [a, b] = [nodes[k - 1], nodes[k]];
+      m.components.push(pipe({ section: sec, material: VALVES.has(`${a}-${b}`) ? 'NRC7V' : 'NRC7', T1: 20, P1: 0 })(a, b, P[b].map((v, d) => v - P[a][d])));
+    }
+  }
+  for (const node of Object.keys(P).filter((q) => q.startsWith('B'))) {
+    m.components.push({ type: 'bend', node, radiusType: '', radius: (['B2', 'B6', 'B11', 'B16'].includes(node) ? 6 : 4.5) * IN, t: '', divisions: '' });
+  }
+  // masses (lb·s²/in) ; celle du nœud 65, ancré, est sans effet
+  const masses = {
+    5: 0.47179, 10: 0.37604, 15: 0.40399, 20: 0.35016, 25: 0.22179, 30: 0.33799, 35: 0.14441, 40: 0.26889, 45: 0.29011, 50: 0.12733, 60: 0.22386, 65: 0.2099, 70: 0.2862,
+    75: 0.14441, 80: 0.33799, 85: 0.29011, 90: 0.12733, 105: 0.19358, 110: 0.18737, 115: 0.18737, 120: 0.31366, 125: 0.29736, 130: 0.12733,
+  };
+  for (const [node, v] of Object.entries(masses)) m.components.push({ type: 'mass', node, mass: Math.round(v * SLINCH * 1e4) / 1e4, label: '' });
+  for (const node of ['1', '55', '65', '95', '140']) m.components.push({ type: 'support', node, kind: 'anchor', label: `A${node}` });
+  const LBIN = LBF / IN; // N/mm par lb/in
+  for (const [node, k] of [['10', 1], ['40', 1], ['80', 1], ['120', 1], ['20', 1e9], ['110', 1e9]]) {
+    m.components.push({ type: 'support', node, kind: 'custom', dofs: 'DY', stiffness: Math.round(k * LBIN * 1e4) / 1e4, preload: '', imposed: '', label: `R${node}` });
+  }
+  // spectres : période (s), accélération (g de 386,4 in/s²)
+  const horizontal = [[0.01, 0.13], [0.1, 0.13], [0.31, 1.65], [0.35, 0.35], [0.5, 0.55], [0.58, 1.9], [0.805, 1.7], [0.9, 0.45], [1, 0.18], [1.1, 0.1], [1.2, 0.07]];
+  const vertical = [[0.01, 0.2], [0.1, 0.2], [0.22, 0.3], [0.32, 1], [0.37, 2.15], [0.42, 2.15], [0.52, 2.55], [0.6, 0.6], [0.7, 0.3], [0.8, 0.2], [1.1, 0.12]];
+  const points = (table) => table.map(([T, a]) => [Math.round(1e5 / T) / 1e5, Math.round(((a * 386.4) / G_IN) * 1e6) / 1e6]).sort((a, b) => a[0] - b[0]);
+  // vingt-deux modes : le vingt-troisième est à 50,2 Hz
+  m.loadCases = [nureg1677Seismic(49, { X: { factor: 1, points: points(horizontal) }, Y: { factor: 1, points: points(vertical) }, Z: { factor: 1, points: points(horizontal) } })];
   return ensureIds(m);
 }
 
