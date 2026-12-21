@@ -154,14 +154,13 @@ adapté est disponible :
      réaction) : § 13 ter ;
    - réponses mode par mode (`TITL GC=1`) : imprimées, pas nécessaires ;
    - modes au module à chaud (`FREQ RF=2`) : 0,05 % (§ 2) ;
-   - séisme : amortissement N-411-1, 5 % constant et méthode de Gupta à
-     0,03–0,04 % ; premier mode au-delà de la coupure gardé par PIPESTRESS
-     (§ 1 bis) ;
+   - séisme : amortissement N-411-1, 5 % constant, méthode de Gupta et
+     cumul quadratique des modes à 0,03 % ; premier mode au-delà de la
+     coupure gardé par PIPESTRESS (§ 1 bis) ;
    - réductions : quatre règles de PIPESTRESS relevées (§ 7 bis).
 
-   Reste à faire : le cumul quadratique des modes (cas 73) est écrit dans le
-   fichier `.prr`, absent des sorties transmises ; et, si besoin, la variante
-   `BL=8` au lieu de `BL=3` (inertie de rotation des masses, § 13 bis).
+   Reste à faire, si besoin : la variante `BL=8` au lieu de `BL=3` (inertie
+   de rotation des masses, § 13 bis).
 
 ## Codes de vérification
 
@@ -561,7 +560,7 @@ Rejoué avec la loi d'amortissement variable de l'application (5 % → 2 %, de 1
 donc ceux du logiciel. La comparaison (`comparaison-listings.mjs`) reprend
 désormais cet amortissement pour le collecteur ; l'exemple de l'application
 garde 5 % constant. Le cas « NL-ESSAIS » le vérifie dans l'autre sens
-(`BT=5.`) et avec la méthode de Gupta : 0,03 et 0,04 %
+(`BT=5.`), avec la méthode de Gupta et avec le cumul quadratique : 0,03 %
 ([validation/comparaison-essais.md](validation/comparaison-essais.md)).
 
 ### 6. RCC-M : renfort des tés de fabrication — résolu

@@ -483,24 +483,6 @@ export function compareGaps() {
 // ---------------------------------------------------------------------------------------
 
 /**
- * Séisme seul d'un listing dont les cas sismiques ne sont imprimés que combinés au poids :
- * les combinaisons CSTR ME=3 sont la somme des valeurs absolues du poids (cas `weight`) et du
- * séisme, d'où le séisme = |combinaison| − |poids|, composante par composante.
- */
-function seismicFromCombination(L, pairs, weight = '1') {
-  const W = L.cases[weight];
-  const minus = (a, b) => a?.map((v, k) => Math.abs(v) - Math.abs(b[k]));
-  for (const [ca, cs] of pairs) {
-    const C = L.cases[cs];
-    L.cases[ca] = {
-      supports: C.supports.map((row, n) => ({ ...row, F: minus(row.F, W.supports[n].F), M: minus(row.M, W.supports[n].M) })),
-      disp: Object.fromEntries(Object.entries(C.disp).map(([p, d]) => [p, minus(d, W.disp[p])])),
-    };
-  }
-  return L;
-}
-
-/**
  * Le logiciel de référence calcule les modes jusqu'au premier au-delà de la fréquence `FR` de la
  * carte FREQ et le garde dans le cumul (113,2 Hz et 115,2 Hz pour FR=100). L'application est
  * rejouée avec une coupure juste au-dessus du dernier mode du listing. Sauf pour la méthode de
@@ -512,15 +494,17 @@ const cutoffOf = (L, seism) => (SEISMS[seism].gupta ? 100 : Math.ceil(Math.max(.
 /** Poids réparti en statique (TITL BL=3) : le réglage par défaut de l'application. */
 const uniform = (m) => ({ ...m, settings: { ...m.settings, bodyLoads: undefined } });
 
-const ESSAIS_SEISMS = [['70', '500', 0], ['71', '520', 1], ['72', '530', 2]];
+// séisme, combinaison de l'éq. (10) du jeu de données (aucune pour le cas 73), cas de SEISMS
+const ESSAIS_SEISMS = [['70', '500', 0], ['71', '520', 1], ['72', '530', 2], ['73', null, 3]];
 const LINE_MAP = { 230: '230A', 231: '230B' };
 const LINE_SUPPORTS = ['PF5', 'PF6', 'B1', 'B2', 'B3', 'B4'];
 
 export function compareEssais() {
   const D = caseDefs({ seismic: 'S1-C' });
-  const titles = { 70: 'séisme, CQC amortissement N-411-1', 71: 'séisme, CQC 5 %', 72: 'séisme, CQC 5 % Gupta' };
+  const titles = { 70: 'séisme, CQC amortissement N-411-1', 71: 'séisme, CQC 5 %', 72: 'séisme, CQC 5 % Gupta', 73: 'séisme, SRSS des modes' };
+  const occasional = (cs, ca) => (cs ? [D.occasional(cs, 'lin', `éq. (10) niveau C, ${titles[ca]}`, '10C')] : []);
   // passage 1 : collecteur, cartes d'analyse du jeu de données (BL=3, FREQ RF=2, RCAS 70 à 72)
-  const L1 = seismicFromCombination(listing('nl-essais-collecteur'), ESSAIS_SEISMS);
+  const L1 = listing('nl-essais-collecteur');
   const header = (seism) => () => {
     const m = nonlinearHeader();
     m.settings.modalModulus = 'hot';
@@ -537,11 +521,11 @@ export function compareEssais() {
       D.weight('100', 'nlU', 'poids seul à froid, non linéaire'), D.service('101', 'nlU', 'poids + dilatation à 300 °C, non linéaire'),
     ] : [];
     rows1.push(...compare({ L: L1, runs: R, supports: HEADER_SUPPORTS, contacts: k === 1 ? HEADER_CONTACTS : [], frequencies: k === 1 ? 'lin' : undefined, cases: [
-      ...statics, D.seismic(ca, 'lin', titles[ca]), D.occasional(cs, 'lin', `éq. (10) niveau C, ${titles[ca]}`, '10C'),
+      ...statics, D.seismic(ca, 'lin', titles[ca]), ...occasional(cs, ca),
     ] }));
   }
   // passage 2 : ligne des réductions seule
-  const L2 = seismicFromCombination(listing('nl-essais-reductions'), ESSAIS_SEISMS);
+  const L2 = listing('nl-essais-reductions');
   const nodes = new Set(['200', ...REDUCERS.flatMap((r) => [r.n1, r.n2]), '230', '270']);
   const line = (seism) => () => {
     const m = essaisModel(SEISMS[seism]);
@@ -557,7 +541,7 @@ export function compareEssais() {
     if (k === 1) lineRuns = R;
     const statics = k === 1 ? [D.weight('1', 'linU', 'poids'), D.thermal('2', 'linU', 'dilatation')] : [];
     rows2.push(...compare({ L: L2, runs: R, supports: LINE_SUPPORTS, contacts: [], frequencies: k === 1 ? 'lin' : undefined, cases: [
-      ...statics, D.seismic(ca, 'lin', titles[ca]), D.occasional(cs, 'lin', `éq. (10) niveau C, ${titles[ca]}`, '10C'),
+      ...statics, D.seismic(ca, 'lin', titles[ca]), ...occasional(cs, ca),
     ] }));
   }
   return { L1, rows1, L2, rows2, reducers: reducerIndices(L2, lineRuns.app.linU) };
@@ -732,9 +716,9 @@ function essaisSheet() {
     `1. **Poids réparti (\`TITL BL=3\`).** Le logiciel de référence répartit bien le poids, mais ne compte la dérivation d’un té qu’à partir de la paroi du collecteur : sur les 0,3 m de l’élément de dérivation, il retire la moitié du diamètre extérieur du collecteur (109,6 mm). Points 30, 50 et 80 : ${B.map((b) => `${f(b.listing, 0)} N au lieu de ${f(b.full, 0)} N`).join(', ')}, soit ${f(total, 0)} N de moins sur 23 973 N. L’application compte toute la longueur, comme ce même logiciel en poids concentré (\`BL=0\`) et comme les deux matrices de masse (2 444,5 kg des deux côtés). L’écart reste local : ${f(worst(E.rows1, /^Cas 1 /, 'app'), 1)} % sur les réactions (A1 : 3 909 N contre 3 988 N), ${f(worst(E.rows1, /^Cas 1 /, 'app', 'moment'), 1)} % sur les moments du collecteur près du point 20. Les états qui contiennent le poids en héritent (cas 100, 101, éq. 10). Choix à faire : QUESTIONS § 13 ter.`,
     '2. **Réponses mode par mode (`TITL GC=1`).** Le listing imprime la réponse de chaque mode et des solutions rigides (cas 901 à 914 du second passage). Les séismes concordant à moins de 0,1 %, elles n’ont pas servi ; elles restent disponibles pour isoler un mode si un écart apparaît.',
     `3. **Modes au module à chaud (\`FREQ RF=2\`).** Les ${E.L1.frequencies.length} fréquences concordent à ${f(worst(E.rows1, /^Fréquences/, 'conc', 'fréquence'))} % près dans la même discrétisation avec l’option « à chaud » de l’application (QUESTIONS § 2). Dans le calcul normal, l’écart de 4 % porte sur le mode local du robinet DN80 (mode 32), déjà connu (masse du robinet concentrée en son milieu par le logiciel de référence).`,
-    `4. **Même séisme, trois cumuls.** Dans la même discrétisation : amortissement par défaut (N-411-1) ${f(worst(E.rows1, /^Cas 70 /), 2)} %, 5 % constant ${f(worst(E.rows1, /^Cas 71 /), 2)} %, méthode de Gupta ${f(worst(E.rows1, /^Cas 72 /), 2)} % sur les réactions. C’est la première comparaison de la méthode de Gupta : la part rigide des modes et ses fréquences f₁ et f₂ sont celles du logiciel de référence. Les séismes ne sont imprimés que cumulés au poids (\`CSTR ME=3\`) : le séisme seul est obtenu en retranchant le poids du cas 1, composante par composante. Le cumul quadratique (cas 73) n’est pas comparé : ses résultats sont écrits dans le fichier \`.prr\`, absent des sorties transmises.`,
+    `4. **Même séisme, quatre cumuls.** Dans la même discrétisation, sur les réactions et sur les moments : amortissement par défaut (N-411-1) ${f(worst(E.rows1, /^Cas 70 /), 2)} %, 5 % constant ${f(worst(E.rows1, /^Cas 71 /), 2)} %, méthode de Gupta ${f(worst(E.rows1, /^Cas 72 /), 2)} %, cumul quadratique des modes ${f(worst(E.rows1, /^Cas 73 /), 2)} %. C’est la première comparaison de la méthode de Gupta et du cumul quadratique : la part rigide des modes, ses fréquences f₁ et f₂ et les deux règles de cumul sont celles du logiciel de référence. Les séismes sont lus dans le fichier \`.prr\` du logiciel.`,
     `5. **Modes retenus au-delà de la coupure.** Avec \`FR=100\`, le logiciel de référence calcule les modes jusqu’au premier au-delà de 100 Hz (${f(freq(E.L1), 1)} Hz pour le collecteur, ${f(freq(E.L2), 1)} Hz pour la ligne des réductions) et le garde dans le cumul. L’application s’arrête à la coupure et compte le reste en masse manquante. Rejouée avec une coupure juste au-dessus du dernier mode, elle retrouve le listing ; à 100 Hz, l’écart atteignait 0,2 % sur le collecteur et 10 % sur la réaction axiale de l’ancrage PF6 de la ligne (388 N dans l’application contre 351 N). Pour la méthode de Gupta, la comparaison garde 100 Hz : l’application déduit f₂ de sa coupure, et le jeu de données donne f₂ calculé avec 100 Hz. Choix à faire : QUESTIONS § 1 bis.`,
-    `6. **Réductions : efforts et moments.** Ligne seule (second passage) : réactions à ${f(worst(E.rows2, /^Cas 1 /), 2)} % en poids, ${f(worst(E.rows2, /^Cas 2 /), 2)} % en dilatation, ${f(Math.max(worst(E.rows2, /^Cas 7[012] /)), 1)} % au plus en séisme. L’écart restant vient de la modélisation du cône (six tronçons de section variable dans l’application). Le module de flexion pris à chaque extrémité est celui de la section qui s’y raccorde, des deux côtés.`,
+    `6. **Réductions : efforts et moments.** Ligne seule (second passage) : réactions à ${f(worst(E.rows2, /^Cas 1 /), 2)} % en poids, ${f(worst(E.rows2, /^Cas 2 /), 2)} % en dilatation, ${f(worst(E.rows2, /^Cas 7[0-3] /), 1)} % au plus en séisme. L’écart restant vient de la modélisation du cône (six tronçons de section variable dans l’application). Le module de flexion pris à chaque extrémité est celui de la section qui s’y raccorde, des deux côtés.`,
     '7. **Réductions : indices de contrainte (RCC-M, figure C 3680.1).** Le tableau du § 4 les donne extrémité par extrémité. Quatre règles du logiciel de référence apparaissent :',
     '   - **angle non donné** (`AN` absent) : angle pris à 60°, d’où i = 2,0 sur le corps (R2, R3, R5). L’application déduit l’angle des diamètres et de la longueur (10,9° pour R2) et trouve i = 1,0 sur le corps ;',
     '   - **soudure d’extrémité** (`EW`) : déclarée pour l’extrémité de sortie seulement. À l’entrée, sans soudure déclarée (avertissement 377 du listing), le logiciel garde l’indice du corps (1,0 pour R1, 1,199 pour R4) et 1,0 sur le tube amont. L’application met une soudure aux deux extrémités ;',
@@ -749,7 +733,7 @@ function essaisSheet() {
     '# Cas « NL-ESSAIS » — comparaison avec le logiciel de référence', '',
     `Fiche produite par \`comparaison-listings.mjs\` à partir des deux listings du jeu de données \`nl-essais.fre\`, exécuté en deux passages : le collecteur (${Object.keys(E.L1.points).length} points, ${E.rows1.length} valeurs comparées), puis la ligne des réductions seule (${Object.keys(E.L2.points).length} points, ${E.rows2.length} valeurs). Les deux structures, sans lien entre elles dans le jeu de données, arrêtaient le logiciel en un seul passage.`, '',
     ...INTRO, '',
-    '- Les deux calculs de l’application reprennent les cartes d’analyse du jeu de données : poids réparti, modes au module à chaud, amortissement N-411-1 pour le cas 70, méthode de Gupta pour le cas 72, coupure juste au-dessus du dernier mode du listing (point 5).', '',
+    '- Les deux calculs de l’application reprennent les cartes d’analyse du jeu de données : poids réparti, modes au module à chaud, amortissement N-411-1 pour le cas 70, méthode de Gupta pour le cas 72, cumul quadratique pour le cas 73, coupure juste au-dessus du dernier mode du listing (point 5).', '',
     '## 1. Ce que montre la comparaison', '', ...notes, '',
     '## 2. Synthèse, collecteur', '', ...summaryTable(E.rows1), '',
     '## 3. Synthèse, ligne des réductions', '', ...summaryTable(E.rows2), '',
@@ -760,9 +744,9 @@ function essaisSheet() {
     '| Té | Longueur | Ø collecteur | Listing | Toute la longueur | Hors du collecteur |', '|---|---:|---:|---:|---:|---:|',
     ...B.map((b) => `| ${b.point} | ${f(b.length * 1000, 0)} mm | ${f(b.runOd, 1)} mm | ${f(b.listing, 0)} N | ${f(b.full, 0)} N | ${f(b.outside, 0)} N |`), '',
     '## 6. Efforts sismiques dans les supports, collecteur', '',
-    ...detailTable(E.rows1, (r) => /^Cas 7[012] /.test(r.group) && r.kind === 'support'), '',
+    ...detailTable(E.rows1, (r) => /^Cas 7[0-3] /.test(r.group) && r.kind === 'support'), '',
     '## 7. Efforts sismiques dans les supports, ligne des réductions', '',
-    ...detailTable(E.rows2, (r) => /^Cas 7[012] /.test(r.group) && r.kind === 'support'), '',
+    ...detailTable(E.rows2, (r) => /^Cas 7[0-3] /.test(r.group) && r.kind === 'support'), '',
     '## 8. Fréquences propres (module à chaud), collecteur', '',
     ...detailTable(E.rows1, (r) => r.kind === 'fréquence'), '',
     '## 9. Fréquences propres (module à chaud), ligne des réductions', '',

@@ -211,15 +211,16 @@ test('supports non linéaires : listings complets (comparaison-listings.mjs), co
   assert.ok(within(P.rows, (r) => !dynamic(r) && /point 80$/.test(r.label), 'piquage, point 80') >= 30);
 });
 
-test('cas « NL-ESSAIS » (comparaison-listings.mjs) : module à chaud, trois cumuls sismiques, réductions, poids des dérivations', async () => {
+test('cas « NL-ESSAIS » (comparaison-listings.mjs) : module à chaud, quatre cumuls sismiques, réductions, poids des dérivations', async () => {
   const { compareEssais, branchWeights, summary } = await import('../docs/validation/comparaison-listings.mjs');
   const E = compareEssais();
   const worst = (rows, re, kind, k = 'conc') => Math.max(...summary(rows).filter((s) => re.test(s.group) && s.kind === kind).map((s) => s[k].rel));
   // modes au module à chaud (FREQ RF=2 / option « à chaud ») : 37 fréquences
   assert.equal(E.rows1.filter((r) => r.kind === 'fréquence').length, 37);
   assert.ok(worst(E.rows1, /^Fréquences/, 'fréquence') < 0.001);
-  // amortissement N-411-1, 5 % constant, méthode de Gupta : réactions et déplacements sismiques
-  for (const ca of ['70', '71', '72']) {
+  // amortissement N-411-1, 5 % constant, méthode de Gupta, cumul quadratique : réactions, moments et déplacements
+  for (const ca of ['70', '71', '72', '73']) {
+    assert.ok(worst(E.rows1, new RegExp(`^Cas ${ca} `), 'moment') < 0.001, `collecteur, cas ${ca}`);
     assert.ok(worst(E.rows1, new RegExp(`^Cas ${ca} `), 'support') < 0.001, `collecteur, cas ${ca}`);
     assert.ok(worst(E.rows1, new RegExp(`^Cas ${ca} `), 'déplacement') < 0.001, `collecteur, cas ${ca}`);
     assert.ok(worst(E.rows2, new RegExp(`^Cas ${ca} `), 'support') < 0.01, `ligne des réductions, cas ${ca}`);
