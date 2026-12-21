@@ -2,7 +2,7 @@
 // fonction qui construit un modèle complet (même format qu'un fichier .json).
 
 import { emptyModel, ensureIds, exampleModel } from './model.js';
-import { nureg1677p1, nureg1677p2, nureg1677p5, bm3, sdll14, b313AppendixS } from './examples-validation.js';
+import { nureg1677p1, nureg1677p2, nureg1677p3, nureg1677p5, nureg1677p7, bm3, sdll14, b313AppendixS } from './examples-validation.js';
 import { t, decimals } from '../i18n.js';
 
 // Spectres du cas de comparaison PIPESTRESS (accélérations en g, ξ = 5 %)
@@ -385,7 +385,9 @@ export const EXAMPLES = [
   { id: 'hovgaard', title: 'Validation – problème de Hovgaard (SSLL101, SDLX02)', description: 'Cas test Code_Aster SSLL101 (Kellogg 1956) : tuyauterie non plane à deux coudes, encastrée aux extrémités ; poids, dilatation et forces nodales (SSLL101), analyse modale et réponse spectrale (SDLX02) comparées aux valeurs de référence.', build: hovgaard },
   { id: 'nureg1677-1', title: 'Validation – Hovgaard à masses concentrées (NUREG/CR-1677, problème 1)', description: 'Benchmark NRC : tube sans masse, neuf masses ponctuelles, spectre tabulé en période, cinq modes en SRSS sans masse manquante ; fréquences, déplacements et réactions comparés au rapport.', build: nureg1677p1 },
   { id: 'nureg1677-2', title: 'Validation – structure à quatre pieds (NUREG/CR-1677, problème 2)', description: 'Benchmark NRC : cadre rectangulaire sur quatre pieds encastrés, tube sans masse, quatorze masses ponctuelles, cinq modes en SRSS sans masse manquante ; double symétrie et modes voisins ; fréquences et déplacements comparés au rapport.', build: nureg1677p2 },
+  { id: 'nureg1677-3', title: 'Validation – ligne à piquage et appui incliné (NUREG/CR-1677, problème 3)', description: 'Benchmark NRC : problème 1 prolongé par un piquage, coudes raidis par la pression, ressorts, appuis raides dont un incliné, extrémité rotulée ; dix modes en SRSS ; fréquences, déplacements et réactions comparés au rapport.', build: nureg1677p3 },
   { id: 'nureg1677-5', title: 'Validation – ligne à deux robinets (NUREG/CR-1677, problème 5)', description: 'Benchmark NRC tiré d’une ligne réelle : tube de 14 in puis de 12,75 in épais, dix coudes, deux robinets en tubes épais à module triplé, cinq appuis élastiques, quatorze masses ponctuelles ; onze modes en SRSS ; fréquences et déplacements comparés au rapport.', build: nureg1677p5 },
+  { id: 'nureg1677-7', title: 'Validation – réseau à cinq ancrages (NUREG/CR-1677, problème 7)', description: 'Benchmark NRC tiré d’une installation réelle : tubes de 4 et 3 in, treize coudes, huit vannes, cinq ancrages, vingt-trois masses ponctuelles, spectres horizontal et vertical différents ; vingt-deux modes ; fréquences et déplacements comparés au rapport.', build: nureg1677p7 },
   { id: 'bm3', title: 'Validation – ligne BM3 (NUREG/CR-6645)', description: 'Benchmark NRC : ligne à trois diamètres, dix coudes, trois ancrages et sept appuis élastiques ; spectre à 1 % suivant X, 14 modes en SRSS avec masse manquante ; fréquences et réactions comparées.', build: bm3 },
   { id: 'b313-s2', title: 'Validation – ASME B31.3, annexe S, exemple 2 (appui qui décolle)', description: 'Exemple du code ASME B31.3-2012 : ligne DN400 symétrique dont l’appui central décolle à 288 °C. Solveur non linéaire ; S_L est vérifiée aussi appui retiré, où elle dépasse S_h au nœud 20 (tableau S302.6.3.1). Réactions et contraintes comparées au code.', build: () => b313AppendixS({ example: 2 }) },
   { id: 'sdll14', title: 'Validation – modes d’un coude mince (SDLL14, guide VPCS)', description: 'Coude à 90° de rayon 1 m prolongé par deux bras de 2 m, encastré aux extrémités, appuyé aux raccords : quatre premières fréquences propres (AFNOR, PIPESTRESS, Code_Aster).', build: sdll14 },

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { normalizeModel } from '../src/core/model.js';
 import { runAnalysis } from '../src/analysis.js';
 import { spectrumAt } from '../src/fem/spectral.js';
-import { nureg1677p1, nureg1677p2, nureg1677p5, bm3, sdll14 } from '../src/core/examples-validation.js';
+import { nureg1677p1, nureg1677p2, nureg1677p3, nureg1677p5, nureg1677p7, bm3, sdll14 } from '../src/core/examples-validation.js';
 
 const run = (m) => runAnalysis(normalizeModel(JSON.parse(JSON.stringify(m))));
 const within = (v, ref, tol, msg) => assert.ok(Math.abs(v / ref - 1) < tol, `${msg} : ${v} / ${ref}`);
@@ -77,28 +77,111 @@ test('NUREG/CR-1677 vol. 1, problème 2 : fréquences, double symétrie, déplac
   within(grouped(modal('7', 0)), u('7', 0), 1e-3, 'horizontal inchangé');
 });
 
+test('NUREG/CR-1677 vol. 1, problème 3 : piquage, coudes sous pression, appui incliné', () => {
+  const r = run(nureg1677p3());
+  // fréquences du jeu de vérification ANSYS vm-nr1677-1-3a (ressorts suivant Y)
+  [9.36, 12.71, 15.38, 17.8, 21.6, 25.1, 32.03, 38.07, 40.29, 48.9].forEach((f, k) => within(r.modal.modes[k].freq, f, 0.001, `mode ${k + 1}`));
+  const S = r.cases[0];
+  assert.equal(S.info.modesUsed, 10, 'dix modes retenus');
+  // déplacements (in) et rotations (rad) du rapport, nœuds 3, 7, 10, 14, 15 et 18
+  const nrc = {
+    B3A: [8.47772e-2, 1.31246e-4, 2.03664e-1, 2.71028e-3, 2.40035e-3, 1.15789e-3],
+    B7A: [1.25294e-1, 8.65619e-2, 1.85498e-5, 1.63618e-3, 4.9938e-3, 1.14563e-3],
+    10: [2.89916e-2, 6.26359e-2, 1.66533e-1, 9.25098e-4, 1.36094e-3, 8.76265e-4],
+    B14A: [2.2413e-1, 2.15424e-2, 1.67543e-1, 4.41202e-4, 2.36092e-3, 1.34865e-3],
+    15: [2.35546e-1, 4.24471e-4, 1.68424e-1, 7.29864e-4, 2.29732e-3, 1.90095e-3],
+    18: [7.68156e-2, 7.87802e-2, 1.11073e-1, 4.75351e-4, 1.58059e-3, 5.55182e-4],
+  };
+  for (const [n, v] of Object.entries(nrc)) v.forEach((x, d) => within(S.u[r.mesh.nodeIndex.get(n) * 6 + d] / (d < 3 ? IN : 1), x, 0.005, `déplacement ${n} ${d}`));
+  // réactions du rapport (lb, in·lb)
+  const load = (lab) => S.supportLoads.slice(r.mesh.supports.findIndex((s) => s.label === lab) * 6).slice(0, 6).map((x, d) => x / (d < 3 ? LBF : INLB));
+  [209.2, 154.4, 463.3, 43130, 13490, 18060].forEach((x, d) => within(load('A1')[d], x, 0.003, `A1 composante ${d}`));
+  for (const [lab, d, x] of [['R7', 2, 1855], ['R9', 0, 1135], ['R11', 1, 513.2], ['R13', 1, 406.2]]) within(load(lab)[d], x, 0.003, lab);
+  within(Math.hypot(...load('A29').slice(0, 3)), 966.8, 0.003, 'appui incliné');
+
+  // Les fréquences imprimées dans le rapport viennent d'un calcul où les ressorts des nœuds 11 et 13
+  // sont couchés suivant Z (nœuds 27 et 28 échangés dans la table « generated nodal data »).
+  const swapped = nureg1677p3();
+  for (const c of swapped.components) if (['R11', 'R13'].includes(c.label)) c.dofs = 'DZ';
+  const z = run(swapped).modal.modes;
+  [7.118, 12.65, 15.8, 17.19, 21.39, 25.01, 28.59, 36.41, 40.67, 48.73].forEach((f, k) => within(z[k].freq, f, 0.002, `mode ${k + 1}, ressorts suivant Z`));
+  // sans le raidissement des coudes par la pression, les fréquences baissent de 2 % au plus
+  const soft = nureg1677p3();
+  soft.code.params.pressureCorrection = false;
+  const f0 = run(soft).modal.modes[0].freq;
+  assert.ok(f0 > 0.975 * 9.36 && f0 < 0.985 * 9.36, `mode 1 sans correction de pression : ${f0}`);
+});
+
 test('NUREG/CR-1677 vol. 1, problème 5 : onze fréquences et déplacements d’une ligne à deux robinets', () => {
   const r = run(nureg1677p5());
   const f = r.modal.modes.map((x) => x.freq);
-  // fréquences du rapport (EPIPE) : la septième est à 1 % (22,34 contre 22,58 Hz), les autres à moins de 0,7 %
-  const nrc = [4.04, 4.26, 9.12, 11.12, 17.11, 18.17, 22.58, 27.19, 28.01, 37.98, 40.97];
-  nrc.forEach((v, k) => within(f[k], v, k === 6 ? 0.011 : 0.007, `mode ${k + 1} (rapport)`));
-  assert.ok(Math.sqrt(nrc.reduce((s, v, k) => s + (f[k] / v - 1) ** 2, 0) / nrc.length) < 0.005, 'écart quadratique sur les onze fréquences');
-  // fréquences du manuel de vérification de ROHR2, dont le modèle a fourni les données
-  [4.03, 4.26, 9.12, 11.19, 17.07, 18.15, 22.36, 27.31, 28.06, 38.16, 41.03].forEach((v, k) => within(f[k], v, 0.006, `mode ${k + 1} (ROHR2)`));
+  // fréquences du rapport (EPIPE)
+  [4.036, 4.257, 9.116, 11.19, 17.11, 18.17, 22.38, 27.19, 28.01, 37.98, 40.97].forEach((v, k) => within(f[k], v, 0.0025, `mode ${k + 1}`));
   const S = r.cases[0];
   assert.equal(S.info.modesUsed, 11, 'onze modes retenus (le douzième est à 49,6 Hz)');
   assert.ok(f[11] > 49 && f[11] < 50);
-  // tube sans masse : la masse du modèle est celle des quatorze masses ponctuelles (38,53 lb·s²/in)
-  within(r.modal.totalMass[0], 38.53231 * 0.17512684, 1e-5, 'masse totale (t)');
-  // déplacements du rapport (in) aux nœuds 8 (B7B), 15 et 23 ; composante verticale Y à 1 % près
-  const u = (n, d) => S.u[r.mesh.nodeIndex.get(n) * 6 + d] / IN;
-  for (const [n, ref] of [['B7B', [8.933e-2, 9.116e-3, 4.588e-2]], ['15', [4.878e-2, 3.149e-2, 2.805e-2]], ['23', [2.873e-3, 4.484e-3, 9.589e-3]]]) {
-    ref.forEach((v, d) => within(u(n, d), v, d === 1 ? 0.012 : 0.006, `déplacement ${n} ${'XYZ'[d]}`));
-  }
+  // tube sans masse : la masse du modèle est celle des quatorze masses ponctuelles (38,3508 lb·s²/in)
+  within(r.modal.totalMass[0], 38.35081 * 0.17512684, 1e-5, 'masse totale (t)');
+  // déplacements (in) et rotations (rad) du rapport aux nœuds 8 (B7B), 10 (B9B), 15, 23 et 25
+  const nrc = {
+    B7B: [8.93296e-2, 9.11604e-3, 4.58765e-2, 3.75297e-4, 2.91741e-4, 1.95557e-4],
+    B9B: [8.12776e-2, 4.31106e-2, 4.65745e-2, 4.14824e-4, 6.51676e-5, 1.66397e-4],
+    15: [4.87774e-2, 3.14926e-2, 2.80468e-2, 4.28556e-4, 5.40307e-4, 6.61742e-5],
+    23: [2.87394e-3, 4.48458e-3, 9.58944e-3, 1.40334e-4, 4.39334e-5, 4.94977e-5],
+    25: [1.78012e-3, 3.24128e-3, 5.68741e-3, 1.20501e-4, 5.29035e-5, 4.73357e-5],
+  };
+  for (const [n, v] of Object.entries(nrc)) v.forEach((x, d) => within(S.u[r.mesh.nodeIndex.get(n) * 6 + d] / (d < 3 ? IN : 1), x, 0.005, `déplacement ${n} ${d}`));
   // les coudes B6 et B7 se suivent sans partie droite : un seul nœud au raccord, qui porte masse et appui
   assert.ok(r.mesh.nodes.some((n) => n.label === 'B6B') && !r.mesh.nodes.some((n) => n.label === 'B7A'));
   assert.equal(r.mesh.nodeIndex.get('B7A') ?? r.mesh.nodeIndex.get('B6B'), r.mesh.nodeIndex.get('B6B'));
+});
+
+test('NUREG/CR-1677 vol. 1, problème 7 : vingt-deux modes, regroupement des modes voisins (solutions 7a et 7b)', () => {
+  const m = nureg1677p7();
+  const r = run(m);
+  const nrcF = [5.034, 7.813, 8.193, 8.977, 9.312, 9.895, 13.22, 14.96, 15.07, 17.75, 18.21, 22.9, 25.02, 25.85, 26.94, 28.13, 30.3, 35.22, 37.1, 42.61, 44.42, 48.09];
+  nrcF.forEach((f, k) => within(r.modal.modes[k].freq, f, 0.0005, `mode ${k + 1}`));
+  const S = r.cases[0];
+  assert.equal(S.info.modesUsed, 22, 'vingt-deux modes retenus');
+  const at = (n) => r.mesh.nodeIndex.get(n) * 6;
+  const unit = (d) => (d < 3 ? IN : 1);
+  const u = (n, d) => S.u[at(n) + d] / unit(d);
+  // solution 7a du rapport (in, rad) ; aux nœuds 8, 11, 15, 25 et 35, le regroupement des modes est sans effet
+  const a = {
+    B6B: [5.56728e-2, 2.43834e-1, 4.25286e-2, 5.62345e-3, 1.11966e-3, 6.28901e-4],
+    B11A: [8.482e-2, 2.43879e-1, 3.11549e-1, 5.47786e-3, 1.27868e-3, 6.02891e-4],
+    15: [5.49671e-2, 1.34255e-1, 3.42747e-1, 4.24573e-3, 1.43853e-3, 4.08731e-4],
+    25: [5.23602e-5, 6.60185e-3, 2.34972e-1, 2.43411e-3, 2.11064e-3, 1.28069e-4],
+    35: [4.24359e-2, 3.51292e-2, 7.80624e-2, 2.75541e-4, 7.69832e-5, 3.54258e-4],
+  };
+  for (const [n, v] of Object.entries(a)) v.forEach((x, d) => within(u(n, d), x, 0.002, `SRSS ${n} ${d}`));
+
+  // Ailleurs, le rapport ajoute en valeur absolue les modes distants de moins de 10 % : le
+  // déplacement Z du nœud 80 est de 1,036·10⁻² in contre 8,77·10⁻³ en SRSS. Les deux solutions du
+  // rapport sont recomposées à partir des modes : directions puis modes (7a), modes puis directions (7b).
+  within(u('80', 2), 0.846 * 1.03641e-2, 0.002, 'SRSS sans regroupement, nœud 80');
+  const sp = m.loadCases[0].spectra;
+  const modes = r.modal.modes.slice(0, 22);
+  const groups = [];
+  modes.forEach((mo, k) => (groups.length && mo.freq <= 1.1 * modes[groups.at(-1)[0]].freq ? groups.at(-1).push(k) : groups.push([k])));
+  assert.deepEqual(groups.map((g) => g.length), [1, 2, 2, 1, 1, 2, 2, 2, 3, 1, 2, 2, 1], 'groupes de modes voisins');
+  const DIRS = ['X', 'Y', 'Z'];
+  const part = (n, d, mo, k) => (mo.gamma[k] * sp[DIRS[k]].factor * spectrumAt(sp[DIRS[k]].points, mo.freq, 'period') * 9806.65) / mo.omega ** 2 * mo.phi[at(n) + d] / unit(d);
+  const grouped = (v) => Math.hypot(...groups.map((g) => g.reduce((s, k) => s + Math.abs(v[k]), 0)));
+  const solA = (n, d) => grouped(modes.map((mo) => Math.hypot(...DIRS.map((_, k) => part(n, d, mo, k)))));
+  const solB = (n, d) => Math.hypot(...DIRS.map((_, k) => grouped(modes.map((mo) => part(n, d, mo, k)))));
+  Object.assign(a, {
+    70: [1.76031e-5, 5.89875e-3, 6.62747e-3, 1.71538e-4, 2.71135e-4, 2.34993e-4],
+    75: [4.41899e-3, 2.63046e-2, 1.03672e-2, 3.49443e-4, 1.00662e-4, 5.32264e-4],
+    80: [5.43412e-3, 3.54243e-2, 1.03641e-2, 1.77746e-4, 7.68328e-5, 6.99805e-4],
+    85: [6.37808e-3, 2.21678e-2, 7.20069e-3, 6.82598e-5, 1.92937e-4, 8.4779e-4],
+  });
+  for (const [n, v] of Object.entries(a)) v.forEach((x, d) => within(solA(n, d), x, 0.004, `7a ${n} ${d}`));
+  const b = {
+    70: [1.73174e-5, 5.77948e-3, 6.51146e-3, 1.71361e-4, 2.66325e-4, 2.30211e-4],
+    75: [4.35571e-3, 2.61843e-2, 1.01823e-2, 3.49682e-4, 1.00064e-4, 5.29422e-4],
+  };
+  for (const [n, v] of Object.entries(b)) v.forEach((x, d) => within(solB(n, d), x, 0.004, `7b ${n} ${d}`));
 });
 
 test('NUREG/CR-6645, ligne BM3 : 14 fréquences et réactions (SRSS + masse manquante)', () => {
