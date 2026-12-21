@@ -44,7 +44,11 @@ Projet.
 Le sommet d'intersection des tangentes est remplacé par un arc de rayon R,
 discrétisé en cordes (au plus 10° par élément par défaut, nombre pair pour disposer d'un
 nœud milieu). Les nœuds créés sont nommés `<sommet>A`, `<sommet>M`,
-`<sommet>B`. La flexibilité de l'ovalisation de la section (von Kármán, 1911 ;
+`<sommet>B`. Un tube peut partir de l'un de ces points (`55B`) : il est placé
+d'après la position réelle du point sur l'arc. Si un repère saisi est aussi celui
+d'un point créé par l'application (coude, tronçon rigide d'un té) mais à une
+autre position, à 1 mm près, le modèle est refusé avec un message
+(`tests/bend-points.test.mjs`). La flexibilité de l'ovalisation de la section (von Kármán, 1911 ;
 Rodabaugh & George, 1957 [3]) est représentée par le **facteur de flexibilité**
 k appliqué sur l'inertie de flexion (I/k), dans et hors du plan :
 
