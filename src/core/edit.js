@@ -1,6 +1,7 @@
 // Opérations d'édition du modèle indépendantes de l'interface (testables).
 
 import { newId } from './model.js';
+import { tee } from '../components/tee.js';
 import { t } from '../i18n.js';
 
 /** Repères de nœuds déjà utilisés par le modèle. */
@@ -130,4 +131,18 @@ export function defaultReducerEnd(model, p) {
   const n2 = String(p.n2);
   const next = model.components.find((c) => c !== p && (c.type === 'pipe' || c.type === 'valve') && (String(c.n1) === n2 || String(c.n2) === n2) && c.section !== p.section);
   return next?.section ?? model.sections.find((s) => s.id !== p.section)?.id ?? p.section;
+}
+
+/**
+ * Crée un té du type donné à chacun des nœuds (jonctions sans té déclaré), sauf là où il y en a déjà un.
+ * @returns nombre de tés créés
+ */
+export function addTees(model, nodes, teeType = 'welding') {
+  let n = 0;
+  for (const node of nodes) {
+    if (model.components.some((c) => c.type === 'tee' && String(c.node).trim() === node)) continue;
+    model.components.push({ ...tee.create(model, { node }), teeType, id: newId(model) });
+    n++;
+  }
+  return n;
 }

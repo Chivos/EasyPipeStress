@@ -131,6 +131,12 @@ button, .button {
 button:hover, .button:hover { border-color: var(--accent); }
 button.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
 button.ghost, .button.ghost { background: transparent; }
+/* calcul en cours : la flèche des boutons de calcul devient une roue (rotation gérée hors de la page, donc fluide pendant le calcul) */
+.run-icon { display: inline-block; width: 1em; height: 1em; line-height: 1em; text-align: center; box-sizing: border-box; }
+.calculating .run-button { cursor: progress; }
+.calculating .run-icon { font-size: 0; width: 13px; height: 13px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; will-change: transform; animation: run-spin 0.8s linear infinite; }
+@keyframes run-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .calculating .run-icon { animation-duration: 4s; } }
 button.small { padding: 3px 8px; font-size: 12px; }
 button.icon { padding: 2px 6px; border-color: transparent; background: transparent; }
 button.danger { color: var(--danger); }
@@ -227,6 +233,7 @@ button.info:hover, button.info.on { color: var(--accent); border-color: var(--ac
 .alert { border-radius: 6px; padding: 6px 10px; margin-top: 8px; font-size: 12px; }
 .alert.error { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
 .alert.warn { background: color-mix(in srgb, var(--warn) 12%, transparent); color: var(--warn); }
+.alert p { margin: 4px 0; }
 .alert pre { white-space: pre-wrap; margin: 4px 0 0; font: inherit; }
 .alert ul, ul.notes { margin: 4px 0 0; padding-left: 18px; }
 ul.notes { color: var(--muted); font-size: 12px; }

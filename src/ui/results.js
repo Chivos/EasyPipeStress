@@ -3,6 +3,7 @@
 
 import { eqName, coveredText } from '../codes/common.js';
 import { h } from './dom.js';
+import { missingTees } from './junctions.js';
 import { fmt } from '../core/units.js';
 import { combineSigned } from '../analysis.js';
 import { SUPPORT_KINDS } from '../components/support.js';
@@ -240,11 +241,12 @@ export function renderResultsPanel(app) {
       'section',
       { class: 'card' },
       h('h3', {}, t('Calcul')),
-      h('button', { class: 'primary wide', onclick: () => app.run() }, r ? t('Relancer le calcul') : t('Lancer le calcul')),
+      h('button', { class: 'primary wide run-button', disabled: st.busy, onclick: () => app.run() }, h('span', { class: 'run-icon', 'aria-hidden': 'true' }, '▶'), r ? t('Relancer le calcul') : t('Lancer le calcul')),
       st.runError ? h('div', { class: 'alert error' }, h('b', {}, t('Calcul impossible')), h('pre', {}, st.runError)) : null,
       r ? h('p', { class: 'muted' }, t('{nodes} nœuds, {elems} éléments, {dof} DDL — {ms} ms', { nodes: r.mesh.nodes.length, elems: r.mesh.elements.length, dof: r.sys.n, ms: r.elapsed })) : h('p', { class: 'muted' }, t('Aucun résultat : modifiez le modèle puis lancez le calcul.')),
       r && timingText(r) ? h('p', { class: 'muted' }, timingText(r)) : null,
       r?.warnings?.length ? h('div', { class: 'alert warn' }, h('ul', {}, r.warnings.map((w) => h('li', {}, w)))) : null,
+      r ? missingTees(app) : null,
     ),
   );
   if (!r) return h('div', {}, out);
