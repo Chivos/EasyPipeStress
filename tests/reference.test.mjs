@@ -210,3 +210,37 @@ test('supports non linéaires : listings complets (comparaison-listings.mjs), co
   assert.ok(within(P.rows, (r) => !dynamic(r), 'NL-COLLECTEUR-PIQUAGE') > 3300);
   assert.ok(within(P.rows, (r) => !dynamic(r) && /point 80$/.test(r.label), 'piquage, point 80') >= 30);
 });
+
+test('cas « NL-ESSAIS » (comparaison-listings.mjs) : module à chaud, quatre cumuls sismiques, réductions, poids des dérivations', async () => {
+  const { compareEssais, branchWeights, summary } = await import('../docs/validation/comparaison-listings.mjs');
+  const E = compareEssais();
+  const worst = (rows, re, kind, k = 'conc') => Math.max(...summary(rows).filter((s) => re.test(s.group) && s.kind === kind).map((s) => s[k].rel));
+  // modes au module à chaud (FREQ RF=2 / option « à chaud ») : 37 fréquences
+  assert.equal(E.rows1.filter((r) => r.kind === 'fréquence').length, 37);
+  assert.ok(worst(E.rows1, /^Fréquences/, 'fréquence') < 0.001);
+  // amortissement N-411-1, 5 % constant, méthode de Gupta, cumul quadratique : réactions, moments et déplacements
+  for (const ca of ['70', '71', '72', '73']) {
+    assert.ok(worst(E.rows1, new RegExp(`^Cas ${ca} `), 'moment') < 0.001, `collecteur, cas ${ca}`);
+    assert.ok(worst(E.rows1, new RegExp(`^Cas ${ca} `), 'support') < 0.001, `collecteur, cas ${ca}`);
+    assert.ok(worst(E.rows1, new RegExp(`^Cas ${ca} `), 'déplacement') < 0.001, `collecteur, cas ${ca}`);
+    assert.ok(worst(E.rows2, new RegExp(`^Cas ${ca} `), 'support') < 0.01, `ligne des réductions, cas ${ca}`);
+  }
+  // dilatation : même discrétisation ; ligne des réductions : modélisation du cône
+  assert.ok(worst(E.rows1, /^Cas 2 /, 'support') < 0.001);
+  assert.ok(worst(E.rows2, /^Cas [12] /, 'support') < 0.01);
+  // poids réparti (BL=3) : la dérivation d'un té n'est comptée qu'à partir de la paroi du collecteur
+  for (const b of branchWeights(E.L1)) {
+    assert.ok(Math.abs(b.listing - b.outside) < 2, `té ${b.point} : ${b.listing} / ${b.outside}`);
+    assert.ok(b.full - b.listing > 15, `té ${b.point}`);
+  }
+  assert.ok(worst(E.rows1, /^Cas 1 /, 'support', 'app') < 0.015);
+  // indices des réductions : règles relevées dans le listing (QUESTIONS § 7 bis)
+  const R = Object.fromEntries(E.reducers.map((r) => [r.id, r]));
+  assert.deepEqual(R.R1.ref, { before: 1, start: 1, end: 1.8, after: 1.8 }); // soudure de sortie seulement
+  assert.deepEqual(R.R2.ref, { before: 1, start: 2, end: 2, after: 1 }); // angle absent : 60° ; défaut déclaré : 1,0
+  assert.deepEqual(R.R3.ref, { before: 1, start: 2, end: 2, after: 1 });
+  assert.deepEqual(R.R4.ref, { before: 1, start: 1.199, end: 1.8, after: 1.8 }); // excentrique : même formule
+  assert.deepEqual(R.R5.ref, { before: 1, start: 2, end: 2, after: 1 });
+  assert.equal(R.R4.app.start, 1.8);
+  assert.deepEqual(R.R3.app, { before: 1, start: 1, end: 1, after: 1 });
+});

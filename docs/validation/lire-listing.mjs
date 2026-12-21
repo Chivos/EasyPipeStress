@@ -85,7 +85,7 @@ function model(pri) {
       if (name === 'COORDINATE') points[pt] = [v[0], v[1], v[2]];
       else if (name === 'ANCHOR' || name === 'JUNCTION') {
         if (points[pt]) pos = points[pt];
-      } else if (name === 'TANGENT' || name === 'VALVE' || name === 'BRANCH' || name === 'RIGID') {
+      } else if (['TANGENT', 'VALVE', 'BRANCH', 'RIGID', 'CON.REDUCE', 'ECC.REDUCE'].includes(name)) {
         const from = Object.keys(points).find((k) => points[k] === pos);
         points[pt] = move([v[0], v[1], v[2]]);
         elements.push({ type: name, from, to: pt, d: [v[0], v[1], v[2]] });

@@ -6,7 +6,8 @@ par l'application, pour valider le solveur non linéaire (§ 7 de
 résultats dans [comparaison.md](comparaison.md) (cas « NL-APPUI-JEU », sans et
 avec frottement), [comparaison-jeux-seisme.md](comparaison-jeux-seisme.md) et
 [comparaison-collecteur.md](comparaison-collecteur.md). Le jeu groupé
-`nl-essais.fre` est prêt et reste à exécuter.
+`nl-essais.fre` a été exécuté en deux passages (collecteur, puis ligne des
+réductions seule) : résultats dans [comparaison-essais.md](comparaison-essais.md).
 
 | Fichier | Contenu |
 |---|---|
@@ -28,8 +29,8 @@ avec frottement), [comparaison-jeux-seisme.md](comparaison-jeux-seisme.md) et
 | `nl-essais.fre` | Jeu groupé, un seul passage pour cinq questions : poids réparti (`BL=3`), réponses modales imprimées (`GC=1`), modes au module à chaud (`FREQ RF=2`), même séisme combiné quatre fois (amortissement par défaut, 5 %, Gupta, cumul quadratique), ligne séparée à cinq réductions |
 | `nl-essais-valeurs-attendues.md` | Questions posées par ce jeu et valeurs de l'application |
 | `valeurs-attendues-essais.mjs` | Script qui réécrit ce jeu et cette fiche, après contrôle de l'ordre des cartes et des coordonnées : `node docs/validation/valeurs-attendues-essais.mjs` |
-| `comparaison-collecteur.md`, `comparaison-jeux-seisme.md` | Comparaison complète de ces deux cas : chaque valeur du listing face au calcul normal et au calcul dans la même discrétisation |
-| `comparaison-listings.mjs` | Script qui réécrit ces deux fiches : `node docs/validation/comparaison-listings.mjs` |
+| `comparaison-collecteur.md`, `comparaison-jeux-seisme.md`, `comparaison-essais.md` | Comparaison complète de ces trois cas : chaque valeur du listing face au calcul normal et au calcul dans la même discrétisation ; pour « NL-ESSAIS », indices des réductions et poids des dérivations en plus |
+| `comparaison-listings.mjs` | Script qui réécrit ces trois fiches : `node docs/validation/comparaison-listings.mjs` |
 | `comparaison.md` | Résultats de la comparaison : valeurs des listings du logiciel de comparaison, valeurs de l'application, écarts et leur origine |
 | `empreinte-temporel.mjs` | Empreinte exacte des résultats du solveur temporel de chaque exemple, pour vérifier qu'une modification ne change aucun résultat : `node docs/validation/empreinte-temporel.mjs [dépôt] > empreinte.txt`, puis `diff` entre deux versions |
 | `pistes-solveur-temporel.md` | Solveur temporel : cas de Code_Aster reproduits (tests automatiques), préalable et pistes de comparaison à explorer |
