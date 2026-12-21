@@ -78,7 +78,6 @@ export const EN = {
   "{n} tés créés.": "{n} tees created.",
   "Té créé au nœud {node}.": "Tee created at node {node}.",
   "Jonction de trois tubes ou plus sans té déclaré (nœud(s) {nodes}) : la majoration de contrainte du piquage n’est pas comptée. Ajouter un té (onglet Géométrie, Tés).": "Junction of three or more pipes without a declared tee (node(s) {nodes}): the stress intensification of the branch connection is not included. Add a tee (Geometry tab, Tees).",
-  "jeu {g} mm": "gap {g} mm",
   "Exporter les résultats dans un classeur Excel": "Export the results to an Excel workbook",
   "Ctrl + Entrée": "Ctrl + Enter",
   "Glisser pour redimensionner · double-clic : taille par défaut": "Drag to resize · double-click: default size",

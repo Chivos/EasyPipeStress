@@ -6,7 +6,6 @@ import { vec } from '../core/linalg.js';
 import { toLocalVector } from '../fem/beam3d.js';
 import { SUPPORT_KINDS } from '../components/support.js';
 import { pipeAxisAtNode } from '../core/frames.js';
-import { fmt } from '../core/units.js';
 import { t } from '../i18n.js';
 
 const SUPPORT_COLORS = { anchor: '#c0392b', rest: '#2471a3', guide: '#7d3c98', restguide: '#1f618d', clamp: '#2e4053', clampguide: '#34495e', axial: '#b9770e', variable: '#148f77', constant: '#d35400', snubber: '#d32f2f', custom: '#566573' };
@@ -370,8 +369,6 @@ export class Viewer {
     const live = sc.timeline?.contacts ?? [];
     const activeOf = (k, d) => live.find((c) => c.support === k && (d ? Math.abs(vec.dot(c.dir, d)) > 0.999 : c.kind === 'stop'));
     const forceLabels = [];
-    // jeu réel, écrit le long du retrait amplifié (sinon il se lit comme un très grand jeu)
-    const gapLabels = [];
     const kN = (f) => (f >= 9950 ? `${(f / 1000).toFixed(0)} kN` : f >= 995 ? `${(f / 1000).toFixed(1)} kN` : `${f.toFixed(0)} N`);
     // plaque d'une butée à contact (appui simple, jeu) : petit rectangle perpendiculaire à la direction bloquée
     const plate = (c, center, d, axis, od, color) => {
@@ -524,14 +521,6 @@ export class Viewer {
           return real || !(g > small) ? b : b * Math.min(2.5, g / small);
         };
         const act = activeOf(k, d);
-        // retrait amplifié : pointillés de la paroi du tube au repos jusqu'à la butée, valeur du jeu au bout de la flèche
-        const gapLine = (sg, wall, tip, tail) => {
-          const g = sg < 0 ? sp.gapMinus : sp.gapPlus;
-          if (!real || !sp.gapped || !(g > 0) || !Number.isFinite(g)) return;
-          const [a, b] = [this.toScreen(wall), this.toScreen(tip)];
-          if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 12) return; // trop court pour être lu
-          gapLabels.push({ a, b, end: this.toScreen(tail), below: act?.side === sg, text: t('jeu {g} mm', { g: fmt(g, Number.isInteger(g) ? 0 : 1) }) });
-        };
         const stop = (sg, tail, tip) => {
           const on = act && (sp.bearing || act.side === sg);
           const col = on ? ACTIVE : color;
@@ -552,7 +541,6 @@ export class Viewer {
             const sg = side * along;
             const tip = vec.add(vec.add(p, off), vec.scale(axis, sg * (0.15 * od + back(side))));
             const tail = vec.add(tip, vec.scale(axis, sg * L));
-            gapLine(side, vec.add(vec.add(p, off), vec.scale(axis, sg * 0.15 * od)), tip, tail);
             stop(side, tail, tip);
           }
           continue;
@@ -560,35 +548,12 @@ export class Viewer {
         for (const sg of sides) {
           const tip = vec.add(p, vec.scale(d, sg * (R + back(sg))));
           const tail = vec.add(tip, vec.scale(d, sg * L));
-          gapLine(sg, vec.add(p, vec.scale(d, sg * R)), tip, tail);
           stop(sg, tail, tip);
         }
       }
     });
     prims.sort((a, b) => b.depth - a.depth);
     for (const pr of prims) pr.draw(ctx);
-    // jeux amplifiés, par-dessus le dessin
-    ctx.font = '11px system-ui, sans-serif';
-    for (const { a, b, end, below, text } of gapLabels) {
-      ctx.strokeStyle = C.muted;
-      ctx.lineWidth = 1.2;
-      ctx.setLineDash([3, 3]);
-      ctx.beginPath();
-      ctx.moveTo(a[0], a[1]);
-      ctx.lineTo(b[0], b[1]);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      const w = ctx.measureText(text).width;
-      // au bout de la flèche, côté extérieur ; sous l'effort si la butée est active
-      const [ux, uy] = [b[0] - a[0], b[1] - a[1]].map((v) => v / Math.hypot(b[0] - a[0], b[1] - a[1]));
-      const x = end[0] + 5 * ux + (w * (ux - 1)) / 2;
-      const y = end[1] + 4 + 9 * uy + (below ? 14 : 0);
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = C.bg;
-      ctx.strokeText(text, x, y);
-      ctx.fillStyle = C.text;
-      ctx.fillText(text, x, y);
-    }
     // efforts des contacts actifs, par-dessus le dessin
     ctx.font = 'bold 12px system-ui, sans-serif';
     const placed = [];
