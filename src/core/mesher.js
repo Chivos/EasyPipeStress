@@ -11,7 +11,7 @@
 //  6. composants 'point'  → masses, supports.
 
 import { components } from '../components/index.js';
-import { resolveCoordinates } from './model.js';
+import { generatedLabelError, resolveCoordinates } from './model.js';
 import { pipeSection } from './sections.js';
 import { materialAt, refTemperature } from './materials.js';
 import { densityToInternal, kgToT, AXES } from './units.js';
@@ -206,7 +206,15 @@ export function buildMesh(model, { factors = genericFactors, tolerant = false } 
   }
   const nodeMap = new Map();
   const rawNodes = [];
+  // un même repère ne peut pas désigner deux points distincts (nœud saisi « 20P » et point du té 20…)
+  const placed = new Map();
   const getNode = (label0, p, kind0) => {
+    const seen = placed.get(label0);
+    if (!seen) placed.set(label0, p);
+    else if (vec.norm(vec.sub(p, seen)) > 1) {
+      const message = generatedLabelError(label0);
+      if (!errors.includes(message)) errors.push(message);
+    }
     const label = find(label0);
     const kind = kindOf.get(label) ?? kind0;
     if (nodeMap.has(label)) return nodeMap.get(label);

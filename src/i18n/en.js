@@ -1054,6 +1054,7 @@ export const EN = {
   "Tube {id} : nœuds de départ et d'arrivée obligatoires.": "Pipe {id}: start and end nodes required.",
   "Tube {id} : nœuds de départ et d'arrivée identiques ({a}).": "Pipe {id}: identical start and end nodes ({a}).",
   "Tube {a}-{b} : longueur nulle.": "Pipe {a}-{b}: zero length.",
+  "Nœud {label} : ce repère est aussi celui d’un point créé par l’application (coude ou té), à une autre position. Corriger les longueurs des tubes, ou donner un autre repère à ce nœud.": "Node {label}: this label is also that of a point created by the application (bend or tee), at another position. Correct the pipe lengths, or give this node another label.",
   "Incohérence géométrique au nœud {to} (boucle non fermée ou coordonnée imposée contradictoire).": "Geometric inconsistency at node {to} (loop not closed or conflicting imposed coordinate).",
   "diamètre {od} mm absent du catalogue ASME B36.10M/B36.19M": "diameter {od} mm not in the ASME B36.10M/B36.19M catalogue",
   "coude {x} non défini pour le NPS {nps}": "elbow {x} not defined for NPS {nps}",

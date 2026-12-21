@@ -5,6 +5,7 @@ import { DEFAULT_MATERIALS } from './materials.js';
 import { DEFAULT_SECTIONS } from './sections.js';
 import { DEFAULT_PARAMS as RCCM_C_PARAMS } from '../codes/rccm-c.js';
 import { codes } from '../codes/index.js';
+import { bendPoints } from '../components/bend.js';
 import { t } from '../i18n.js';
 
 export const MODEL_VERSION = 1;
@@ -141,9 +142,14 @@ export function normalizeModel(raw) {
   return ensureIds(m);
 }
 
+/** Repère saisi qui désigne aussi un point créé par l'application, à une autre position. */
+export const generatedLabelError = (label) => t('Nœud {label} : ce repère est aussi celui d’un point créé par l’application (coude ou té), à une autre position. Corriger les longueurs des tubes, ou donner un autre repère à ce nœud.', { label });
+
 /**
  * Coordonnées des nœuds utilisateur, obtenues par parcours du graphe des
  * composants « ligne » (DX, DY, DZ) depuis les nœuds de coordonnées imposées.
+ * Un tube peut aussi partir d'un point créé par un coude (55A, 55M, 55B…) : il est
+ * placé d'après la position de ce point par rapport au sommet du coude.
  */
 export function resolveCoordinates(model, lineTypes = ['pipe']) {
   const errors = [];
@@ -179,7 +185,15 @@ export function resolveCoordinates(model, lineTypes = ['pipe']) {
     coords.set(String(n.node), [+n.x || 0, +n.y || 0, +n.z || 0]);
     queue.push(String(n.node));
   }
-  const visit = () => {
+  // points de coude cités par les tubes : [sommet, repère du point, décalage]
+  const bendLinks = [];
+  for (const c of model.components) {
+    if (c.type !== 'bend') continue;
+    const corner = String(c.node ?? '').trim();
+    if (!adj.has(corner)) continue;
+    for (const { label, offset } of bendPoints(model, c, lines)) if (adj.has(label)) bendLinks.push({ corner, label, offset });
+  }
+  const visitLines = () => {
     while (queue.length) {
       const a = queue.shift();
       const pa = coords.get(a);
@@ -197,6 +211,18 @@ export function resolveCoordinates(model, lineTypes = ['pipe']) {
       }
     }
   };
+  // les tubes d'abord, puis les sous-réseaux reliés aux précédents par un point de coude
+  const visit = () => {
+    visitLines();
+    for (;;) {
+      const next = bendLinks.find((l) => coords.has(l.corner) !== coords.has(l.label));
+      if (!next) return;
+      const [from, to, sign] = coords.has(next.corner) ? [next.corner, next.label, 1] : [next.label, next.corner, -1];
+      coords.set(to, coords.get(from).map((v, k) => v + sign * next.offset[k]));
+      queue.push(to);
+      visitLines();
+    }
+  };
   visit();
   // Sous-réseaux sans coordonnée imposée : premier nœud placé à l'origine.
   for (const c of lines) {
@@ -206,6 +232,10 @@ export function resolveCoordinates(model, lineTypes = ['pipe']) {
       queue.push(a);
       visit();
     }
+  }
+  for (const { corner, label, offset } of bendLinks) {
+    const [p, q] = [coords.get(corner), coords.get(label)];
+    if (p && q && Math.hypot(...p.map((v, k) => v + offset[k] - q[k])) > 1) errors.push(generatedLabelError(label));
   }
   return { coords, errors };
 }

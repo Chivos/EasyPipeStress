@@ -37,6 +37,48 @@ export function bendPipeOD(model, comp) {
   return model.sections.find((s) => s.id === pipe?.section)?.od ?? null;
 }
 
+/** Géométrie de l'arc : sommet pB, directions unitaires e1 et e2 du sommet vers les deux tubes, rayon R. */
+function arcGeometry(comp, { pB, e1, e2, theta, R, divisionAngle }) {
+  const B = String(comp.node);
+  const d1 = vec.scale(e1, -1); // direction d'arrivée au sommet
+  const d2 = e2; // direction de départ
+  const Lt = R * Math.tan(theta / 2);
+  const P1 = vec.add(pB, vec.scale(e1, Lt));
+  const P2 = vec.add(pB, vec.scale(e2, Lt));
+  const n = vec.unit(vec.sub(d2, vec.scale(d1, vec.dot(d2, d1))));
+  const C = vec.add(P1, vec.scale(n, R));
+  let nd = +comp.divisions > 0 ? Math.round(+comp.divisions) : Math.max(2, Math.ceil(theta / ((divisionAngle ?? 10) * Math.PI / 180)));
+  if (nd % 2) nd += 1; // nombre pair : un nœud au milieu de l'arc
+  const pts = [];
+  for (let k = 0; k <= nd; k++) {
+    const phi = (theta * k) / nd;
+    pts.push(vec.add(C, vec.add(vec.scale(n, -R * Math.cos(phi)), vec.scale(d1, R * Math.sin(phi)))));
+  }
+  const labels = pts.map((_, k) => (k === 0 ? `${B}A` : k === nd ? `${B}B` : k === nd / 2 ? `${B}M` : `${B}.${k}`));
+  return { Lt, P1, P2, nd, pts, labels };
+}
+
+/** Angle de déviation du coude (rad), entre l'arrivée et le départ. */
+const deviation = (e1, e2) => Math.acos(Math.max(-1, Math.min(1, vec.dot(vec.scale(e1, -1), e2))));
+
+/**
+ * Points créés par un coude, relatifs à son sommet : [{ label, offset }], d'après les seuls composants
+ * du modèle. Permet de placer un tube raccordé à l'un de ces points (55B…). Liste vide si le coude ne
+ * peut pas être tracé (le maillage en donne la raison).
+ * @param lines composants « ligne » du modèle
+ */
+export function bendPoints(model, comp, lines) {
+  const node = String(comp.node ?? '').trim();
+  const at = lines.filter((c) => String(c.n1 ?? '').trim() === node || String(c.n2 ?? '').trim() === node);
+  if (!node || at.length !== 2 || at.some((c) => c.type !== 'pipe')) return [];
+  const [e1, e2] = at.map((c) => vec.unit(vec.scale([+c.dx || 0, +c.dy || 0, +c.dz || 0], String(c.n1).trim() === node ? 1 : -1)));
+  const theta = deviation(e1, e2);
+  if (!(theta >= 1e-3 && theta <= Math.PI - 1e-3)) return [];
+  const { R } = bendRadius(comp, model.sections?.find((s) => s.id === at[0].section)?.od ?? 100);
+  const { pts, labels } = arcGeometry({ ...comp, node }, { pB: [0, 0, 0], e1, e2, theta, R, divisionAngle: model.settings?.bendDivisionAngle });
+  return labels.map((label, k) => ({ label, offset: pts[k] }));
+}
+
 export const bend = {
   id: 'bend',
   label: t('Coude'),
@@ -83,8 +125,7 @@ export const bend = {
     const e2 = vec.unit(vec.sub(ends[1].other, pB));
     const d1 = vec.scale(e1, -1); // direction d'arrivée au sommet
     const d2 = e2; // direction de départ
-    const cosT = Math.max(-1, Math.min(1, vec.dot(d1, d2)));
-    const theta = Math.acos(cosT);
+    const theta = deviation(e1, e2);
     if (theta < 1e-3) {
       ctx.warn(t('Coude au nœud {B} : tubes alignés, coude ignoré.', { B }));
       return;
@@ -97,7 +138,7 @@ export const bend = {
     const sec = ctx.section(props.section);
     const { R, warning } = bendRadius(comp, sec?.od ?? 100);
     if (warning) ctx.warn(t('Coude au nœud {B} : {warning}.', { B, warning }));
-    const Lt = R * Math.tan(theta / 2);
+    const { Lt, P1, P2, nd, pts, labels } = arcGeometry(comp, { pB, e1, e2, theta, R, divisionAngle: ctx.settings.bendDivisionAngle });
     for (const { seg, other } of ends) {
       const avail = vec.norm(vec.sub(other, pB)); // extrémité opposée déjà rognée si coude
       if (Lt > avail + 1e-6) {
@@ -105,23 +146,9 @@ export const bend = {
         return;
       }
     }
-    const P1 = vec.add(pB, vec.scale(e1, Lt));
-    const P2 = vec.add(pB, vec.scale(e2, Lt));
-    const labA = `${B}A`;
-    const labB = `${B}B`;
-    ctx.replaceEnd(ends[0].seg, B, labA, P1, Lt);
-    ctx.replaceEnd(ends[1].seg, B, labB, P2, Lt);
+    ctx.replaceEnd(ends[0].seg, B, labels[0], P1, Lt);
+    ctx.replaceEnd(ends[1].seg, B, labels[nd], P2, Lt);
 
-    const n = vec.unit(vec.sub(d2, vec.scale(d1, vec.dot(d2, d1))));
-    const C = vec.add(P1, vec.scale(n, R));
-    let nd = +comp.divisions > 0 ? Math.round(+comp.divisions) : Math.max(2, Math.ceil(theta / ((ctx.settings.bendDivisionAngle ?? 10) * Math.PI / 180)));
-    if (nd % 2) nd += 1; // nombre pair : un nœud au milieu de l'arc
-    const pts = [];
-    for (let k = 0; k <= nd; k++) {
-      const phi = (theta * k) / nd;
-      pts.push(vec.add(C, vec.add(vec.scale(n, -R * Math.cos(phi)), vec.scale(d1, R * Math.sin(phi)))));
-    }
-    const labels = pts.map((_, k) => (k === 0 ? labA : k === nd ? labB : k === nd / 2 ? `${B}M` : `${B}.${k}`));
     if (comp.t !== '' && comp.t != null && +comp.t > 0) props.tOverride = +comp.t;
     const bendInfo = { node: B, radius: R, angle: theta, normal: vec.cross(d1, d2) };
     for (let k = 0; k < nd; k++) {
