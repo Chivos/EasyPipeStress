@@ -291,7 +291,7 @@ Domaine de la figure : D_o/t_n ≤ 100 (l'application signale les points au-del�
 | Soudures bout à bout : i = 1,0 si t_n > 4,75 mm et δ/t_n ≤ 0,1 ; sinon 1,0 (affleurée) ou 1,8 (brute de soudage) | Aux extrémités des réductions seulement, au choix de l'utilisateur : 1,8 (défaut) ou 1,0, sans test sur l'épaisseur ni saisie du défaut d'alignement. PIPESTRESS applique 1,0 quand le défaut est déclaré (cas « NL-ESSAIS », QUESTIONS § 7 bis) | hypothèse (majorant par défaut) |
 | Soudure d'angle ou bride emmanchée soudée : 2,1 ; brasure : 2,1 ; soudure d'angle complète : 1,3 ; filetage ou bride filetée : 2,3 | Pas de composant « liaison » | non traité |
 | Joints à raccordement progressif ≤ 30° : 1,3 + 0,0036·D_o/T_n + 3,6·δ/T_n, 1,9 au plus | — | non traité |
-| Réductions concentriques (ANSI B 16.9 ou MSS SP 43) : k = 1, i = 0,5 + 0,01·α·(D₂/t₂)^(1/2), 2,0 au plus | Même formule, α en degrés, D₂ et t₂ au petit bout ; α déduit de la géométrie s'il n'est pas saisi (PIPESTRESS prend alors 60°, d'où 2,0 : QUESTIONS § 7 bis) | conforme |
+| Réductions concentriques (ANSI B 16.9 ou MSS SP 43) : k = 1, i = 0,5 + 0,01·α·(D₂/t₂)^(1/2), 2,0 au plus | Même formule, α en degrés, D₂ et t₂ au petit bout ; sans angle saisi, i = 2,0 avec un avertissement, comme PIPESTRESS qui prend alors 60° (QUESTIONS § 7 bis) | conforme |
 | Tuyauteries droites ou cintres plissés : k = 5, i = 2,5 | — | non traité |
 
 | Note de la figure | Application | État |

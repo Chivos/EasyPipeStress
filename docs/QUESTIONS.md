@@ -23,7 +23,7 @@ catégories, sous le même numéro.
 | Point | Sujet | Catégorie |
 |---|---|---|
 | 1 | Fréquence f_ZPA de la réponse rigide | A – à décider |
-| 1 bis | Mode retenu au-delà de la coupure | A – à décider |
+| 1 bis | Mode retenu au-delà de la coupure | B |
 | 2 | Module d'élasticité du modal et du séisme | B |
 | 3 | Mouvements sismiques différentiels d'ancrages | A – évolution |
 | 3 bis | Solveur temporel | A (points ouverts) et B (choix faits) |
@@ -34,7 +34,7 @@ catégories, sous le même numéro.
 | 5 bis | RCC-M : édition 2012, modificatif 2015 | A – en cours |
 | 6 | RCC-M : renfort des tés de fabrication | C |
 | 7 | RCC-M : réductions | C |
-| 7 bis | RCC-M : soudures bout à bout et indices des réductions | A – à décider |
+| 7 bis | Réductions : angle non saisi (B) ; soudures bout à bout (A) | A – à décider et B |
 | 8 | RCC-M : type « piquage » | C |
 | 8 bis | Piquage : minimum de la dérivation, autres codes | B |
 | 9 | ASME B31.3 : facteur f et contrainte occasionnelle | A – à décider |
@@ -45,7 +45,7 @@ catégories, sous le même numéro.
 | 12 ter | Support à ressort en butée sous séisme | B |
 | 13 | Cas de la littérature à ajouter | A – évolution |
 | 13 bis | Inertie de rotation des masses | A – à décider |
-| 13 ter | Poids de la dérivation à l'intérieur du collecteur | A – à décider |
+| 13 ter | Poids de la dérivation à l'intérieur du collecteur | B |
 | 14 | Interface en anglais | C |
 
 # A. En cours
@@ -61,23 +61,6 @@ catégories, sous le même numéro.
 - **Enjeu** : écart mesuré d'au plus 1,3 % sur l'exemple DN100. Un
   avertissement signale déjà une coupure placée dans la zone amplifiée du
   spectre.
-
-### 1 bis. Mode retenu au-delà de la coupure — à décider
-
-- **Constat** (cas « NL-ESSAIS », [validation/comparaison-essais.md](validation/comparaison-essais.md),
-  point 5) : avec une coupure de 100 Hz (carte `FREQ FR=100`), PIPESTRESS
-  calcule les modes jusqu'au premier au-delà de 100 Hz et le garde dans le
-  cumul (113,2 Hz et 115,2 Hz sur les deux passages). L'application garde les
-  modes jusqu'à la coupure et compte le reste en masse manquante.
-- **Effet** : 0,2 % sur les réactions sismiques du collecteur ; 10 % sur la
-  réaction axiale de l'ancrage PF6 de la ligne des réductions (388 N dans
-  l'application, 351 N dans PIPESTRESS : l'application est ici plus forte).
-  Rejouée avec une coupure juste au-dessus de ce mode, l'application retrouve
-  le listing à 0,03 % (collecteur) et 0,8 % (ligne).
-- **Question** : garder la règle actuelle (modes jusqu'à la coupure, reste en
-  masse manquante, comme le dit le texte des codes), ou faire comme PIPESTRESS
-  (premier mode au-delà de la coupure inclus) ? Aucun réglage n'a été changé ;
-  seule la comparaison rejoue la règle de PIPESTRESS.
 
 ### 3. Mouvements sismiques différentiels d'ancrages — évolution
 
@@ -189,7 +172,7 @@ manquantes lues :
 Le module à froid imposé pour les contraintes de dilatation est au C 3672.3 :
 la multiplication par Ec/Eh de l'application est confirmée.
 
-### 7 bis. RCC-M : soudures bout à bout et indices des réductions — à décider
+### 7 bis. RCC-M : soudures bout à bout des réductions — à décider
 
 La figure C 3680.1 donne i = 1,0 à une soudure bout à bout, même brute de
 soudage, dès que t_n > 4,75 mm et que le défaut d'alignement ne dépasse pas
@@ -205,19 +188,16 @@ Ce que fait PIPESTRESS (cas « NL-ESSAIS », cinq réductions,
 | Soudure brute, t > 4,75 mm, sans défaut d'alignement déclaré | 1,8 | 1,8 |
 | Soudure brute, défaut d'alignement déclaré ≤ 0,1·t (`MM`) | 1,0 | 1,8 (pas de saisie du défaut) |
 | Soudure à l'entrée de la réduction | seulement si déclarée ; sinon indice du corps, et 1,0 sur le tube amont | toujours, aux deux extrémités |
-| Angle du cône non donné | 60°, d'où i = 2,0 sur le corps | déduit des diamètres et de la longueur (i = 1,0 pour 10,9°) |
+| Angle du cône non donné | 60°, d'où i = 2,0 sur le corps | i = 2,0 sur le corps, avec avertissement (choix B, § 7 bis) |
 | Réduction excentrique | même formule que la concentrique | idem |
 
-Questions, sans rien changer pour l'instant :
+L'angle non donné est tranché (partie B, § 7 bis). Questions restantes, sans
+rien changer pour l'instant :
 
 1. **Défaut d'alignement** : ajouter sa saisie pour appliquer 1,0 aux soudures
    brutes quand t > 4,75 mm et le défaut ≤ 0,1·t, comme le code et PIPESTRESS ?
    Ou garder 1,8 par défaut ?
-2. **Angle non donné** : l'application est moins sévère que PIPESTRESS sur le
-   corps (1,0 au lieu de 2,0 pour un cône de 10,9°). Garder l'angle déduit de
-   la géométrie, qui est l'angle réel si la longueur saisie est celle du cône,
-   ou prendre 2,0 quand l'angle n'est pas saisi ?
-3. **Soudure aux deux extrémités** : l'application est plus sévère (une
+2. **Soudure aux deux extrémités** : l'application est plus sévère (une
    réduction est soudée des deux côtés en pratique). Garder, ou permettre de
    préciser chaque extrémité ?
 
@@ -327,29 +307,29 @@ THEORIE § 1.5), qui en donne le moment de poids et l'inertie m·e².
 - **Enjeu** : les fréquences et réponses sismiques de tous les modèles
   bougeraient un peu ; à faire en option, ou avec comparaison sur les exemples.
 
-### 13 ter. Poids de la dérivation à l'intérieur du collecteur — à décider
-
-- **Constat** (cas « NL-ESSAIS », [validation/comparaison-essais.md](validation/comparaison-essais.md),
-  point 1) : en poids réparti (`TITL BL=3`), PIPESTRESS ne compte la dérivation
-  d'un té qu'à partir de la paroi du collecteur : il retire la moitié du
-  diamètre extérieur du collecteur de la longueur de l'élément de dérivation.
-  En poids concentré (`BL=0`) et dans la matrice de masse, il compte toute la
-  longueur.
-- **Application** : toute la longueur, en poids comme en masse. Le tronçon
-  situé dans le collecteur est donc compté deux fois (avec le collecteur et
-  avec la dérivation) : c'est un léger majorant.
-- **Effet** : 93 N de plus sur 23 973 N pour le collecteur DN200 à trois
-  dérivations ; 1,4 % sur la réaction de l'appui A1, 1,9 % sur les moments de
-  poids près du point 20.
-- **Question** : garder ce majorant, ou retirer la part de la dérivation
-  située dans le collecteur, en poids seulement (comme PIPESTRESS) ou en poids
-  et en masse ? Aucun réglage n'a été changé.
-
 ## Interface
 
 # B. Choix faits, révisables
 
 ## Calcul sismique
+
+### 1 bis. Mode retenu au-delà de la coupure — décidé : règle actuelle gardée
+
+- **Constat** (cas « NL-ESSAIS », [validation/comparaison-essais.md](validation/comparaison-essais.md),
+  point 5) : avec une coupure de 100 Hz (carte `FREQ FR=100`), PIPESTRESS
+  calcule les modes jusqu'au premier au-delà de 100 Hz et le garde dans le
+  cumul (113,2 Hz et 115,2 Hz sur les deux passages). L'application garde les
+  modes jusqu'à la coupure et compte le reste en masse manquante.
+- **Effet** : 0,2 % sur les réactions sismiques du collecteur ; 10 % sur la
+  réaction axiale de l'ancrage PF6 de la ligne des réductions (388 N dans
+  l'application, 351 N dans PIPESTRESS : l'application est ici plus forte).
+  Rejouée avec une coupure juste au-dessus de ce mode, l'application retrouve
+  le listing à 0,03 % (collecteur) et 0,8 % (ligne).
+- **Choix (décembre 2026)** : la règle actuelle est gardée : modes jusqu'à la
+  coupure, reste en masse manquante, comme le dit le texte des codes. Seule la
+  comparaison rejoue la règle de PIPESTRESS.
+- **Alternative** : inclure le premier mode au-delà de la coupure, comme
+  PIPESTRESS.
 
 ### 2. Module d'élasticité : modal et séisme — option du projet, à froid par défaut
 
@@ -436,6 +416,26 @@ Le texte imprime σ_T = M_T/Z dans σ = √(σ_b² + 4σ_T²). La valeur M_T/(2Z
 retenue : c'est la seule qui redonne la méthode directe sur un tube droit
 (décision de l'utilisateur). Reste à faire : tracer cette hypothèse dans la note
 de calcul quand la méthode alternative est choisie.
+
+### 7 bis. Réductions : angle du cône non saisi — décidé : i = 2,0
+
+- **Choix (décembre 2026)** : sans angle saisi, l'indice du corps de la
+  réduction vaut 2,0, valeur maximale de la formule (RCC-M, EN 13480-3,
+  CODETI). Un avertissement le signale, donne l'angle déduit de la géométrie
+  pour information et demande de saisir l'angle. Avec un angle saisi, la
+  formule du code s'applique (i = 0,5 + 0,01·α·√(D₂/t₂), entre 1,0 et 2,0).
+  ASME B31.3 n'est pas concerné (i = 1 sur les réductions).
+- **Raison** : l'angle déduit de la longueur saisie n'est l'angle réel que si
+  cette longueur est celle du cône ; prendre la valeur maximale est sûr. C'est
+  aussi le résultat de PIPESTRESS (angle pris à 60° quand `AN` manque) : sur le
+  cas « NL-ESSAIS », les réductions R2, R3 et R5 ont maintenant le même indice
+  de corps (2,0) que le listing.
+- **Effet** : les projets qui ont une réduction sans angle voient l'indice du
+  corps passer à 2,0 et leurs contraintes à cet endroit augmenter. Les exemples
+  livrés sont inchangés (l'angle de la réduction du « Cas test », 9,5°, est
+  maintenant saisi, comme dans le jeu de données de référence).
+- **Alternative** : déduire l'angle des diamètres et de la longueur (règle
+  précédente), moins sévère.
 
 ## Supports
 
@@ -544,6 +544,27 @@ avertissement). Les deux mises en cohérence envisagées dans le cadre spectral
 calculs spectraux, support libre puis bloqué — ne sont pas mises en œuvre :
 à reprendre seulement si le temps de calcul du solveur temporel se révélait
 gênant.
+
+## Modélisation
+
+### 13 ter. Poids de la dérivation à l'intérieur du collecteur — décidé : majorant gardé
+
+- **Constat** (cas « NL-ESSAIS », [validation/comparaison-essais.md](validation/comparaison-essais.md),
+  point 1) : en poids réparti (`TITL BL=3`), PIPESTRESS ne compte la dérivation
+  d'un té qu'à partir de la paroi du collecteur : il retire la moitié du
+  diamètre extérieur du collecteur de la longueur de l'élément de dérivation.
+  En poids concentré (`BL=0`) et dans la matrice de masse, il compte toute la
+  longueur.
+- **Application** : toute la longueur, en poids comme en masse. Le tronçon
+  situé dans le collecteur est donc compté deux fois (avec le collecteur et
+  avec la dérivation) : c'est un léger majorant.
+- **Effet** : 93 N de plus sur 23 973 N pour le collecteur DN200 à trois
+  dérivations ; 1,4 % sur la réaction de l'appui A1, 1,9 % sur les moments de
+  poids près du point 20.
+- **Choix (décembre 2026)** : le majorant est gardé ; toute la longueur de la
+  dérivation est comptée, en poids comme en masse.
+- **Alternative** : retirer la part de la dérivation située dans le
+  collecteur, en poids seulement (comme PIPESTRESS) ou en poids et en masse.
 
 # C. Résolus
 

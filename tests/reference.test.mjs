@@ -242,5 +242,7 @@ test('cas « NL-ESSAIS » (comparaison-listings.mjs) : module à chaud, quatre c
   assert.deepEqual(R.R4.ref, { before: 1, start: 1.199, end: 1.8, after: 1.8 }); // excentrique : même formule
   assert.deepEqual(R.R5.ref, { before: 1, start: 2, end: 2, after: 1 });
   assert.equal(R.R4.app.start, 1.8);
-  assert.deepEqual(R.R3.app, { before: 1, start: 1, end: 1, after: 1 });
+  // angle absent : i = 2,0 dans l'application aussi (QUESTIONS § 7 bis)
+  assert.deepEqual(R.R3.app, R.R3.ref);
+  for (const id of ['R2', 'R5']) assert.deepEqual([R[id].app.start, R[id].app.end], [2, 2], id);
 });

@@ -12,18 +12,18 @@ Fiche produite par `comparaison-listings.mjs` à partir des deux listings du jeu
 
 ## 1. Ce que montre la comparaison
 
-1. **Poids réparti (`TITL BL=3`).** Le logiciel de référence répartit bien le poids, mais ne compte la dérivation d’un té qu’à partir de la paroi du collecteur : sur les 0,3 m de l’élément de dérivation, il retire la moitié du diamètre extérieur du collecteur (109,6 mm). Points 30, 50 et 80 : 88 N au lieu de 138 N, 45 N au lieu de 71 N, 30 N au lieu de 47 N, soit 93 N de moins sur 23 973 N. L’application compte toute la longueur, comme ce même logiciel en poids concentré (`BL=0`) et comme les deux matrices de masse (2 444,5 kg des deux côtés). L’écart reste local : 1,4 % sur les réactions (A1 : 3 909 N contre 3 988 N), 1,9 % sur les moments du collecteur près du point 20. Les états qui contiennent le poids en héritent (cas 100, 101, éq. 10). Choix à faire : QUESTIONS § 13 ter.
+1. **Poids réparti (`TITL BL=3`).** Le logiciel de référence répartit bien le poids, mais ne compte la dérivation d’un té qu’à partir de la paroi du collecteur : sur les 0,3 m de l’élément de dérivation, il retire la moitié du diamètre extérieur du collecteur (109,6 mm). Points 30, 50 et 80 : 88 N au lieu de 138 N, 45 N au lieu de 71 N, 30 N au lieu de 47 N, soit 93 N de moins sur 23 973 N. L’application compte toute la longueur, comme ce même logiciel en poids concentré (`BL=0`) et comme les deux matrices de masse (2 444,5 kg des deux côtés). L’écart reste local : 1,4 % sur les réactions (A1 : 3 909 N contre 3 988 N), 1,9 % sur les moments du collecteur près du point 20. Les états qui contiennent le poids en héritent (cas 100, 101, éq. 10). Choix fait : ce léger majorant est gardé (QUESTIONS § 13 ter).
 2. **Réponses mode par mode (`TITL GC=1`).** Le listing imprime la réponse de chaque mode et des solutions rigides (cas 901 à 914 du second passage). Les séismes concordant à moins de 0,1 %, elles n’ont pas servi ; elles restent disponibles pour isoler un mode si un écart apparaît.
 3. **Modes au module à chaud (`FREQ RF=2`).** Les 37 fréquences concordent à 0,05 % près dans la même discrétisation avec l’option « à chaud » de l’application (QUESTIONS § 2). Dans le calcul normal, l’écart de 4 % porte sur le mode local du robinet DN80 (mode 32), déjà connu (masse du robinet concentrée en son milieu par le logiciel de référence).
 4. **Même séisme, quatre cumuls.** Dans la même discrétisation, sur les réactions et sur les moments : amortissement par défaut (N-411-1) 0,03 %, 5 % constant 0,03 %, méthode de Gupta 0,03 %, cumul quadratique des modes 0,03 %. C’est la première comparaison de la méthode de Gupta et du cumul quadratique : la part rigide des modes, ses fréquences f₁ et f₂ et les deux règles de cumul sont celles du logiciel de référence. Les séismes sont lus dans le fichier `.prr` du logiciel.
-5. **Modes retenus au-delà de la coupure.** Avec `FR=100`, le logiciel de référence calcule les modes jusqu’au premier au-delà de 100 Hz (113,2 Hz pour le collecteur, 115,2 Hz pour la ligne des réductions) et le garde dans le cumul. L’application s’arrête à la coupure et compte le reste en masse manquante. Rejouée avec une coupure juste au-dessus du dernier mode, elle retrouve le listing ; à 100 Hz, l’écart atteignait 0,2 % sur le collecteur et 10 % sur la réaction axiale de l’ancrage PF6 de la ligne (388 N dans l’application contre 351 N). Pour la méthode de Gupta, la comparaison garde 100 Hz : l’application déduit f₂ de sa coupure, et le jeu de données donne f₂ calculé avec 100 Hz. Choix à faire : QUESTIONS § 1 bis.
+5. **Modes retenus au-delà de la coupure.** Avec `FR=100`, le logiciel de référence calcule les modes jusqu’au premier au-delà de 100 Hz (113,2 Hz pour le collecteur, 115,2 Hz pour la ligne des réductions) et le garde dans le cumul. L’application s’arrête à la coupure et compte le reste en masse manquante. Rejouée avec une coupure juste au-dessus du dernier mode, elle retrouve le listing ; à 100 Hz, l’écart atteignait 0,2 % sur le collecteur et 10 % sur la réaction axiale de l’ancrage PF6 de la ligne (388 N dans l’application contre 351 N). Pour la méthode de Gupta, la comparaison garde 100 Hz : l’application déduit f₂ de sa coupure, et le jeu de données donne f₂ calculé avec 100 Hz. Choix fait : la règle de l’application est gardée (QUESTIONS § 1 bis).
 6. **Réductions : efforts et moments.** Ligne seule (second passage) : réactions à 0,27 % en poids, 0,73 % en dilatation, 0,9 % au plus en séisme. L’écart restant vient de la modélisation du cône (six tronçons de section variable dans l’application). Le module de flexion pris à chaque extrémité est celui de la section qui s’y raccorde, des deux côtés.
 7. **Réductions : indices de contrainte (RCC-M, figure C 3680.1).** Le tableau du § 4 les donne extrémité par extrémité. Quatre règles du logiciel de référence apparaissent :
-   - **angle non donné** (`AN` absent) : angle pris à 60°, d’où i = 2,0 sur le corps (R2, R3, R5). L’application déduit l’angle des diamètres et de la longueur (10,9° pour R2) et trouve i = 1,0 sur le corps ;
+   - **angle non donné** (`AN` absent) : angle pris à 60°, d’où i = 2,0 sur le corps (R2, R3, R5). L’application prend aussi i = 2,0 sur le corps quand l’angle n’est pas saisi, avec un avertissement (choix fait, QUESTIONS § 7 bis) : même indice de corps sur ces trois réductions ;
    - **soudure d’extrémité** (`EW`) : déclarée pour l’extrémité de sortie seulement. À l’entrée, sans soudure déclarée (avertissement 377 du listing), le logiciel garde l’indice du corps (1,0 pour R1, 1,199 pour R4) et 1,0 sur le tube amont. L’application met une soudure aux deux extrémités ;
    - **soudure brute** : 1,8 sans défaut d’alignement déclaré, même au-delà de 4,75 mm (R1, t = 7,11 mm) ; 1,0 avec un défaut déclaré ≤ 0,1·t (R2, `MM=0.5`). C’est la règle de la figure C 3680.1, appliquée seulement quand le défaut est donné ;
    - **réduction excentrique** (R4) : même formule que la réduction concentrique, i = 1,199 sur le corps, comme l’application.
-   Ces différences expliquent tous les écarts de contrainte de la ligne (jusqu’à 82 % là où l’application met 1,8 et le logiciel 1,0). Choix à faire : QUESTIONS § 7 bis.
+   Les deux règles de soudure expliquent les écarts de contrainte restants de la ligne (jusqu’à 82 % là où l’application met 1,8 et le logiciel 1,0). Choix à faire : QUESTIONS § 7 bis.
 
 ## 2. Synthèse, collecteur
 
@@ -70,7 +70,7 @@ Fiche produite par `comparaison-listings.mjs` à partir des deux listings du jeu
 | Cas 70 — séisme, CQC amortissement N-411-1 | déplacement | 108 | 3.809 mm | 0.056 mm | 1.46 % | 0.049 mm | 1.28 % |
 | Cas 70 — séisme, CQC amortissement N-411-1 | support | 24 | 799 N | 13 N | 1.59 % | 7 N | 0.82 % |
 | Cas 70 — séisme, CQC amortissement N-411-1 | moment | 70 | 768 N·m | 12 N·m | 1.62 % | 7 N·m | 0.88 % |
-| Cas 500 — éq. (10) niveau C, séisme, CQC amortissement N-411-1 | contrainte | 70 | 39.41 MPa | 6.59 MPa | 16.72 % | 6.67 MPa | 16.93 % |
+| Cas 500 — éq. (10) niveau C, séisme, CQC amortissement N-411-1 | contrainte | 70 | 39.41 MPa | 6.04 MPa | 15.33 % | 6.06 MPa | 15.38 % |
 | Cas 1 — poids | déplacement | 108 | 0.572 mm | 0.011 mm | 1.98 % | 0.011 mm | 1.97 % |
 | Cas 1 — poids | support | 24 | 1330 N | 4 N | 0.27 % | 4 N | 0.27 % |
 | Cas 1 — poids | moment | 70 | 563 N·m | 4 N·m | 0.65 % | 4 N·m | 0.65 % |
@@ -82,12 +82,12 @@ Fiche produite par `comparaison-listings.mjs` à partir des deux listings du jeu
 | Cas 71 — séisme, CQC 5 % | déplacement | 108 | 3.808 mm | 0.056 mm | 1.46 % | 0.049 mm | 1.28 % |
 | Cas 71 — séisme, CQC 5 % | support | 24 | 798 N | 12 N | 1.47 % | 6 N | 0.80 % |
 | Cas 71 — séisme, CQC 5 % | moment | 70 | 789 N·m | 12 N·m | 1.47 % | 7 N·m | 0.84 % |
-| Cas 520 — éq. (10) niveau C, séisme, CQC 5 % | contrainte | 70 | 39.39 MPa | 6.56 MPa | 16.66 % | 6.64 MPa | 16.86 % |
+| Cas 520 — éq. (10) niveau C, séisme, CQC 5 % | contrainte | 70 | 39.39 MPa | 6.05 MPa | 15.36 % | 6.07 MPa | 15.40 % |
 | Fréquences propres | fréquence | 11 | 115.19 Hz | 0.34 Hz | 0.30 % | 0.79 Hz | 0.68 % |
 | Cas 72 — séisme, CQC 5 % Gupta | déplacement | 108 | 3.801 mm | 0.055 mm | 1.45 % | 0.049 mm | 1.28 % |
 | Cas 72 — séisme, CQC 5 % Gupta | support | 24 | 931 N | 11 N | 1.18 % | 7 N | 0.74 % |
 | Cas 72 — séisme, CQC 5 % Gupta | moment | 70 | 883 N·m | 11 N·m | 1.25 % | 7 N·m | 0.79 % |
-| Cas 530 — éq. (10) niveau C, séisme, CQC 5 % Gupta | contrainte | 70 | 39.12 MPa | 6.56 MPa | 16.76 % | 6.63 MPa | 16.96 % |
+| Cas 530 — éq. (10) niveau C, séisme, CQC 5 % Gupta | contrainte | 70 | 39.12 MPa | 5.98 MPa | 15.28 % | 6.00 MPa | 15.34 % |
 | Cas 73 — séisme, SRSS des modes | déplacement | 108 | 3.809 mm | 0.055 mm | 1.46 % | 0.048 mm | 1.27 % |
 | Cas 73 — séisme, SRSS des modes | support | 24 | 799 N | 14 N | 1.69 % | 7 N | 0.90 % |
 | Cas 73 — séisme, SRSS des modes | moment | 70 | 764 N·m | 13 N·m | 1.74 % | 7 N·m | 0.97 % |
@@ -99,10 +99,10 @@ Indice i aux deux extrémités de chaque réduction et sur les tubes qui s’y r
 | Réduction | Question | Tube amont | Entrée | Sortie | Tube aval |
 |---|---|---:|---:|---:|---:|
 | R1 (210–211) | angle donné, soudures brutes, t = 7,11 mm > 4,75 mm | 1,000 / 1,800 | 1,000 / 1,800 | 1,800 | 1,800 |
-| R2 (220–221) | angle déduit, soudures brutes, défaut d’alignement 0,5 mm ≤ 0,1·t | 1,000 / 1,800 | 2,000 / 1,800 | 2,000 / 1,800 | 1,000 / 1,800 |
-| R3 (240–241) | angle déduit, soudures arasées | 1,000 | 2,000 / 1,000 | 2,000 / 1,000 | 1,000 |
+| R2 (220–221) | angle non donné, soudures brutes, défaut d’alignement 0,5 mm ≤ 0,1·t | 1,000 / 1,800 | 2,000 | 2,000 | 1,000 / 1,800 |
+| R3 (240–241) | angle non donné, soudures arasées | 1,000 | 2,000 | 2,000 | 1,000 |
 | R4 (250–251) | excentrique, soudures brutes, t = 3,91 mm ≤ 4,75 mm | 1,000 / 1,800 | 1,199 / 1,800 | 1,800 | 1,800 |
-| R5 (260–261) | élargissement (petit bout en premier), ni angle ni soudure déclarés | 1,000 / 1,800 | 2,000 / 1,800 | 2,000 / 1,800 | 1,000 / 1,800 |
+| R5 (260–261) | élargissement (petit bout en premier), ni angle ni soudure déclarés | 1,000 / 1,800 | 2,000 | 2,000 | 1,000 / 1,800 |
 
 ## 5. Poids des éléments de dérivation, cas 1
 
