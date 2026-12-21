@@ -23,6 +23,7 @@ catégories, sous le même numéro.
 | Point | Sujet | Catégorie |
 |---|---|---|
 | 1 | Fréquence f_ZPA de la réponse rigide | A – à décider |
+| 1 bis | Mode retenu au-delà de la coupure | A – à décider |
 | 2 | Module d'élasticité du modal et du séisme | B |
 | 3 | Mouvements sismiques différentiels d'ancrages | A – évolution |
 | 3 bis | Solveur temporel | A (points ouverts) et B (choix faits) |
@@ -33,7 +34,7 @@ catégories, sous le même numéro.
 | 5 bis | RCC-M : édition 2012, modificatif 2015 | A – en cours |
 | 6 | RCC-M : renfort des tés de fabrication | C |
 | 7 | RCC-M : réductions | C |
-| 7 bis | RCC-M : soudures bout à bout | A – à décider |
+| 7 bis | RCC-M : soudures bout à bout et indices des réductions | A – à décider |
 | 8 | RCC-M : type « piquage » | C |
 | 8 bis | Piquage : minimum de la dérivation, autres codes | B |
 | 9 | ASME B31.3 : facteur f et contrainte occasionnelle | A – à décider |
@@ -44,6 +45,7 @@ catégories, sous le même numéro.
 | 12 ter | Support à ressort en butée sous séisme | B |
 | 13 | Cas de la littérature à ajouter | A – évolution |
 | 13 bis | Inertie de rotation des masses | A – à décider |
+| 13 ter | Poids de la dérivation à l'intérieur du collecteur | A – à décider |
 | 14 | Interface en anglais | C |
 
 # A. En cours
@@ -59,6 +61,23 @@ catégories, sous le même numéro.
 - **Enjeu** : écart mesuré d'au plus 1,3 % sur l'exemple DN100. Un
   avertissement signale déjà une coupure placée dans la zone amplifiée du
   spectre.
+
+### 1 bis. Mode retenu au-delà de la coupure — à décider
+
+- **Constat** (cas « NL-ESSAIS », [validation/comparaison-essais.md](validation/comparaison-essais.md),
+  point 5) : avec une coupure de 100 Hz (carte `FREQ FR=100`), PIPESTRESS
+  calcule les modes jusqu'au premier au-delà de 100 Hz et le garde dans le
+  cumul (113,2 Hz et 115,2 Hz sur les deux passages). L'application garde les
+  modes jusqu'à la coupure et compte le reste en masse manquante.
+- **Effet** : 0,2 % sur les réactions sismiques du collecteur ; 10 % sur la
+  réaction axiale de l'ancrage PF6 de la ligne des réductions (388 N dans
+  l'application, 351 N dans PIPESTRESS : l'application est ici plus forte).
+  Rejouée avec une coupure juste au-dessus de ce mode, l'application retrouve
+  le listing à 0,03 % (collecteur) et 0,8 % (ligne).
+- **Question** : garder la règle actuelle (modes jusqu'à la coupure, reste en
+  masse manquante, comme le dit le texte des codes), ou faire comme PIPESTRESS
+  (premier mode au-delà de la coupure inclus) ? Aucun réglage n'a été changé ;
+  seule la comparaison rejoue la règle de PIPESTRESS.
 
 ### 3. Mouvements sismiques différentiels d'ancrages — évolution
 
@@ -126,20 +145,23 @@ adapté est disponible :
    L'import d'accélérogrammes, préalable côté application, est fait : il reste
    à exporter les signaux d'un cas (bouton de la carte du calcul temporel), à
    les donner à PIPESTRESS et à comparer.
-2. **Jeu de données groupé `validation/nl-essais.fre`** : prêt, à exécuter.
-   Un seul passage pour cinq questions, détaillées dans
-   [validation/nl-essais-valeurs-attendues.md](validation/nl-essais-valeurs-attendues.md) :
-   - poids réparti en statique (`TITL BL=3`), comme l'application ;
-   - réponses mode par mode imprimées (`TITL GC=1`) ;
-   - modes au module à chaud (`FREQ RF=2`), comparés à l'option « à chaud »
-     de l'application (§ 2) ;
-   - même séisme combiné quatre fois : amortissement par défaut (N-411-1),
-     5 % constant, méthode de Gupta, cumul quadratique ;
-   - cinq réductions en RCC-M : indice du corps et des soudures, angle déduit,
-     élargissement, soudures brutes au-delà de 4,75 mm (§ 7 bis).
+2. **Jeu de données groupé `validation/nl-essais.fre`** : exécuté en deux
+   passages (collecteur, puis ligne des réductions seule : les deux structures
+   séparées arrêtaient le logiciel). Résultats dans
+   [validation/comparaison-essais.md](validation/comparaison-essais.md) :
+   - poids réparti (`TITL BL=3`) : la dérivation d'un té n'est comptée qu'à
+     partir de la paroi du collecteur (93 N de moins, 1,4 % sur une
+     réaction) : § 13 ter ;
+   - réponses mode par mode (`TITL GC=1`) : imprimées, pas nécessaires ;
+   - modes au module à chaud (`FREQ RF=2`) : 0,05 % (§ 2) ;
+   - séisme : amortissement N-411-1, 5 % constant et méthode de Gupta à
+     0,03–0,04 % ; premier mode au-delà de la coupure gardé par PIPESTRESS
+     (§ 1 bis) ;
+   - réductions : quatre règles de PIPESTRESS relevées (§ 7 bis).
 
-   Variante en une ligne : `BL=8` au lieu de `BL=3` ajoute l'inertie de
-   rotation des masses (§ 13 bis).
+   Reste à faire : le cumul quadratique des modes (cas 73) est écrit dans le
+   fichier `.prr`, absent des sorties transmises ; et, si besoin, la variante
+   `BL=8` au lieu de `BL=3` (inertie de rotation des masses, § 13 bis).
 
 ## Codes de vérification
 
@@ -168,18 +190,37 @@ manquantes lues :
 Le module à froid imposé pour les contraintes de dilatation est au C 3672.3 :
 la multiplication par Ec/Eh de l'application est confirmée.
 
-### 7 bis. RCC-M : soudures bout à bout — à décider
+### 7 bis. RCC-M : soudures bout à bout et indices des réductions — à décider
 
 La figure C 3680.1 donne i = 1,0 à une soudure bout à bout, même brute de
 soudage, dès que t_n > 4,75 mm et que le défaut d'alignement ne dépasse pas
 0,1·t_n ; i = 1,8 pour une soudure brute si t_n ≤ 4,75 mm ou si le défaut est
-plus grand. L'application applique 1,8 par défaut aux soudures des réductions
-(comme PIPESTRESS), quelle que soit l'épaisseur, ou 1,0 au choix de
-l'utilisateur. À décider : garder ce majorant par défaut, ou appliquer la
-règle d'épaisseur du code (les cas comparés à PIPESTRESS changeraient). Le jeu
-`validation/nl-essais.fre` montrera ce que fait PIPESTRESS avec des soudures
-déclarées brutes sur une épaisseur de 7,11 mm (réduction R1), et avec un défaut
-d'alignement déclaré de 0,5 mm (réduction R2).
+plus grand. L'application applique 1,8 par défaut aux soudures des réductions,
+quelle que soit l'épaisseur, ou 1,0 au choix de l'utilisateur.
+
+Ce que fait PIPESTRESS (cas « NL-ESSAIS », cinq réductions,
+[validation/comparaison-essais.md](validation/comparaison-essais.md) § 4) :
+
+| Règle | PIPESTRESS | Application |
+|---|---|---|
+| Soudure brute, t > 4,75 mm, sans défaut d'alignement déclaré | 1,8 | 1,8 |
+| Soudure brute, défaut d'alignement déclaré ≤ 0,1·t (`MM`) | 1,0 | 1,8 (pas de saisie du défaut) |
+| Soudure à l'entrée de la réduction | seulement si déclarée ; sinon indice du corps, et 1,0 sur le tube amont | toujours, aux deux extrémités |
+| Angle du cône non donné | 60°, d'où i = 2,0 sur le corps | déduit des diamètres et de la longueur (i = 1,0 pour 10,9°) |
+| Réduction excentrique | même formule que la concentrique | idem |
+
+Questions, sans rien changer pour l'instant :
+
+1. **Défaut d'alignement** : ajouter sa saisie pour appliquer 1,0 aux soudures
+   brutes quand t > 4,75 mm et le défaut ≤ 0,1·t, comme le code et PIPESTRESS ?
+   Ou garder 1,8 par défaut ?
+2. **Angle non donné** : l'application est moins sévère que PIPESTRESS sur le
+   corps (1,0 au lieu de 2,0 pour un cône de 10,9°). Garder l'angle déduit de
+   la géométrie, qui est l'angle réel si la longueur saisie est celle du cône,
+   ou prendre 2,0 quand l'angle n'est pas saisi ?
+3. **Soudure aux deux extrémités** : l'application est plus sévère (une
+   réduction est soudée des deux côtés en pratique). Garder, ou permettre de
+   préciser chaque extrémité ?
 
 ### 9. ASME B31.3 : facteur f et contrainte occasionnelle — à décider
 
@@ -287,6 +328,24 @@ THEORIE § 1.5), qui en donne le moment de poids et l'inertie m·e².
 - **Enjeu** : les fréquences et réponses sismiques de tous les modèles
   bougeraient un peu ; à faire en option, ou avec comparaison sur les exemples.
 
+### 13 ter. Poids de la dérivation à l'intérieur du collecteur — à décider
+
+- **Constat** (cas « NL-ESSAIS », [validation/comparaison-essais.md](validation/comparaison-essais.md),
+  point 1) : en poids réparti (`TITL BL=3`), PIPESTRESS ne compte la dérivation
+  d'un té qu'à partir de la paroi du collecteur : il retire la moitié du
+  diamètre extérieur du collecteur de la longueur de l'élément de dérivation.
+  En poids concentré (`BL=0`) et dans la matrice de masse, il compte toute la
+  longueur.
+- **Application** : toute la longueur, en poids comme en masse. Le tronçon
+  situé dans le collecteur est donc compté deux fois (avec le collecteur et
+  avec la dérivation) : c'est un léger majorant.
+- **Effet** : 93 N de plus sur 23 973 N pour le collecteur DN200 à trois
+  dérivations ; 1,4 % sur la réaction de l'appui A1, 1,9 % sur les moments de
+  poids près du point 20.
+- **Question** : garder ce majorant, ou retirer la part de la dérivation
+  située dans le collecteur, en poids seulement (comme PIPESTRESS) ou en poids
+  et en masse ? Aucun réglage n'a été changé.
+
 ## Interface
 
 # B. Choix faits, révisables
@@ -329,8 +388,9 @@ Le module à chaud est traité chargement par chargement.
   température ambiante ne changent pas.
 - **Comparaison avec PIPESTRESS** : la règle est confirmée sur le cas
   « NL-JEUX-SEISME » (`RF=2`, module saisi à la main, fréquences à 0,06 Hz).
-  Le jeu `validation/nl-essais.fre` la reprend avec l'option « à chaud » de
-  l'application (§ 3 quater).
+  Confirmée aussi avec l'option « à chaud » de l'application sur le cas
+  « NL-ESSAIS » : 37 fréquences à 0,05 % près dans la même discrétisation
+  ([validation/comparaison-essais.md](validation/comparaison-essais.md)).
 
 ### 3 bis. Solveur temporel : choix faits
 
@@ -500,8 +560,9 @@ Rejoué avec la loi d'amortissement variable de l'application (5 % → 2 %, de 1
 1,5 %). Le cumul CQC et la correction de masse manquante de l'application sont
 donc ceux du logiciel. La comparaison (`comparaison-listings.mjs`) reprend
 désormais cet amortissement pour le collecteur ; l'exemple de l'application
-garde 5 % constant. Le jeu `validation/nl-essais.fre` le vérifie dans l'autre
-sens (`BT=5.`).
+garde 5 % constant. Le cas « NL-ESSAIS » le vérifie dans l'autre sens
+(`BT=5.`) et avec la méthode de Gupta : 0,03 et 0,04 %
+([validation/comparaison-essais.md](validation/comparaison-essais.md)).
 
 ### 6. RCC-M : renfort des tés de fabrication — résolu
 
