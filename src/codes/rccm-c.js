@@ -396,9 +396,9 @@ export const rccmC = {
           ...(fac.weld ? [[t('Soudure bout à bout brute de soudage (extrémité de réduction)'), weld, '']] : []),
           ...(e.kind === 'reducer' && fac0 !== local && !fac.weld
             ? [
-                [t('Angle du cône α'), e.reducer.alpha, '°'],
+                ...(e.reducer.alpha != null ? [[t('Angle du cône α'), e.reducer.alpha, '°']] : []),
                 [t('Petit bout D₂ / t₂'), e.reducer.D2 / e.reducer.t2, ''],
-                [e.reducer.ok ? 'i = 0,5 + 0,01·α·√(D₂/t₂), 1 ≤ i ≤ 2 (C 3680)' : t('i = 2,0 (hors domaine : α > 60° ou D/tn > 100)'), e.reducer.i, ''],
+                [e.reducer.alpha == null ? t('i = 2,0 (angle du cône non saisi : valeur maximale)') : e.reducer.ok ? 'i = 0,5 + 0,01·α·√(D₂/t₂), 1 ≤ i ≤ 2 (C 3680)' : t('i = 2,0 (hors domaine : α > 60° ou D/tn > 100)'), e.reducer.i, ''],
               ]
             : []),
         ];

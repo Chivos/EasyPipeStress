@@ -78,15 +78,15 @@ Le cas 70 reprend le constat de la comparaison du collecteur (QUESTIONS § 3 ter
 
 Le logiciel modélise une réduction par un élément droit dont la section change à mi-longueur ; l’application la découpe en six tronçons de section variable. Les contraintes sont donc comparées aux extrémités, en indice et en contrainte.
 
-Règles de l’application (figure C 3680.1) : corps i = 0,5 + 0,01·α·√(D₂/t₂), borné à [1 ; 2], et 2,0 hors domaine (α > 60° ou D/t > 100) ; soudures d’extrémité i = 1,8 brutes (par défaut) ou 1,0 arasées. La figure donne aussi i = 1,0 à une soudure brute si t > 4,75 mm et si le défaut d’alignement reste sous 0,1·t (QUESTIONS § 7 bis) : les réductions R1 et R2 posent cette question.
+Règles de l’application (figure C 3680.1) : corps i = 0,5 + 0,01·α·√(D₂/t₂), borné à [1 ; 2], avec l’angle saisi ; 2,0 sans angle saisi (avec un avertissement) et hors domaine (α > 60° ou D/t > 100) ; soudures d’extrémité i = 1,8 brutes (par défaut) ou 1,0 arasées. La figure donne aussi i = 1,0 à une soudure brute si t > 4,75 mm et si le défaut d’alignement reste sous 0,1·t (QUESTIONS § 7 bis) : les réductions R1 et R2 posent cette question.
 
 | Réduction | Points | Sections | Carte | Question | α application (°) | i corps | i soudures (application) |
 |---|---|---|---|---|---:|---:|---:|
 | R1 | 210 → 211 | DN200 → DN150 | `CRED EW=2 AN=9.5` | angle donné, soudures brutes, t = 7,11 mm > 4,75 mm | 9,5 | 1,000 | 1,8 |
-| R2 | 220 → 221 | DN150 → DN100 | `CRED EW=2 MM=0.5` | angle déduit, soudures brutes, défaut d’alignement 0,5 mm ≤ 0,1·t | 10,9 | 1,000 | 1,8 |
-| R3 | 240 → 241 | DN100 → DN80 | `CRED EW=1` | angle déduit, soudures arasées | 7,1 | 1,000 | 1,0 |
+| R2 | 220 → 221 | DN150 → DN100 | `CRED EW=2 MM=0.5` | angle non donné, soudures brutes, défaut d’alignement 0,5 mm ≤ 0,1·t | non saisi | 2,000 | 1,8 |
+| R3 | 240 → 241 | DN100 → DN80 | `CRED EW=1` | angle non donné, soudures arasées | non saisi | 2,000 | 1,0 |
 | R4 | 250 → 251 | DN80 → DN50 | `ERED EW=2 AN=17.8` | excentrique, soudures brutes, t = 3,91 mm ≤ 4,75 mm | 17,8 | 1,199 | 1,8 |
-| R5 | 260 → 261 | DN50 → DN80 | `CRED` | élargissement (petit bout en premier), ni angle ni soudure déclarés | 9,1 | 1,000 | 1,8 |
+| R5 | 260 → 261 | DN50 → DN80 | `CRED` | élargissement (petit bout en premier), ni angle ni soudure déclarés | non saisi | 2,000 | 1,8 |
 
 Contraintes aux extrémités des réductions (MPa) : éq. (6) poids + pression (cas 1), éq. (7) dilatation (cas 2), éq. (10) niveau C avec le séisme 71 (cas 520). Pour chaque point, la valeur la plus forte des éléments qui y aboutissent :
 
@@ -94,14 +94,14 @@ Contraintes aux extrémités des réductions (MPa) : éq. (6) poids + pression (
 |---|---|---:|---:|---:|---:|
 | 210 | entrée R1 | 1,800 | 21,13 | 53,98 | 22,20 |
 | 211 | sortie R1 | 1,800 | 19,70 | 100,11 | 21,46 |
-| 220 | entrée R2 | 1,800 | 22,40 | 38,72 | 24,42 |
-| 221 | sortie R2 | 1,800 | 24,72 | 86,34 | 30,15 |
-| 240 | entrée R3 | 1,000 | 17,47 | 21,82 | 21,58 |
-| 241 | sortie R3 | 1,000 | 17,34 | 38,50 | 25,30 |
+| 220 | entrée R2 | 2,000 | 22,91 | 43,02 | 25,16 |
+| 221 | sortie R2 | 2,000 | 25,88 | 95,93 | 31,91 |
+| 240 | entrée R3 | 2,000 | 19,09 | 43,65 | 25,24 |
+| 241 | sortie R3 | 2,000 | 19,94 | 76,99 | 31,88 |
 | 250 | entrée R4 | 1,800 | 12,59 | 20,71 | 21,95 |
 | 251 | sortie R4 | 1,800 | 12,79 | 54,77 | 39,52 |
-| 260 | entrée R5 | 1,800 | 14,58 | 94,48 | 35,05 |
-| 261 | sortie R5 | 1,800 | 12,83 | 33,64 | 20,55 |
+| 260 | entrée R5 | 2,000 | 14,91 | 104,98 | 37,66 |
+| 261 | sortie R5 | 2,000 | 12,91 | 37,37 | 21,48 |
 
 Ce qu’il faut relever dans le listing, pour chaque réduction : l’indice i imprimé aux deux extrémités (corps et soudure), l’angle retenu quand `AN` est absent (R2, R3, R5), le petit bout retenu pour l’élargissement R5, et l’effet de `EW` absent (R5) ou arasé (R3).
 

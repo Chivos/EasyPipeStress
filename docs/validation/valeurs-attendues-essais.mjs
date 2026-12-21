@@ -40,9 +40,9 @@ const REDUCERS = [
   { id: 'R1', n1: '210', n2: '211', L: 152, axis: 'x', sign: 1, from: 'DN200', to: 'DN150', kind: 'concentric', an: 9.5, ew: 2, mm: '',
     q: 'angle donné, soudures brutes, t = 7,11 mm > 4,75 mm' },
   { id: 'R2', n1: '220', n2: '221', L: 140, axis: 'x', sign: 1, from: 'DN150', to: 'DN100', kind: 'concentric', an: '', ew: 2, mm: 0.5,
-    q: 'angle déduit, soudures brutes, défaut d’alignement 0,5 mm ≤ 0,1·t' },
+    q: 'angle non donné, soudures brutes, défaut d’alignement 0,5 mm ≤ 0,1·t' },
   { id: 'R3', n1: '240', n2: '241', L: 102, axis: 'y', sign: -1, from: 'DN100', to: 'DN80', kind: 'concentric', an: '', ew: 1, mm: '',
-    q: 'angle déduit, soudures arasées' },
+    q: 'angle non donné, soudures arasées' },
   { id: 'R4', n1: '250', n2: '251', L: 89, axis: 'y', sign: -1, from: 'DN80', to: 'DN50', kind: 'eccentric', an: 17.8, ew: 2, mm: '',
     q: 'excentrique, soudures brutes, t = 3,91 mm ≤ 4,75 mm' },
   { id: 'R5', n1: '260', n2: '261', L: 89, axis: 'y', sign: -1, from: 'DN50', to: 'DN80', kind: 'concentric', an: '', ew: '', mm: '',
@@ -300,14 +300,14 @@ function sheet(runs) {
   // ----------------------------------------------------------------- réductions
   p('## 5. Réductions en RCC-M classe 2', '');
   p('Le logiciel modélise une réduction par un élément droit dont la section change à mi-longueur ; l’application la découpe en six tronçons de section variable. Les contraintes sont donc comparées aux extrémités, en indice et en contrainte.', '');
-  p('Règles de l’application (figure C 3680.1) : corps i = 0,5 + 0,01·α·√(D₂/t₂), borné à [1 ; 2], et 2,0 hors domaine (α > 60° ou D/t > 100) ; soudures d’extrémité i = 1,8 brutes (par défaut) ou 1,0 arasées. La figure donne aussi i = 1,0 à une soudure brute si t > 4,75 mm et si le défaut d’alignement reste sous 0,1·t (QUESTIONS § 7 bis) : les réductions R1 et R2 posent cette question.', '');
+  p('Règles de l’application (figure C 3680.1) : corps i = 0,5 + 0,01·α·√(D₂/t₂), borné à [1 ; 2], avec l’angle saisi ; 2,0 sans angle saisi (avec un avertissement) et hors domaine (α > 60° ou D/t > 100) ; soudures d’extrémité i = 1,8 brutes (par défaut) ou 1,0 arasées. La figure donne aussi i = 1,0 à une soudure brute si t > 4,75 mm et si le défaut d’alignement reste sous 0,1·t (QUESTIONS § 7 bis) : les réductions R1 et R2 posent cette question.', '');
   p('| Réduction | Points | Sections | Carte | Question | α application (°) | i corps | i soudures (application) |', '|---|---|---|---|---|---:|---:|---:|');
   for (const red of REDUCERS) {
     const comp = model.components.find((c) => c.type === 'reducer' && c.n1 === red.n1);
     const info = mesh.elements.find((x) => x.comp === comp.id && x.reducer)?.reducer;
     if (!info) throw new Error(`réduction ${red.id} introuvable dans le maillage`);
     const card = `${red.kind === 'eccentric' ? 'ERED' : 'CRED'}${red.ew !== '' ? ` EW=${red.ew}` : ''}${red.an !== '' ? ` AN=${red.an}` : ''}${red.mm !== '' ? ` MM=${red.mm}` : ''}`;
-    p(`| ${red.id} | ${red.n1} → ${red.n2} | ${red.from} → ${red.to} | \`${card}\` | ${red.q} | ${fr(info.alpha, 1)} | ${fr(info.i, 3)} | ${fr(info.weld, 1)} |`);
+    p(`| ${red.id} | ${red.n1} → ${red.n2} | ${red.from} → ${red.to} | \`${card}\` | ${red.q} | ${info.alpha == null ? 'non saisi' : fr(info.alpha, 1)} | ${fr(info.i, 3)} | ${fr(info.weld, 1)} |`);
   }
   p('', 'Contraintes aux extrémités des réductions (MPa) : éq. (6) poids + pression (cas 1), éq. (7) dilatation (cas 2), éq. (10) niveau C avec le séisme 71 (cas 520). Pour chaque point, la valeur la plus forte des éléments qui y aboutissent :', '');
   p('| Point | Côté | i | Éq. (6) | Éq. (7) | Éq. (10) C |', '|---|---|---:|---:|---:|---:|');

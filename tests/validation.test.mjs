@@ -774,10 +774,16 @@ test('Réduction concentrique / excentrique : sections interpolées, i du RCC-M 
   m.components = ensureIds({ components: [pipe('1', '2', 2000, 0, 0, { T1: 150 }), red, pipe('3', '4', 0, 2000, 0, { section: 'B', T1: 150 }), sup('1', 'anchor'), sup('4', 'anchor')] }).components;
   m.loadCases = [{ id: 'W', type: 'weight', enabled: true }, { id: 'T1', type: 'thermal', enabled: true }];
   let r = runAnalysis(m);
+  // angle non saisi : i = 2,0 (valeur maximale) et avertissement (QUESTIONS § 7 bis)
+  assert.ok(r.mesh.elements.filter((e) => e.kind === 'reducer').every((e) => e.factors.i === 2 && e.reducer.alpha == null));
+  assert.ok(r.warnings.some((w) => /angle du cône α non saisi : i = 2,0 par défaut.*19,6°/.test(w)), r.warnings.join(' | '));
+  // excentrique, angle saisi : i = 0,5 + 0,01·α·√(D₂/t₂)
+  const alpha = (Math.atan((168.3 - 114.3) / 152) * 180) / Math.PI;
+  m.components.find((c) => c.type === 'reducer').alpha = alpha;
+  r = runAnalysis(m);
+  assert.ok(!r.warnings.some((w) => /non saisi/.test(w)));
   const els = r.mesh.elements.filter((e) => e.kind === 'reducer');
   assert.equal(els.length, 6);
-  // excentrique : α = atan((D₁ − D₂)/L) ; i = 0,5 + 0,01·α·√(D₂/t₂)
-  const alpha = (Math.atan((168.3 - 114.3) / 152) * 180) / Math.PI;
   near(els[0].reducer.alpha, alpha, 1e-9, 'α excentrique');
   near(els[0].factors.i, 0.5 + 0.01 * alpha * Math.sqrt(114.3 / 6.02), 1e-9, 'i');
   assert.equal(els[0].factors.k, 1);
@@ -798,10 +804,14 @@ test('Réduction concentrique / excentrique : sections interpolées, i du RCC-M 
   const rw = runAnalysis(m);
   for (const n of ['2', '3']) for (const x of rw.check.rows.filter((y) => y.eq === '7' && y.node === n)) near(x.detail.i, 1.8, 1e-12, `soudure au nœud ${n} (${x.elem})`);
   assert.ok(rw.check.rows.filter((y) => y.eq === '7' && y.node === '2>3.3').every((x) => x.detail.i < 1.8), 'pas de soudure dans le cône');
-  // concentrique : demi-angle, et domaine de validité
-  m.components.find((c) => c.type === 'reducer').kind = 'concentric';
+  // concentrique : angle déduit donné pour information dans l'avertissement (demi-angle), domaine de validité
+  Object.assign(m.components.find((c) => c.type === 'reducer'), { kind: 'concentric', alpha: '' });
   r = runAnalysis(m);
-  near(r.mesh.elements.find((e) => e.kind === 'reducer').reducer.alpha, (Math.atan(27 / 152) * 180) / Math.PI, 1e-9, 'α concentrique');
+  assert.ok(r.warnings.some((w) => /non saisi.*10,1°/.test(w)), r.warnings.join(' | '));
+  // ASME B31.3 : i = 1 sur les réductions, pas d'avertissement
+  m.code = { id: 'b31-3', params: {} };
+  assert.ok(!runAnalysis(normalizeModel(m)).warnings.some((w) => /non saisi/.test(w)));
+  m.code = { id: 'rccm-c', params: {} };
   assert.equal(reducerSif({ alpha: 70, D1: 168.3, t1: 7.11, D2: 114.3, t2: 6.02 }).i, 2, 'α > 60° : i = 2');
   assert.equal(reducerSif({ alpha: 5, D1: 168.3, t1: 7.11, D2: 114.3, t2: 6.02 }).i, 1, 'i ≥ 1');
   // coude contre une réduction : refusé

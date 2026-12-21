@@ -212,7 +212,7 @@ function fullBenchmark() {
     ['110', '120', 600, 0, 0, 'DN100'],
   ];
   for (const [n1, n2, dx, dy, dz, section] of pipes) m.components.push({ type: 'pipe', n1, n2, dx, dy, dz, section, ...cond });
-  m.components.push({ type: 'reducer', n1: '40', n2: '41', dx: 0, dy: 152, dz: 0, kind: 'concentric', section: 'DN200', section2: 'DN150', alpha: '', ...cond });
+  m.components.push({ type: 'reducer', n1: '40', n2: '41', dx: 0, dy: 152, dz: 0, kind: 'concentric', section: 'DN200', section2: 'DN150', alpha: 9.5, ...cond });
   m.components.push({ type: 'valve', n1: '50', n2: '51', dx: 0, dy: 400, dz: 0, mass: 150, stiffFactor: 10, section: 'DN150', label: t('Robinet DN150') });
   for (const node of ['20', '60', '70', '80', '90', '110']) m.components.push({ type: 'bend', node, radiusType: 'LR', radius: '', t: '', divisions: '' });
   m.components.push({ type: 'tee', node: '30', teeType: 'welding', pad: '', sif: '', label: t('Té DN200 × DN100') });

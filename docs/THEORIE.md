@@ -115,10 +115,15 @@ i = 0,5 + 0,01·α·(D₂/t₂)^½, avec 1 ≤ i ≤ 2,0, D₂, t₂ au petit bo
 demi-angle du cône en degrés (génératrice inclinée pour une excentrique). La
 formule vaut pour α ≤ 60° et D/t ≤ 100 aux deux extrémités ; hors de ce
 domaine, i = 2,0 (avertissement). Les réductions excentriques ne figurent pas au
-tableau : la formule de la concentrique leur est appliquée (avertissement). α est saisi, ou déduit de la géométrie :
-tan α = (D₁ − D₂)/(2L) pour une concentrique, (D₁ − D₂)/L pour une excentrique
-(cône occupant toute la longueur ; saisir α quand la partie conique est plus
-courte que le face-à-face). Soudures bout à bout aux deux extrémités : brutes de
+tableau : la formule de la concentrique leur est appliquée (avertissement). La
+formule n'est appliquée qu'avec un angle α saisi. Sans angle saisi, i = 2,0,
+valeur maximale de la formule, avec un avertissement qui donne pour information
+l'angle déduit de la géométrie, tan α = (D₁ − D₂)/(2L) pour une concentrique,
+(D₁ − D₂)/L pour une excentrique (cône occupant toute la longueur) : cet angle
+n'est l'angle réel que si la longueur saisie est celle du cône (choix QUESTIONS
+§ 7 bis ; PIPESTRESS prend alors α = 60°, d'où le même 2,0). Cette règle vaut
+pour les trois codes qui ont la formule (RCC-M, EN 13480-3, CODETI) ; ASME
+B31.3 prend i = 1 sur les réductions. Soudures bout à bout aux deux extrémités : brutes de
 soudage par défaut (i = 1,8, comme PIPESTRESS), sur les extrémités de tous les
 éléments qui aboutissent à ces nœuds, ou arasées (i = 1,0). La figure C 3680.1
 donne i = 1,0 à une soudure bout à bout, même brute, dès que t_n > 4,75 mm et
