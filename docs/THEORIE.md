@@ -69,7 +69,10 @@ Le té est placé au nœud de jonction de trois tubes ; il ne modifie ni la
 géométrie ni la raideur (k = 1). Son indice de contrainte (RCC-M, figure
 C 3680.1, d'après les essais de Markl [3]) s'applique aux extrémités des trois
 éléments qui aboutissent au nœud, le plus pénalisant étant retenu si l'élément
-porte déjà un indice (coude). Avec t_n et r du collecteur :
+porte déjà un indice (coude). Une jonction de trois tubes ou plus sans té
+déclaré est calculée sans cette majoration ; un avertissement la signale, et les
+onglets Géométrie et Résultats proposent d'y créer un té du type choisi. Avec
+t_n et r du collecteur :
 
 - té à souder conforme à l'ANSI B16.9 (té forgé) : h = 4,4·t_n/r ;
 - piquage renforcé (té de fabrication renforcé) :
@@ -1416,7 +1419,10 @@ interpolées entre deux images.
 
 Les butées des supports à contact sont dessinées en retrait du tube, du jeu
 multiplié par l'amplification de la déformée : le tube déformé touche la butée
-à l'écran quand le contact a lieu dans le calcul. Une butée active passe en
+à l'écran quand le contact a lieu dans le calcul. L'amplification
+proposée est limitée pour que le plus grand jeu dessiné ne dépasse pas les trois
+quarts du diamètre du tube, sans descendre sous le cinquième de sa valeur
+habituelle ; le curseur permet de l'augmenter. Une butée active passe en
 rouge, avec son effort ; une fin de course de support à ressort est repérée
 sur une réglette, dont l'index suit le tube. Un choc dure une milliseconde :
 la lecture se fait au ralenti (jusqu'à 1/200), et une commande place la

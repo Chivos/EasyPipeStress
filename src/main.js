@@ -221,8 +221,34 @@ function refreshPreview() {
  * (`wait` faux : calcul immédiat sur la page, pour un appelant qui attend le résultat).
  */
 function run(wait = true) {
-  if (wait === true && state.model.settings.solver === 'transient') runInBackground();
-  else compute(() => runAnalysis(state.model));
+  if (wait !== true) compute(() => runAnalysis(state.model));
+  else if (state.busy) return;
+  else if (state.model.settings.solver === 'transient') runInBackground();
+  else runOnPage();
+}
+
+/** Laisse l'écran s'afficher ; sans attendre l'affichage si l'onglet est masqué. */
+const paint = () => new Promise((resolve) => (requestAnimationFrame(() => setTimeout(resolve, 20)), setTimeout(resolve, 200)));
+
+/** Calcul en cours : roue animée sur les deux boutons de calcul, inactifs jusqu'à la fin. */
+function setBusy(on) {
+  state.busy = on;
+  document.body.classList.toggle('calculating', on);
+  for (const b of document.querySelectorAll('.run-button')) {
+    b.disabled = on;
+    b.setAttribute('aria-busy', String(on));
+  }
+}
+
+/** Solveurs linéaire et non linéaire : calcul sur la page, une fois la roue affichée. */
+async function runOnPage() {
+  setBusy(true);
+  await paint();
+  try {
+    compute(() => runAnalysis(state.model));
+  } finally {
+    setBusy(false);
+  }
 }
 
 /** Calcul et affichage du résultat ; `analyse` rend le résultat ou lève l'erreur du modèle. */
@@ -252,13 +278,8 @@ function compute(analyse) {
  * figé au lancement : s'il est modifié entre-temps, le résultat est abandonné.
  */
 async function runInBackground() {
-  if (state.busy) return;
-  state.busy = true;
-  const button = $('#btn-run');
-  button.disabled = true;
+  setBusy(true);
   const say = (text) => $('#status').replaceChildren(h('span', { class: 'busy' }, text));
-  // laisse le message s'afficher ; sans attendre l'affichage si l'onglet est masqué
-  const paint = () => new Promise((resolve) => (requestAnimationFrame(() => setTimeout(resolve, 20)), setTimeout(resolve, 200)));
   const started = performance.now();
   let background = null;
   const stamp = JSON.stringify(state.model);
@@ -287,8 +308,7 @@ async function runInBackground() {
   } catch (e) {
     error = e;
   }
-  state.busy = false;
-  button.disabled = false;
+  setBusy(false);
   if (JSON.stringify(state.model) !== stamp) {
     toast(t('Modèle modifié pendant le calcul : résultat abandonné, relancer le calcul.'));
     renderStatus();

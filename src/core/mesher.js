@@ -391,12 +391,18 @@ export function buildMesh(model, { factors = genericFactors, tolerant = false } 
     },
   };
   for (const c of byPhase('point')) components.get(c.type).mesh(c, pointCtx);
+  // jonctions sans té : la majoration de contrainte du piquage n'y est pas comptée
+  const withTee = new Set(tees.map((x) => x.node));
+  const openJunctions = nodes.filter((n, i) => n.kind !== 'internal' && nodeElems[i].length >= 3 && !withTee.has(i)).map((n) => n.label);
+  if (openJunctions.length) {
+    warnings.push(t('Jonction de trois tubes ou plus sans té déclaré (nœud(s) {nodes}) : la majoration de contrainte du piquage n’est pas comptée. Ajouter un té (onglet Géométrie, Tés).', { nodes: openJunctions.join(', ') }));
+  }
   for (const c of model.components) if (!components.has(c.type)) warnings.push(t('Composant de type inconnu « {type} » ignoré.', { type: c.type }));
 
   if (!elements.length) errors.push(t('Le modèle ne contient aucun élément de tuyauterie.'));
   // charges de volume concentrées aux nœuds (réglage de comparaison, voir loads/common.js)
   const lumpedLoads = model.settings?.bodyLoads === 'lumped';
-  const mesh = { nodes, nodeIndex, elements, springs, supports, pointMasses, tees, corners, up, nodeElems, lumpedLoads, errors, warnings };
+  const mesh = { nodes, nodeIndex, elements, springs, supports, pointMasses, tees, openJunctions, corners, up, nodeElems, lumpedLoads, errors, warnings };
   if (errors.length && !tolerant) throw new ModelError(errors, warnings);
   return mesh;
 }

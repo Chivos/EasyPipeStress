@@ -47,6 +47,7 @@ catégories, sous le même numéro.
 | 13 bis | Inertie de rotation des masses | A – à décider |
 | 13 ter | Poids de la dérivation à l'intérieur du collecteur | B |
 | 14 | Interface en anglais | C |
+| 15 | Affichage des jeux sur la déformée amplifiée | B |
 
 # A. En cours
 
@@ -572,6 +573,24 @@ gênant.
   dérivation est comptée, en poids comme en masse.
 - **Alternative** : retirer la part de la dérivation située dans le
   collecteur, en poids seulement (comme PIPESTRESS) ou en poids et en masse.
+
+## Interface
+
+### 15. Affichage des jeux sur la déformée amplifiée — choix fait, à revoir à l'usage
+
+- **Constat** (issue 108) : dans le séisme animé et la déformée de poids, la
+  butée d'un support à jeu est dessinée à la distance amplifiée comme les
+  déplacements, pour que le tube la touche à l'écran quand le contact a lieu.
+  Avec l'amplification d'office (×53 sur le collecteur à trois dérivations), un
+  jeu de 10 mm paraissait très grand.
+- **Choix (décembre 2026)** : l'amplification d'office est limitée pour que le
+  plus grand jeu dessiné ne dépasse pas 0,75 diamètre du tube, sans descendre
+  sous 1/5 de sa valeur habituelle (`totalScale`, `src/ui/results.js`). Le
+  curseur l'augmente. En contrepartie, la déformée est moins ample, et les jeux
+  restent agrandis sur la déformée de poids.
+- **Alternatives** : revenir à l'amplification d'office sans limite ; annoter le
+  jeu réel sur le dessin (essayé, écarté : trop chargé) ; dessiner la butée à
+  une distance fixe, le contact à l'écran n'étant alors plus celui du calcul.
 
 # C. Résolus
 

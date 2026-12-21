@@ -3,6 +3,7 @@
 
 import { eqName, coveredText } from '../codes/common.js';
 import { h } from './dom.js';
+import { missingTees } from './junctions.js';
 import { fmt } from '../core/units.js';
 import { combineSigned } from '../analysis.js';
 import { SUPPORT_KINDS } from '../components/support.js';
@@ -88,8 +89,9 @@ export function buildScene(state) {
       const at = maxDispNode(mesh, c.u);
       const digits = umax >= 10 ? 1 : 2;
       if (c.signed) {
-        const scale = umax > 0 ? ((0.06 * size) / umax) * display.scale : 0;
         // état de poids : déplacement total, les jeux sont dessinés à la même amplification
+        const base = c.type === 'weight' ? totalScale(mesh, umax, 0.06) : umax > 0 ? (0.06 * size) / umax : 0;
+        const scale = base * display.scale;
         scene.displacement = { u: c.u, signed: true, physical: c.type === 'weight', scale, colorOf: dispColor, colorMax: umax };
         scene.legend = {
           title: t('Déplacement total — {id}', { id: c.id }),
@@ -109,7 +111,7 @@ export function buildScene(state) {
     // séisme rejoué (solveur temporel) : déplacement total à l'instant courant, tenu à jour par le lecteur
     const player = state.player;
     const umax = player.umax;
-    const scale = umax > 0 ? ((0.05 * size) / umax) * display.scale : 0;
+    const scale = totalScale(mesh, umax, 0.05) * display.scale;
     scene.displacement = { u: player.u, signed: true, physical: true, scale, colorOf: dispColor, colorMax: umax };
     scene.timeline = player;
     scene.animate = player.playing;
@@ -182,6 +184,24 @@ function modelSize(mesh) {
   for (const n of mesh.nodes) [n.x, n.y, n.z].forEach((v, d) => ((mn[d] = Math.min(mn[d], v)), (mx[d] = Math.max(mx[d], v))));
   return Math.max(...mx.map((v, d) => v - mn[d]), 1000);
 }
+/**
+ * Amplification de base d'une déformée totale (poids, séisme animé). Les jeux sont dessinés à la
+ * même amplification que les déplacements : elle est limitée pour que le plus grand jeu reste
+ * de l'ordre du diamètre du tube, sans descendre sous 1/5 de l'amplification normale.
+ */
+export function totalScale(mesh, umax, share) {
+  if (!(umax > 0)) return 0;
+  const free = (share * modelSize(mesh)) / umax;
+  let cap = Infinity;
+  for (const s of mesh.springs) {
+    if (!s.gapped) continue;
+    const od = Math.max(0, ...mesh.nodeElems[s.node].filter((e) => e.kind !== 'valve').map((e) => e.sec.od));
+    for (const g of [s.gapMinus, s.gapPlus]) if (g > 0 && Number.isFinite(g) && od > 0) cap = Math.min(cap, (GAP_SHARE * od) / g);
+  }
+  return Math.min(free, Math.max(cap, free / 5));
+}
+const GAP_SHARE = 0.75; // plus grand jeu dessiné, en part du diamètre du tube
+
 // Couleurs de catégories (matériaux, sections) : teintes bien distinctes
 const CATEGORY_COLORS = ['#1f77b4', '#ff7f0e', '#2ca02c', '#d62728', '#9467bd', '#8c564b', '#e377c2', '#17becf', '#bcbd22', '#7f7f7f'];
 
@@ -240,11 +260,12 @@ export function renderResultsPanel(app) {
       'section',
       { class: 'card' },
       h('h3', {}, t('Calcul')),
-      h('button', { class: 'primary wide', onclick: () => app.run() }, r ? t('Relancer le calcul') : t('Lancer le calcul')),
+      h('button', { class: 'primary wide run-button', disabled: st.busy, onclick: () => app.run() }, h('span', { class: 'run-icon', 'aria-hidden': 'true' }, '▶'), r ? t('Relancer le calcul') : t('Lancer le calcul')),
       st.runError ? h('div', { class: 'alert error' }, h('b', {}, t('Calcul impossible')), h('pre', {}, st.runError)) : null,
       r ? h('p', { class: 'muted' }, t('{nodes} nœuds, {elems} éléments, {dof} DDL — {ms} ms', { nodes: r.mesh.nodes.length, elems: r.mesh.elements.length, dof: r.sys.n, ms: r.elapsed })) : h('p', { class: 'muted' }, t('Aucun résultat : modifiez le modèle puis lancez le calcul.')),
       r && timingText(r) ? h('p', { class: 'muted' }, timingText(r)) : null,
       r?.warnings?.length ? h('div', { class: 'alert warn' }, h('ul', {}, r.warnings.map((w) => h('li', {}, w)))) : null,
+      r ? missingTees(app) : null,
     ),
   );
   if (!r) return h('div', {}, out);

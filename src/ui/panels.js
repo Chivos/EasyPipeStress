@@ -22,6 +22,7 @@ import { showModal } from './results.js';
 import { mathNode, mathTextNode } from './math.js';
 import { TRANSIENT, accelerogramCount, lowCountWarning } from '../transient.js';
 import { openCatalogDialog } from './catalog.js';
+import { missingTees } from './junctions.js';
 import { t, decimals } from '../i18n.js';
 import { materialFitsCode, sourceText, CODE_LABELS } from '../core/catalog.js';
 
@@ -817,6 +818,7 @@ function geometryPanel(app) {
     section(
       t('Tés'),
       help('Un té se place au nœud de jonction de trois tubes (créer la dérivation en ajoutant un tube depuis un nœud qui en relie déjà deux). Son facteur d’intensification i s’applique aux extrémités des trois branches au nœud.'),
+      missingTees(app),
       componentTable(app, 'tee'),
     ),
   );
