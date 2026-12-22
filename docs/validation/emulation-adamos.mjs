@@ -5,14 +5,16 @@
 // sont recalculés avec les contacts du moment, et chacun est intégré exactement.
 //
 // Deux différences voulues avec le solveur de l'application (src/transient.js) :
-//   - amortissement : ici, le taux saisi s'applique aux modes de la configuration du moment, contacts
-//     compris ; dans l'application, aux modes de la configuration de départ ;
+//   - amortissement : la règle est la même (le taux s'applique aux modes de la configuration du moment,
+//     contacts compris), mais ici chaque mode recalculé reçoit son taux exact ; l'application passe par
+//     une loi ajustée, sans recalculer les modes (src/fem/contact-damping.js) ;
 //   - contacts : ici, inclus dans la raideur ; dans l'application, appliqués en efforts.
 // Le maillage, les masses, les raideurs, les lois de contact et les réponses unitaires sont ceux de
 // l'application : l'émulation contrôle la résolution, pas le modèle.
 import { symmetricEigen } from '../../src/core/linalg.js';
 import { branch, zoneOf } from '../../src/fem/contact.js';
 import { prepareTimeHistory } from '../../src/transient.js';
+import { dampingOf } from '../../src/loads/seismic.js';
 
 const G = 9806.65; // mm/s²
 
@@ -39,7 +41,7 @@ function oscillator(w, xi, h) {
  */
 export function emulateAdamos({ model, result, picks, cutoff = Infinity, step = 5e-5, sampling = 5e-4 }) {
   const lc = model.loadCases.find((c) => c.type === 'seismic');
-  const xi = lc.damping / 100;
+  const xi = (w) => dampingOf(lc, w / (2 * Math.PI)); // taux constant ou variable avec la fréquence
   const { shared } = prepareTimeHistory({ model, mesh: result.mesh, sys: result.sys }, lc, { nonlinear: result.nonlinear, options: { basisCutoff: 1e9, basisModes: 5000 } });
   const { omega, gamma, contacts, starts, data, unique, map, sign } = shared.bases[0];
   const m = omega.length, nc = contacts.length, d0 = starts[0];
@@ -73,7 +75,7 @@ export function emulateAdamos({ model, result, picks, cutoff = Infinity, step = 
       load: onModes(constant),
       gamma: gamma.map((g) => (g ? onModes(g) : null)),
       psi: contacts.map((c) => onModes(c.psi)),
-      steps: values.map((w2) => (w2 > (2 * Math.PI * cutoff) ** 2 ? [0, 0, 0, 1 / w2, 0, 0, 0, 0] : oscillator(Math.sqrt(w2), xi, step))),
+      steps: values.map((w2) => (w2 > (2 * Math.PI * cutoff) ** 2 ? [0, 0, 0, 1 / w2, 0, 0, 0, 0] : oscillator(Math.sqrt(w2), xi(Math.sqrt(w2)), step))),
     };
     known.set(key, out);
     return out;

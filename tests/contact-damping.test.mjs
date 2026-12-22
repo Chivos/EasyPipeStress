@@ -48,6 +48,34 @@ test('amortissement d’une configuration : chaque mode de la nouvelle configura
   }
 });
 
+test('aucun contact ne change d’état : la règle d’amortissement est sans effet, au bit près', () => {
+  const rand = prng(3), m = 10, steps = 800, xi = 0.05;
+  const omega = Float64Array.from({ length: m }, () => HZ * 60 ** rand());
+  const system = {
+    omega, xi: new Float64Array(m).fill(xi), dt: 0.002, steps, substeps: 8,
+    gamma: [Float64Array.from({ length: m }, () => rand() - 0.5), null, null],
+    acc: [Float64Array.from({ length: steps + 1 }, () => 2000 * (rand() - 0.5)), null, null],
+  };
+  const psi = () => Float64Array.from({ length: m }, () => rand() - 0.5);
+  const contacts = (gap, start) => [
+    { law: { d1: -gap, d2: gap, k: [1e6, 0, 0, 1e6] }, psi: psiOpen, d0: 0, f0: 0, k0: 0 }, // jeu ouvert
+    { law: { d1: -Infinity, d2: Infinity, k: [0, 500, 0, 0] }, psi: psiClosed, d0: start, f0: 500 * start, k0: 500 }, // appui chargé
+  ];
+  const psiOpen = psi(), psiClosed = psi();
+  const run = (list, damping) => {
+    const states = [], r = integrate({ ...system, contacts: list, damping, onStep: (q) => states.push(Float64Array.from(q)) });
+    return { states, changes: r.changes };
+  };
+  const fit = fitDamping(() => xi);
+  const still = run(contacts(1e6, -1e6), fit);
+  assert.deepEqual(still.changes, [0, 0]);
+  assert.deepEqual(still.states, run(contacts(1e6, -1e6), null).states);
+  // contre-épreuve : dès que les contacts travaillent, la règle change la réponse
+  const working = run(contacts(0.02, -0.02), fit);
+  assert.ok(working.changes.every((n) => n > 4), `${working.changes}`);
+  assert.notDeepEqual(working.states, run(contacts(0.02, -0.02), null).states);
+});
+
 test('tuyauterie décollée de son appui : elle oscille avec le taux saisi, pas avec l’amortissement de la ligne posée', () => {
   // une masse unité : 30 Hz posée sur son appui, 2 Hz en l'air. Une accélération constante la tient en l'air ;
   // écartée de 10 mm, elle doit perdre exp(−2πξ/√(1−ξ²)) par cycle

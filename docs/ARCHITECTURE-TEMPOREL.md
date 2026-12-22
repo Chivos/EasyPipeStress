@@ -39,8 +39,8 @@ au temporel ne sont affichés et lus qu'avec ce solveur.
 | `src/ui/results.js`, `src/ui/report.js` | Carte du calcul temporel et note de calcul |
 | `src/ui/panels.js` | Champs du cas sismique, tableau des accélérogrammes importés |
 | `tests/transient.test.mjs`, `tests/integration.test.mjs`, `tests/records.test.mjs`, `tests/wavelet.test.mjs` | Tests du solveur, du schéma d'intégration, des signaux et des ondelettes |
-| `tests/contact-damping.test.mjs` | Loi d'amortissement ajustée, taux de chaque mode d'une configuration quelconque, oscillation d'une ligne décollée |
-| `tests/transient-reactions.test.mjs` | Réactions de chaque exemple livré : base réduite comparée à tous les modes |
+| `tests/contact-damping.test.mjs` | Loi d'amortissement ajustée, taux de chaque mode d'une configuration quelconque, oscillation d'une ligne décollée, aucun effet dans l'état de départ |
+| `tests/transient-reactions.test.mjs` | Réactions de chaque exemple livré : base réduite comparée à tous les modes ; valeurs figées du collecteur |
 | `tests/adamos.test.mjs`, `tests/adamos-listing.test.mjs` | Cas « NL-ADAMOS » : fichiers PIPESTRESS, recoupement par une méthode indépendante, comparaison aux valeurs relevées |
 | `tests/aster.test.mjs`, `tests/contact-references.test.mjs` | Comparaisons du solveur à des cas publiés |
 

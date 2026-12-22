@@ -55,10 +55,16 @@ test('solveur temporel : même réponse qu’une méthode à modes recalculés',
     ['butées à jeu', twin({ record: short(record), stops: STOPS }), [['B1', 1], ['B2', 0], ['B3', 1]], [['20', 1], ['40', 0], ['40', 1], ['60', 1]]],
     ['appuis qui décollent', twin({ record: short(amplified(record, LIFT_FACTOR)), lift: true }), [], [['20', 2], ['40', 2], ['60', 2]]],
   ];
-  // presque sans amortissement : contacts et intégration seuls ; à 5 % : règle d'amortissement en plus
-  for (const damping of [0.01, 5]) for (const [name, model, forces, moves] of cases) {
+  // presque sans amortissement : contacts et intégration seuls ; à 5 % : règle d'amortissement en plus ;
+  // taux variable : la loi ajustée doit suivre celle du cas, à l'écart admis près (THEORIE § 8.3)
+  const laws = [
+    ['0,01 %', { damping: 0.01 }, 0.03, 0.01],
+    ['5 %', { damping: 5 }, 0.03, 0.01],
+    ['5 à 2 % entre 10 et 20 Hz', { dampingLaw: 'variable', dampLow: 5, fLow: 10, dampHigh: 2, fHigh: 20 }, 0.03, 0.02],
+  ];
+  for (const [law, damping, onForces, onMoves] of laws) for (const [name, model, forces, moves] of cases) {
     const lc = model.loadCases.find((c) => c.type === 'seismic');
-    lc.damping = damping;
+    Object.assign(lc, damping);
     const result = runAnalysis(model);
     const { nodes, elements, supports } = result.mesh;
     const first = nodes.length * 6 + elements.length * 12;
@@ -71,6 +77,6 @@ test('solveur temporel : même réponse qu’une méthode à modes recalculés',
     const app = runSet(shared, 0);
     const ref = emulateAdamos({ model, result, picks });
     assert.ok(ref.changes.some((n) => n > 5), `${name} : trop peu de chocs (${ref.changes})`);
-    picks.forEach((k, i) => near(app.worst[k], ref.worst[i], i < forces.length ? 0.03 : 0.01, `${name}, ${damping} %, ${[...forces, ...moves][i]}`));
+    picks.forEach((k, i) => near(app.worst[k], ref.worst[i], i < forces.length ? onForces : onMoves, `${name}, ${law}, ${[...forces, ...moves][i]}`));
   }
 });
