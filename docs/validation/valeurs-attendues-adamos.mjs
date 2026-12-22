@@ -128,16 +128,15 @@ const componentText = (title, factorZ) => `${[
   `1    0.0  0.0  1.0    ${SERIES.Z}   0.0   ${factorZ.toFixed(1)}   A`,
 ].join('\n')}\n`;
 
-const FOLDER = 'C:\\ADAMOS\\';
 const fhfileText = () => `${[
-  `* A ADAPTER : DOSSIER ${FOLDER} (SANS ESPACE)`,
+  '* A LANCER DEPUIS LE DOSSIER DES FICHIERS ; 80 CARACTERES PAR LIGNE AU PLUS',
   ...[['nl-adamos', 'PASSAGE 1'], ['nl-adamos-2', 'PASSAGE 2, VERTICAL X 4']].flatMap(([name, title]) => [
-    `FHFILECOMMAND  NL-ADAMOS ${title}`, `FILE_COMP  ${FOLDER}${name}.comp`, `FILE_LOAD  ${FOLDER}nl-adamos.load`, `FILE_TAC   ${FOLDER}${name}.tac`, 'END', '*']),
+    `FHFILECOMMAND  NL-ADAMOS ${title}`, `FILE_COMP  ${name}.comp`, 'FILE_LOAD  nl-adamos.load', `FILE_TAC   ${name}.tac`, 'END', '*']),
 ].join('\n')}\n`;
 const pipestressText = () => `${[
-  `* A ADAPTER : DOSSIER ${FOLDER} (SANS ESPACE)`,
+  '* A LANCER DEPUIS LE DOSSIER DES FICHIERS',
   '* SELON LA VERSION, LE PREMIER MOT-CLE EST CONTROL AU LIEU DE PIPESTRESS',
-  ...['nl-adamos', 'nl-adamos-2'].flatMap((name) => ['PIPESTRESS   1', `USER_PATH    ${FOLDER}`, `DATA         ${name}.fre`, `THACC        ${name}.tac`, 'END', '*']),
+  ...['nl-adamos', 'nl-adamos-2'].flatMap((name) => ['PIPESTRESS   1', 'USER_PATH    .\\', `DATA         ${name}.fre`, `THACC        ${name}.tac`, 'END', '*']),
 ].join('\n')}\n`;
 
 // ---------------------------------------------------------------------------------------
@@ -159,6 +158,8 @@ function deck(limits = null) {
       '*  CAS 50 : PACC, METHODE ADAMOS, BUTEES ACTIVES');
   } else {
     p('* NL-ADAMOS, PASSAGE 2 : APPUIS SIMPLES QUI DECOLLENT, SANS BUTEE',
+      '*  CAS 1   : CAS DE REFERENCE DE LA CARTE FREQ, SANS AUTRE USAGE (GAPR DE',
+      '*            RAIDEUR NULLE : LIGNE TENUE PAR SES SEULS ANCRAGES)',
       '*  CAS 100 : POIDS (NCAS) : DONNE LES REACTIONS REPRISES EN L2',
       '*  CAS 50  : PACC, METHODE ADAMOS, SEISME VERTICAL X 4');
   }
@@ -166,7 +167,8 @@ function deck(limits = null) {
     '* VALEURS ATTENDUES : NL-ADAMOS-VALEURS-ATTENDUES.MD', `* ${'='.repeat(68)}`,
     '* ORDRE IMPOSE : FREQ, LCAS, NCAS, RACC, PACC',
     '* (la carte FREQ ignore les GAPR : raideur nulle en dynamique lineaire)',
-    `FREQ FR=${CUTOFF} MP=400 RP=0 TI=/${limits ? 'MODES SANS APPUI VERTICAL' : 'MODES SANS BUTEE'}/`);
+    '* RF=1 : module du cas 1 (20 C), obligatoire avec MD=1 (erreur 173 sinon)',
+    `FREQ RF=1 FR=${CUTOFF} MP=400 RP=0 TI=/${limits ? 'MODES SANS APPUI VERTICAL' : 'MODES SANS BUTEE'}/`);
   if (!limits) {
     p('LCAS CA=1 TY=3 EQ=2 TI=/POIDS + PRESSION/',
       '* FD=0 AR=0 1-9999 : enveloppe dans le temps sur toutes les lignes',
@@ -175,7 +177,8 @@ function deck(limits = null) {
       '     FD=0 AR=0 1-9999',
       `PACC CA=50 EV=1 TY=1 DP=${num(DAMPING)} AR=0 FR=${num(CUTOFF)} TI=/ADAMOS BUTEES/`);
   } else {
-    p('NCAS CA=100 TY=3 EQ=2 TI=/POIDS + PRESSION/',
+    p('LCAS CA=1 TY=3 EQ=2 TI=/REFERENCE SANS APPUI/',
+      'NCAS CA=100 TY=3 EQ=2 TI=/POIDS + PRESSION/',
       `PACC CA=50 EV=1 TY=1 DP=${num(DAMPING)} AR=0 FR=${num(CUTOFF)} TI=/ADAMOS APPUIS SIMPLES/`);
   }
   p('', '*----------------------------MATERIAL',
@@ -187,7 +190,7 @@ function deck(limits = null) {
     '* DN200 219.1 x 8.18, acier seul 42.549 kg par m, plein d eau',
     'CROS CD=1 OD=219.1 WT=8.18 MA=42.549 SO=1',
     '*----------------------------DESIGN AND OPERATING DATA',
-    'MATL CD=100', 'DESN TE=20. PR=3', `OPER CA=${limits ? 100 : 1} TE=20. PR=3`,
+    'MATL CD=100', 'DESN TE=20. PR=3', 'OPER CA=1 TE=20. PR=3', ...(limits ? ['OPER CA=100 TE=20. PR=3'] : []),
     '*----------------------------ANCHOR COORDINATES',
     'COOR PT=10 AX=0. AY=0. AZ=0.',
     '*----------------------------PIPING GEOMETRY', 'CROS CD=1', '');
@@ -295,14 +298,13 @@ function sheet(c, record) {
   p('## 1. `THACC` ou `THAFF` ?', '');
   p('`THACC` : accélérations imposées aux supports, donc un séisme (cartes `RACC` et `PACC`). `THAFF` : forces appliquées en des points de la ligne, par exemple un coup de bélier (cartes `GCAS` et `PCAS`). Ici, `THACC`.', '');
   p('## 2. Lancer les calculs', '');
-  p(`ADAMOS est la méthode de calcul de la carte \`PACC\`, pas un programme à installer. \`${FOLDER}\` n’est qu’un exemple de dossier de travail : n’importe quel dossier convient, sauf celui des programmes.`, '');
+  p(`ADAMOS est la méthode de calcul de la carte \`PACC\`, pas un programme à installer. Tout se lance depuis un dossier de travail quelconque, où l’on copie les fichiers.`, '');
   p('| Étape | Fichiers | Résultat |', '|---|---|---|');
-  p('| 1. Copier les fichiers dans un dossier sans espace dans son chemin | tous | — |');
-  p(`| 2. Remplacer \`${FOLDER}\` par ce dossier | \`nl-adamos-fhfile.cmd\`, \`nl-adamos-pipestress.cmd\` | — |`);
-  p('| 3. Programme FHFILE | `nl-adamos-fhfile.cmd`, `nl-adamos.comp`, `nl-adamos-2.comp`, `nl-adamos.load` | `nl-adamos.tac`, `nl-adamos-2.tac` (fichiers THACC, binaires) |');
-  p('| 4. PIPESTRESS, deux passages | `nl-adamos-pipestress.cmd`, `nl-adamos.fre`, `nl-adamos-2.fre` | `.pri`, `.prd` et `.prr` des deux passages |', '');
-  p('Les fichiers `.cmd` sont des fichiers de commandes de FHFILE et de PIPESTRESS, pas des scripts Windows : ne pas les ouvrir par un double-clic. Selon la version du logiciel, le premier mot-clé du fichier de commandes de PIPESTRESS est `CONTROL` au lieu de `PIPESTRESS`. Si PIPESTRESS est lancé depuis son interface, y indiquer le fichier `.tac` comme fichier THACC.', '');
-  p('Il faut deux passages, car PIPESTRESS n’accepte qu’une carte `PACC` par exécution. Sorties utiles : fréquences, poids, et rapports R-1, R-1.1, R-3 et R-6 des cas 40 et 50 (`.prr`).', '');
+  p('| 1. Copier les fichiers dans un dossier sans espace dans son chemin, et y ouvrir une invite de commandes | tous | — |');
+  p('| 2. Lancer FHFILE ; répondre `Y`, puis `nl-adamos-fhfile.cmd` | `nl-adamos-fhfile.cmd`, `nl-adamos.comp`, `nl-adamos-2.comp`, `nl-adamos.load` | `nl-adamos.tac`, `nl-adamos-2.tac` (fichiers THACC, binaires) |');
+  p('| 3. Lancer PIPESTRESS ; donner `nl-adamos-pipestress.cmd` | `nl-adamos-pipestress.cmd`, `nl-adamos.fre`, `nl-adamos-2.fre` | `.pri`, `.prd` et `.prr` des deux passages |', '');
+  p('Les fichiers `.cmd` sont des fichiers de commandes de FHFILE et de PIPESTRESS, pas des scripts Windows : ne pas les ouvrir par un double-clic. Leurs noms de fichiers sont sans dossier : FHFILE coupe chaque ligne à 80 caractères (constaté, alors que l’aide en annonce 200), ce qui tronque un chemin long. Selon la version du logiciel, le premier mot-clé du fichier de commandes de PIPESTRESS est `CONTROL` au lieu de `PIPESTRESS`. Si PIPESTRESS est lancé depuis son interface, y indiquer le fichier `.tac` comme fichier THACC.', '');
+  p('Il faut deux passages, car PIPESTRESS n’accepte qu’une carte `PACC` par exécution. Une erreur dans le premier passage arrête aussi le second : dans ce cas, lancer le second avec son propre fichier de commandes. Sorties utiles : fréquences, poids, et rapports R-1, R-1.1, R-3 et R-6 des cas 40 et 50 (`.prr`).', '');
   p('**Points à surveiller au premier passage**', '');
   p('- `RACC` et `PACC` dans la même exécution (passage 1) : si le logiciel refuse, supprimer les trois lignes de la carte `RACC`.');
   p('- `GAPR` avec `D1=0. D2=0.` et l’effort limite `L2` (passage 2) : c’est la représentation choisie ici pour un appui simple chargé par le poids, puisqu’ADAMOS part du repos sans le poids. Elle suppose que l’appui se recharge par le même chemin (courbe sans hystérésis), comme le montre la figure de l’aide.');

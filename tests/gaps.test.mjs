@@ -237,11 +237,18 @@ test('cas de comparaison « NL-JEUX-SEISME » : chaque support change d’état 
 
 test('jeux de données de comparaison : cartes d’analyse dans l’ordre imposé (FREQ, LCAS, NCAS, RCAS, CCAS, CSTR, SPEC)', async () => {
   const fs = await import('node:fs');
-  const { checkAnalysisOrder } = await import('../docs/validation/valeurs-attendues-collecteur.mjs');
+  const { checkAnalysisOrder, checkReferenceCase } = await import('../docs/validation/valeurs-attendues-collecteur.mjs');
   const dir = new URL('../docs/validation/', import.meta.url);
   const decks = fs.readdirSync(dir).filter((f) => f.endsWith('.fre'));
   assert.equal(decks.length, 8);
-  for (const f of decks) assert.ok(checkAnalysisOrder(fs.readFileSync(new URL(f, dir), 'utf8')), f);
+  for (const f of decks) {
+    const text = fs.readFileSync(new URL(f, dir), 'utf8');
+    assert.ok(checkAnalysisOrder(text), f);
+    assert.ok(checkReferenceCase(text), f);
+  }
+  // erreur 173 : module à chaud sans cas de référence sur la carte FREQ
+  assert.throws(() => checkReferenceCase('TITL CV=10 MD=1\nFREQ FR=100\n'), /FREQ sans RF/);
+  assert.throws(() => checkReferenceCase('TITL CV=10 MD=1\nFREQ RF=100 FR=100\nNCAS CA=100\nOPER CA=100 TE=20.\n'), /cas de référence 100/);
   // les deux écritures qui ont arrêté le calcul : RCAS avant un cas statique, SPEC avant un cas
   assert.throws(() => checkAnalysisOrder('FREQ RF=1\nRCAS CA=30\nLCAS CA=1\n'), /LCAS après une carte RCAS/);
   assert.throws(() => checkAnalysisOrder('LCAS CA=1\nRCAS CA=70\nNCAS CA=100\n'), /NCAS après une carte RCAS/);

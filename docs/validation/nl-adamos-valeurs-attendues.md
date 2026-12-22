@@ -8,18 +8,17 @@ Comparaison du solveur temporel de l’application avec la méthode ADAMOS de PI
 
 ## 2. Lancer les calculs
 
-ADAMOS est la méthode de calcul de la carte `PACC`, pas un programme à installer. `C:\ADAMOS\` n’est qu’un exemple de dossier de travail : n’importe quel dossier convient, sauf celui des programmes.
+ADAMOS est la méthode de calcul de la carte `PACC`, pas un programme à installer. Tout se lance depuis un dossier de travail quelconque, où l’on copie les fichiers.
 
 | Étape | Fichiers | Résultat |
 |---|---|---|
-| 1. Copier les fichiers dans un dossier sans espace dans son chemin | tous | — |
-| 2. Remplacer `C:\ADAMOS\` par ce dossier | `nl-adamos-fhfile.cmd`, `nl-adamos-pipestress.cmd` | — |
-| 3. Programme FHFILE | `nl-adamos-fhfile.cmd`, `nl-adamos.comp`, `nl-adamos-2.comp`, `nl-adamos.load` | `nl-adamos.tac`, `nl-adamos-2.tac` (fichiers THACC, binaires) |
-| 4. PIPESTRESS, deux passages | `nl-adamos-pipestress.cmd`, `nl-adamos.fre`, `nl-adamos-2.fre` | `.pri`, `.prd` et `.prr` des deux passages |
+| 1. Copier les fichiers dans un dossier sans espace dans son chemin, et y ouvrir une invite de commandes | tous | — |
+| 2. Lancer FHFILE ; répondre `Y`, puis `nl-adamos-fhfile.cmd` | `nl-adamos-fhfile.cmd`, `nl-adamos.comp`, `nl-adamos-2.comp`, `nl-adamos.load` | `nl-adamos.tac`, `nl-adamos-2.tac` (fichiers THACC, binaires) |
+| 3. Lancer PIPESTRESS ; donner `nl-adamos-pipestress.cmd` | `nl-adamos-pipestress.cmd`, `nl-adamos.fre`, `nl-adamos-2.fre` | `.pri`, `.prd` et `.prr` des deux passages |
 
-Les fichiers `.cmd` sont des fichiers de commandes de FHFILE et de PIPESTRESS, pas des scripts Windows : ne pas les ouvrir par un double-clic. Selon la version du logiciel, le premier mot-clé du fichier de commandes de PIPESTRESS est `CONTROL` au lieu de `PIPESTRESS`. Si PIPESTRESS est lancé depuis son interface, y indiquer le fichier `.tac` comme fichier THACC.
+Les fichiers `.cmd` sont des fichiers de commandes de FHFILE et de PIPESTRESS, pas des scripts Windows : ne pas les ouvrir par un double-clic. Leurs noms de fichiers sont sans dossier : FHFILE coupe chaque ligne à 80 caractères (constaté, alors que l’aide en annonce 200), ce qui tronque un chemin long. Selon la version du logiciel, le premier mot-clé du fichier de commandes de PIPESTRESS est `CONTROL` au lieu de `PIPESTRESS`. Si PIPESTRESS est lancé depuis son interface, y indiquer le fichier `.tac` comme fichier THACC.
 
-Il faut deux passages, car PIPESTRESS n’accepte qu’une carte `PACC` par exécution. Sorties utiles : fréquences, poids, et rapports R-1, R-1.1, R-3 et R-6 des cas 40 et 50 (`.prr`).
+Il faut deux passages, car PIPESTRESS n’accepte qu’une carte `PACC` par exécution. Une erreur dans le premier passage arrête aussi le second : dans ce cas, lancer le second avec son propre fichier de commandes. Sorties utiles : fréquences, poids, et rapports R-1, R-1.1, R-3 et R-6 des cas 40 et 50 (`.prr`).
 
 **Points à surveiller au premier passage**
 
