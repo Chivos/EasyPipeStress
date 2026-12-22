@@ -555,6 +555,34 @@ test('chocs : la base réduite donne les efforts d’une base contenant tous les
   }
 });
 
+test('réactions des ancrages : pas d’effort fictif quand des appuis simples et une butée latérale agissent ensemble', () => {
+  // ligne plane en L sur appuis simples, qu'une butée à jeu arrête sur le côté : les suites de vecteurs
+  // des contacts sont longues, et leur partie approchée ne doit pas passer dans les supports rigides
+  const m = emptyModel();
+  m.sections = [{ id: 'DN200', name: 'DN200', od: 219.1, t: 8.18, millTol: 12.5, corrosion: 0, fluidDensity: 1000, insulThk: 0, insulDensity: 0 }];
+  const pipe = { type: 'pipe', section: 'DN200', material: 'P265GH', T1: 20, P1: 1, dy: 0, dz: 0 };
+  m.components.push(
+    { ...pipe, n1: '10', n2: '20', dx: 4000 }, { ...pipe, n1: '20', n2: '30', dx: 4000 }, { ...pipe, n1: '30', n2: '40', dx: 0, dy: 4000 }, { ...pipe, n1: '40', n2: '50', dx: 0, dy: 4000 },
+    { type: 'bend', node: '30', radiusType: '', radius: 305, t: '', divisions: '' },
+    { type: 'support', node: '10', kind: 'anchor' }, { type: 'support', node: '50', kind: 'anchor' },
+    { type: 'support', node: '20', kind: 'rest', stiffness: 5e4 }, { type: 'support', node: '40', kind: 'rest', stiffness: 5e4 },
+    { type: 'support', node: '20', kind: 'custom', dofs: 'DY', gap: '1', stiffness: 2e4 },
+  );
+  const wave = (f, a) => Array.from({ length: 601 }, (_, i) => a * Math.sin(2 * Math.PI * f * i * 0.005) * Math.sin((Math.PI * i) / 600));
+  m.loadCases = m.loadCases.filter((c) => c.type !== 'seismic');
+  m.loadCases.push({ type: 'seismic', id: 'E1', label: 'E1', active: true, signals: 'imported', records: [{ name: 'essai', dt: 0.005, X: wave(5, 1), Y: wave(7, 2), Z: wave(9, 0.15) }], damping: 5, cutoff: 100 });
+  m.settings.solver = 'transient';
+  const model = ensureIds(normalizeModel(m));
+  const r = runAnalysis(model);
+  const lc = model.loadCases.find((c) => c.type === 'seismic');
+  const run = (options) => runSet(prepareTimeHistory({ model, mesh: r.mesh, sys: r.sys }, lc, { nonlinear: r.nonlinear, factor: 1, options }).shared, 0);
+  const reduced = run({}), full = run({ basisCutoff: 1e9, basisModes: 2000 });
+  assert.ok(full.changes.some((n) => n > 4), 'la butée doit être touchée plusieurs fois');
+  const first = r.mesh.nodes.length * 6 + r.mesh.elements.length * 12;
+  const top = Math.max(...Array.from({ length: r.mesh.supports.length * 6 }, (_, k) => (k % 6 < 3 ? full.worst[first + k] : 0)));
+  for (let k = 0; k < r.mesh.supports.length * 6; k++) if (k % 6 < 3) near(reduced.worst[first + k], full.worst[first + k], 0.02, `réaction ${k}`, 0.02 * top);
+});
+
 test('coefficients de niveau : proportionnels sans contact, recalculés avec contact', () => {
   const levels = [{ level: 'C', enabled: true, factor: 1 }, { level: 'D', enabled: true, factor: 2 }];
   const pick = (r, id, label, dof) => r.cases.find((c) => c.id === id).supportLoads[support(r, label) * 6 + dof];

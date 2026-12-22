@@ -95,7 +95,7 @@ clic « Calculer »         ▼
 | 1. Signaux | `signalPlan` | plan (bande, pas, durée, jeux) |
 | 2. Supports | `splitSupports` | ressorts linéaires, auto-bloquants ; contacts et leur loi sous séisme |
 | 3. États de départ | `startingGroups` | états statiques regroupés par configuration des contacts |
-| 4. Modèle réduit | `reduceConfiguration` | par configuration : système de base, modes, base réduite, réponses unitaires compressées |
+| 4. Modèle réduit | `reduceConfiguration` | par configuration : système de base, modes, base réduite, réponses unitaires compressées (`unitRows` : efforts tirés de l'équilibre, jamais de K·u) |
 | 5. Pas de temps | `timeSteps` | pas d'intégration, pas fins des chocs |
 | 6. Données d'un jeu | `sharedData` | `shared`, envoyé aux tâches de fond |
 | Dépouillement | `finishTimeHistory` → `directionSummary`, `signedExtremes`, `recordedHistory`, `timeHistoryInfo` | réponse du cas et `info` |

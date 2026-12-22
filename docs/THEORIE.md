@@ -1373,6 +1373,24 @@ système réduit est un ensemble d'oscillateurs découplés, que seuls les conta
 couplent. Un contact qui quitte son état de départ agit par l'écart de son
 effort au ressort linéaire du système de base (méthode des pseudo-forces).
 
+**Efforts tirés de l'équilibre.** Les déplacements sont ceux de la base réduite.
+Les efforts dans la tuyauterie et sur les supports ne sont pas pris comme K·u,
+mais comme la réponse statique à l'ensemble des charges du moment (sol,
+contacts, inertie, amortissement) :
+
+    K·u = P − Σᵢ M·vᵢ·(vᵢᵀ·P − ωᵢ²·qᵢ)
+
+où vᵢ, ωᵢ et qᵢ sont les vecteurs de la base, leurs pulsations et leurs
+coordonnées, et P les charges du sol et des contacts (méthode des accélérations
+modales). Pour un mode propre, les deux écritures sont égales. Pour un vecteur
+de Ritz, qui n'est qu'une approximation, K·u multiplie l'erreur de déplacement
+par la raideur du support : 10⁻⁶ mm sur un ancrage rigide (10¹⁰ N/mm) font
+10 kN. Entre la révision de décembre 2026 et cette correction, des réactions
+d'ancrage de lignes à contacts étaient ainsi surestimées, de 3 à 10 fois sur
+certaines composantes du collecteur ; les efforts et moments dans les tubes ne
+l'étaient pas. Elles sont maintenant à moins de 1 % du plus grand effort sur
+support, par rapport à un calcul avec tous les modes.
+
 **Pourquoi une suite de vecteurs par contact.** Un choc sur une butée raide
 dure de l'ordre de la milliseconde, soit 500 à 1000 Hz : bien au-delà de la
 coupure sismique. Avec les seuls modes sous la coupure et une correction

@@ -204,9 +204,10 @@ export function unitResponses(omega, xi, h) {
  *                   raideur du contact déjà comptée dans le système de base (0 par défaut). Seul
  *                   l'écart à ce ressort linéaire est appliqué en effort : ΔF = F(d) − f0 − k0·(d − d0)
  * @param substeps   nombre de pas fins par pas courant quand un contact n'est pas dans son état de départ
- * @param onStep     (q, dF) appelée à chaque état enregistré (coordonnées, écarts d'effort ΔF des
- *                   contacts) : fin de chaque pas courant, points réguliers des intervalles à pas
- *                   fin, instant du pic d'effort de chaque contact
+ * @param onStep     (q, dF, ground) appelée à chaque état enregistré (coordonnées, écarts d'effort ΔF
+ *                   des contacts, accélération du sol dans chaque direction excitée) : fin de chaque
+ *                   pas courant, points réguliers des intervalles à pas fin, instant du pic d'effort
+ *                   de chaque contact
  * @param initial    { q, v } facultatif : coordonnées et vitesses à t = 0 (défaut : repos)
  * @param onFrame    (q, total, t) facultative, pour rejouer le mouvement : coordonnées et effort
  *                   total de chaque contact à l'instant t, tous les `frameStride` pas courants et
@@ -297,6 +298,13 @@ export function integrate({ omega, xi, gamma, acc, contacts, dt, steps, substeps
       for (let i = 0; i < m; i++) out[i] -= g[i] * a;
     }
   };
+  // accélération du sol dans les directions excitées, à la fraction w du pas courant
+  const shaken = [0, 1, 2].filter((d) => gamma[d]);
+  const ground = new Float64Array(shaken.length);
+  const groundAt = (step, w) => {
+    shaken.forEach((d, i) => (ground[i] = acc[d] ? acc[d][step - 1] + w * (acc[d][step] - acc[d][step - 1]) : 0));
+    return ground;
+  };
   load(0, pA);
   if (initial) {
     // départ hors du repos : état des contacts cohérent avec les coordonnées données
@@ -326,7 +334,7 @@ export function integrate({ omega, xi, gamma, acc, contacts, dt, steps, substeps
       refine = n > 1 && away(next);
       if (!refine) {
         accept();
-        onStep?.(now.q, now.dF);
+        onStep?.(now.q, now.dF, groundAt(step, 1));
         if (onFrame && step % frameStride === 0) onFrame(now.q, total, step * dt);
       }
     }
@@ -357,10 +365,10 @@ export function integrate({ omega, xi, gamma, acc, contacts, dt, steps, substeps
             snap[c].dF.set(now.dF);
           }
         }
-        if (rec) onStep?.(now.q, now.dF);
+        if (rec) onStep?.(now.q, now.dF, groundAt(step, w));
         if (onFrame && (j % FRAME_EVERY === 0 || j === n)) onFrame(now.q, total, (step - 1 + w) * dt);
       }
-      for (let c = 0; c < nc; c++) if (peakAt[c] > 0) onStep?.(snap[c].q, snap[c].dF);
+      for (let c = 0; c < nc; c++) if (peakAt[c] > 0) onStep?.(snap[c].q, snap[c].dF, groundAt(step, peakAt[c] / n));
       hot = left ? SETTLE : hot - 1;
     }
     if (nc) {
