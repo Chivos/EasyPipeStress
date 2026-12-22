@@ -2,6 +2,7 @@
 // Il est indépendant du maillage de calcul, construit à la demande par mesher.js.
 
 import { DEFAULT_MATERIALS } from './materials.js';
+import { switchSheets } from './allowables.js';
 import { DEFAULT_SECTIONS } from './sections.js';
 import { DEFAULT_PARAMS as RCCM_C_PARAMS } from '../codes/rccm-c.js';
 import { codes } from '../codes/index.js';
@@ -118,6 +119,31 @@ export function exampleModel() {
   return ensureIds(m);
 }
 
+/** Code pour lequel les valeurs S de la bibliothèque par défaut ont été établies. */
+const LIBRARY_CODE = 'rccm-c';
+
+/**
+ * Anciens projets d'un autre code, gardés avec les valeurs S de la bibliothèque : provenance
+ * inscrite dans le matériau, pour que le calcul le signale, et fiche de ce code gardée à part
+ * pour un retour. Les valeurs ne changent pas ;
+ * `sFrom` nul : l'utilisateur a déclaré les avoir vérifiées.
+ */
+function libraryS(materials, codeId) {
+  if (codeId === LIBRARY_CODE) return materials;
+  const column = (table) => JSON.stringify(table.map((r) => [+r.T, +r.S]));
+  return materials.map((mat) => {
+    const lib = mat.sFrom === undefined && !mat.origin && DEFAULT_MATERIALS.find((x) => x.id === mat.id);
+    return lib && column(lib.table) === column(mat.table) ? { ...mat, sFrom: LIBRARY_CODE, sheets: { [LIBRARY_CODE]: { table: structuredClone(mat.table) }, ...(mat.sheets ?? {}) } } : mat;
+  });
+}
+
+/** Change le code du projet : paramètres par défaut du nouveau code, et fiche de ce code pour chaque matériau. */
+export function changeCode(model, id) {
+  const from = model.code?.id;
+  model.code = { id, params: { ...(codes.get(id).defaults ?? {}) } };
+  if (from) switchSheets(model.materials, from, id);
+}
+
 /** Migration / complétion d'un modèle chargé depuis un fichier. */
 export function normalizeModel(raw) {
   const base = emptyModel();
@@ -138,6 +164,7 @@ export function normalizeModel(raw) {
   });
   m.nodeCoords = raw.nodeCoords ?? base.nodeCoords;
   m.loadCases = raw.loadCases ?? base.loadCases;
+  m.materials = libraryS(m.materials, m.code.id);
   m.version = MODEL_VERSION;
   return ensureIds(m);
 }

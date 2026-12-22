@@ -7,10 +7,10 @@ import { h, download } from './dom.js';
 import { showModal } from './results.js';
 import { codes } from '../codes/index.js';
 import {
-  parseCatalog, mergeCatalog, decodeCatalogBytes, catalogToCsv, catalogMaterial, sourceText,
+  parseCatalog, mergeCatalog, decodeCatalogBytes, catalogToCsv, addCatalogMaterial, sourceText,
   FAMILIES, CODE_LABELS,
 } from '../core/catalog.js';
-import { t } from '../i18n.js';
+import { t, decimals } from '../i18n.js';
 
 const KEY = 'easypipestress:catalogue';
 const GUIDE = 'https://github.com/Chivos/EasyPipeStress/blob/main/docs/catalogue/README.md';
@@ -93,19 +93,21 @@ export function openCatalogDialog(app) {
     const exists = m.materials.some((x) => x.id === target);
     const fits = !code || e.codes.includes(code);
     const label = (c) => CODE_LABELS[c] ?? c;
+    const extra = ['Rp1', 'Rm'].filter((k) => e.table.some((r) => r[k] != null));
     return h(
       'div',
       { class: 'catalog-preview' },
       h('h4', {}, `${e.repere} — ${e.designation}`),
-      h('p', { class: 'muted' }, `${t(FAMILIES[e.famille])} · ${t('source : {s}', { s: sourceText(e) })} · ${t('S valable pour : {codes}', { codes: e.codes.map(label).join(', ') })} · ρ = ${e.density} kg/m³, ν = ${fmtT(e.nu)}`),
+      h('p', { class: 'muted' }, `${t(FAMILIES[e.famille])} · ${t('source : {s}', { s: sourceText(e) })} · ${t('S valable pour : {codes}', { codes: e.codes.map(label).join(', ') })} · ρ = ${e.density} kg/m³, ν = ${fmtT(e.nu)}${e.A != null ? `, A = ${fmtT(e.A)} %` : ''}`),
       e.note ? h('p', { class: 'muted' }, e.note) : null,
       h(
         'table',
         { class: 'grid' },
-        h('thead', {}, h('tr', {}, ['T (°C)', 'E (MPa)', t('α moy. (10⁻⁶/°C)'), 'S (MPa)', 'Sy (MPa)'].map((x) => h('th', {}, x)))),
-        h('tbody', {}, e.table.map((r) => h('tr', {}, [r.T, r.E, r.alpha, r.S, r.Sy ?? '—'].map((v) => h('td', { class: 'num' }, fmtT(v)))))),
+        h('thead', {}, h('tr', {}, ['T (°C)', 'E (MPa)', t('α moy. (10⁻⁶/°C)'), 'S (MPa)', 'Sy (MPa)', ...extra.map((k) => ({ Rp1: decimals('Rp1,0 (MPa)'), Rm: 'Rm (MPa)' })[k])].map((x) => h('th', {}, x)))),
+        h('tbody', {}, e.table.map((r) => h('tr', {}, [r.T, r.E, r.alpha, r.S, r.Sy, ...extra.map((k) => r[k])].map((v) => h('td', { class: 'num' }, fmtT(v ?? '—')))))),
       ),
-      fits ? null : h('p', { class: 'warn-text' }, t('Colonne S établie pour {codes}, pas pour le code du projet ({code}) : ce n’est pas la même contrainte admissible.', { codes: e.codes.map(label).join(', '), code: codes.get(code)?.short ?? code })),
+      e.table.every((r) => r.S == null) ? h('p', { class: 'muted' }, t('S non donnée : elle sera calculée par la règle du code, à partir de R_p0,2 ou R_p1,0 et de R_m.')) : null,
+      fits ? null : h('p', { class: 'warn-text' }, t('Valeurs établies pour {codes}, pas pour le code du projet ({code}) : elles seront rangées dans la fiche {codes} du matériau, et S restera à saisir ou à calculer pour le code du projet.', { codes: e.codes.map(label).join(', '), code: codes.get(code)?.short ?? code })),
       e.table.some((r) => r.Sy == null) && code === 'rccm-c' ? h('p', { class: 'warn-text' }, t('Sy non donnée à toutes les températures : l’éq. (11) de la situation d’essai du RCC-M en a besoin à la température de référence.')) : null,
       h(
         'div',
@@ -114,7 +116,7 @@ export function openCatalogDialog(app) {
         h('input', { type: 'text', value: target, oninput: (ev) => ((st.target = ev.target.value), (btn.textContent = btnText())) }),
         (btn = h('button', { class: 'primary', onclick: () => add(e) }, btnText())),
       ),
-      exists ? h('p', { class: 'muted' }, t('Ce repère existe déjà dans le projet : ses valeurs seront remplacées, et les tubes qui l’utilisent prendront les nouvelles.')) : null,
+      exists ? h('p', { class: 'muted' }, t('Ce repère existe déjà dans le projet : sa fiche {codes} sera remplacée, et les tubes qui l’utilisent prendront les nouvelles valeurs. Ses fiches d’autres codes sont gardées.', { codes: e.codes.map(label).join(', ') })) : null,
     );
   };
   let btn = null;
@@ -125,11 +127,8 @@ export function openCatalogDialog(app) {
   };
   const add = (e) => {
     const id = st.target.trim() || e.repere;
-    const mat = catalogMaterial(e, id);
     app.update((mm) => {
-      const i = mm.materials.findIndex((x) => x.id === id);
-      if (i >= 0) mm.materials[i] = mat;
-      else mm.materials.push(mat);
+      addCatalogMaterial(mm, e, id);
       app.state.matSel = id;
     });
     app.toast(t('Matériau {id} ajouté au projet (source : {src}).', { id, src: sourceText(e) }));

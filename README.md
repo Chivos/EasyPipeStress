@@ -118,7 +118,10 @@ combined spectrally:
   off-axis centre of gravity: actuator, handwheel), point masses.
   Standard pipe sizes from ASME B36.10M / B36.19M. Tools to split a pipe or to
   turn it into a reducer or a valve.
-- **Materials**: properties versus temperature (E, mean α, allowable S, Sy).
+- **Materials**: properties versus temperature (E, mean α, allowable S, Sy), with
+  one data sheet per code. S is entered, or computed from the strengths by the
+  code rule (RCC-M, EN 13480-3, B31.3, CODETI); without it, pipes are reported as not
+  verified.
   A private material catalogue can be loaded from your own CSV files (filled by
   hand or by a local AI reading the code text, see
   [docs/catalogue](docs/catalogue/README.md)): it stays in your browser, is
@@ -348,7 +351,9 @@ d'être cumulée spectralement :
   ponctuelles. Sections normalisées ASME B36.10M / B36.19M.
   Outils pour diviser un tube ou le transformer en réduction ou en robinet.
 - **Matériaux** : propriétés selon la température (E, α moyen, admissible S,
-  Sy). Un catalogue privé de matériaux se charge depuis vos propres fichiers
+  Sy), avec une fiche par code. S est saisie, ou calculée à partir des
+  résistances par la règle du code (RCC-M, EN 13480-3, B31.3, CODETI) ; sans elle, les
+  tubes sont signalés comme non vérifiés. Un catalogue privé de matériaux se charge depuis vos propres fichiers
   CSV (remplis à la main ou par une IA locale qui lit le texte du code, voir
   [docs/catalogue](docs/catalogue/README.md)) : il reste dans votre navigateur,
   n'est jamais envoyé, et se filtre par famille, source et code.

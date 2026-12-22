@@ -1,12 +1,12 @@
 ﻿# Modèle de catalogue privé de matériaux EasyPipeStress — mode d'emploi : docs/catalogue/README.md
 # Une ligne par matériau et par température. Colonnes descriptives sur la première ligne du matériau seulement.
-# Unités : T en °C ; E, S, Sy en MPa ; alpha en 10⁻⁶/°C (coefficient MOYEN entre 20 °C et T) ; masse volumique en kg/m³.
+# Unités : T en °C ; E, S, Re_min, Rm_min, Sy, Rp1, Rm en MPa ; alpha en 10⁻⁶/°C (coefficient MOYEN entre 20 °C et T) ; masse volumique en kg/m³.
 # Les lignes qui commencent par # sont ignorées. L'exemple ci-dessous est INDICATIF : à remplacer par vos valeurs.
-repere;designation;famille;source;edition;reference;codes;masse_volumique;poisson;T;E;alpha;S;Sy;note
-EXEMPLE-304L;Exemple Z2CN18-10 (X2CrNi18-9) — valeurs indicatives;inox-austenitique;Exemple EasyPipeStress;;valeurs indicatives de la bibliothèque par défaut;rccm;7900;0,3;20;197000;15,3;115;172;À remplacer par les valeurs du code applicable
-EXEMPLE-304L;;;;;;;;;100;191000;16,0;115;145;
-EXEMPLE-304L;;;;;;;;;150;187000;16,4;115;131;
-EXEMPLE-304L;;;;;;;;;200;184000;16,8;108;121;
-EXEMPLE-304L;;;;;;;;;250;180000;17,2;102;114;
-EXEMPLE-304L;;;;;;;;;300;176000;17,5;98;108;
-EXEMPLE-304L;;;;;;;;;350;172000;17,8;94;104;
+repere;designation;famille;source;edition;reference;codes;masse_volumique;poisson;Re_min;Rm_min;allongement;T;E;alpha;S;Sy;Rp1;Rm;note
+EXEMPLE-304L;Exemple Z2CN18-10 (X2CrNi18-9) — valeurs indicatives;inox-austenitique;Exemple EasyPipeStress;;valeurs indicatives de la bibliothèque par défaut;rccm;7900;0,3;;;;20;197000;15,3;115;172;;;À remplacer par les valeurs du code applicable
+EXEMPLE-304L;;;;;;;;;;;;100;191000;16,0;115;145;;;
+EXEMPLE-304L;;;;;;;;;;;;150;187000;16,4;115;131;;;
+EXEMPLE-304L;;;;;;;;;;;;200;184000;16,8;108;121;;;
+EXEMPLE-304L;;;;;;;;;;;;250;180000;17,2;102;114;;;
+EXEMPLE-304L;;;;;;;;;;;;300;176000;17,5;98;108;;;
+EXEMPLE-304L;;;;;;;;;;;;350;172000;17,8;94;104;;;

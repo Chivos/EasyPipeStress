@@ -5,7 +5,7 @@ import { buildMesh } from './core/mesher.js';
 import { FeSystem } from './fem/system.js';
 import { loadTypes } from './loads/index.js';
 import { codes } from './codes/index.js';
-import { summarize, thicknessRows, verifiedLevels } from './codes/common.js';
+import { summarize, thicknessRows, verifiedLevels, setAsideUnverified } from './codes/common.js';
 import { seismicLevels } from './loads/seismic.js';
 import { localResponses, planeMoments } from './core/frames.js';
 import { runNonlinearStatics } from './nonlinear.js';
@@ -13,6 +13,7 @@ import { runTimeHistory } from './transient.js';
 import { seismicDiagnostics, resultDiagnostics, contactFindings } from './diagnostics.js';
 import { equilibriumRows, equilibriumWarnings } from './equilibrium.js';
 import { materialFitsCode, CODE_LABELS } from './core/catalog.js';
+import { withAllowables, missingText } from './core/allowables.js';
 import { t } from './i18n.js';
 
 /**
@@ -20,9 +21,11 @@ import { t } from './i18n.js';
  *                         pour que l'application confie les jeux d'accélérogrammes à des tâches de fond
  * @param options.record   vrai : le mouvement sismique du premier jeu est enregistré (animation)
  */
-export function runAnalysis(model, options = {}) {
+export function runAnalysis(input, options = {}) {
   const t0 = Date.now();
-  const code = codes.has(model.code?.id) ? codes.get(model.code.id) : null;
+  const code = codes.has(input.code?.id) ? codes.get(input.code.id) : null;
+  // S non saisie : calculée par la règle du code
+  const model = withAllowables(input, code);
   const mesh = buildMesh(model, { factors: code?.componentFactors });
   const sys = new FeSystem(mesh, { shear: model.settings.shear !== false });
   const warnings = [...mesh.warnings];
@@ -127,6 +130,8 @@ export function runAnalysis(model, options = {}) {
   // matériau du catalogue établi pour un autre code : la colonne S n'est pas la même grandeur
   if (code) {
     for (const mat of new Set(mesh.elements.map((e) => e.mat))) {
+      if (mat.sFrom) warnings.push(t('Matériau {id} : valeurs S reprises de la fiche {from}, pas établies pour {label} — à vérifier.', { id: mat.id, from: CODE_LABELS[mat.sFrom] ?? mat.sFrom, label: code.short ?? code.label }));
+      if (mat.sRule?.rows.some((r) => r.S != null)) check?.notes.push(t('Matériau {id} : S non saisie, calculée — {formula} ({ref}).', { id: mat.id, formula: mat.sRule.formula, ref: t(mat.sRule.ref) }));
       if (materialFitsCode(mat, code.id) === false) {
         warnings.push(t('Matériau {id} : valeurs S établies pour {list} ({source}), pas pour {label} — contrainte admissible à vérifier.', { id: mat.id, list: mat.origin.codes.map((c) => CODE_LABELS[c] ?? c).join(', '), source: mat.origin.source, label: code.short ?? code.label }));
       }
@@ -140,6 +145,12 @@ export function runAnalysis(model, options = {}) {
     } else {
       warnings.push(t('Le code « {label} » ne fournit pas de formule d’épaisseur minimale : vérification non faite.', { label: code.label }));
     }
+  }
+  // éléments sans contrainte admissible : non vérifiés, et signalés
+  if (check) check = setAsideUnverified(check, mesh);
+  for (const { mat, labels, T } of check?.unverified?.materials ?? []) {
+    const why = missingText(mat.sRule) || t('température {T} °C au-delà des valeurs calculées', { T });
+    warnings.push(t('Matériau {id} : pas de contrainte admissible S pour {label}, {n} élément(s) non vérifié(s) ({why}).', { id: mat.id, label: code.short ?? code.label, n: labels.length, why }));
   }
   const configurations = (nonlinear?.configurations ?? []).map(({ id, weight, states, thermal, changes }) => ({ id, weight, states, thermal, changes }));
   return { mesh, sys, dynSys: ctx.dynSys ?? sys, contacts, nonlinear: nonlinear ? { contacts: nonlinear.contacts, states: nonlinear.states, configurations } : null, cases, equilibrium, modal, modalSets, check, code, warnings, elapsed: Date.now() - t0 };

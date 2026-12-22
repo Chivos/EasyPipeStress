@@ -38,7 +38,7 @@ catégories, sous le même numéro.
 | 8 | RCC-M : type « piquage » | C |
 | 8 bis | Piquage : minimum de la dérivation, autres codes | B |
 | 9 | ASME B31.3 : facteur f et contrainte occasionnelle | A – à décider |
-| 10 | Admissibles par code | A – à décider |
+| 10 | Admissibles par code | A (textes à fournir) et B (choix faits) |
 | 11 | Vérifications non reprises | A – évolution |
 | 12 | Supports non linéaires | B |
 | 12 bis | Poids en configuration de service : équations concernées | A – à décider |
@@ -218,12 +218,31 @@ rien changer pour l'instant :
 - Le §302.3.6 ne donne pas la formule de la contrainte occasionnelle : elle est
   calculée comme S_L avec les efforts du séisme, puis ajoutée à S_L.
 
-### 10. Admissibles par code — à décider
+### 10. Admissibles par code : règles de calcul de S — textes à fournir
 
-Une seule colonne S par matériau : en changeant de code, les valeurs de la
-bibliothèque (établies pour le RCC-M) doivent être ressaisies, sans quoi elles
-sont utilisées telles quelles. Pistes : une colonne par code, ou un calcul de f
-à partir de Rp0,2 et R_m.
+Une fiche de valeurs par code, et S calculée quand elle n'est pas saisie : fait
+([THEORIE § 4.1](THEORIE.md), choix au § 10 (B)). Il reste à fournir :
+
+- **CODETI, GA4.4 (catégories de construction, tableau GA4.4-2)** : ce qui conduit
+  à retenir f₁ ou f₂. Le texte de GA4.6.1, lu, renvoie aux tableaux sans le dire ;
+  la catégorie de construction est l'explication probable, à confirmer. Et
+  tableau **GA5.6.1-1** pour les tuyauteries soumises à une réglementation.
+- **EN 13480-3 §5.2** : règle reprise d'une documentation de logiciel, à
+  confirmer sur le texte.
+- **RCC-M, annexe Z I** : S_y et S_u à chaud, E et α des deux matériaux
+  `Z2CN18-10-RCCM` et `P265GH-RCCM` (E et α indicatifs, S_y à chaud absente), et
+  la note (2) du tableau des aciers austénitiques, qui s'applique aux tubes.
+
+À décider : **anciennes valeurs indicatives de la bibliothèque**. Celles du P265GH
+sont plus élevées que le RCC-M à chaud : 118 MPa à 300 °C, pour 99 dans le tableau
+Z I 1.4 (tube M 1143), et 116 à 350 °C, où le tableau ne donne plus de valeur.
+Celles du Z2CN18-10 sont proches (−2 à +1 MPa). Les deux matériaux exacts ont été
+ajoutés à côté ; les anciens restent, les exemples et des projets s'en servant.
+
+Évolution possible : **S en fluage avec le CODETI** (GA4.6.1 b, lu),
+f_F = S_Rhᵗ/C_S, C_S de 1,20 à 1,5 selon la durée de vie. Il faudrait une colonne
+de résistance à la rupture par fluage et la durée de vie du projet ; la
+vérification σ₅ de C3.3.4-3 (§ 11) irait avec.
 
 ### 11. Vérifications non reprises — évolution
 
@@ -470,6 +489,21 @@ de calcul quand la méthode alternative est choisie.
   piquage est calculé comme un té de fabrication non renforcé, avec un
   avertissement. C'est majorant (DN80 sur DN200 : i = 4,95 au lieu de 1,5 et
   3,27). Alternative : refuser le type hors RCC-M.
+
+### 10 (B). Admissibles par code — choix faits
+
+| Choix | Alternative |
+|---|---|
+| S saisie toujours prioritaire ; S calculée seulement si toute la colonne est vide | Compléter les seules cellules vides (mélange de deux origines) |
+| Au changement de code, la fiche du nouveau code est créée **sans S** ; la reprise des valeurs d'une autre fiche est proposée par un bouton et signalée jusqu'à vérification | Garder les valeurs S du code quitté, avec un avertissement |
+| Sans S, les tubes concernés ne sont pas vérifiés et la conclusion est « Vérification incomplète » ; efforts et déplacements sont calculés | Refuser le calcul |
+| CODETI : colonne **f₁** par défaut, f₂ au choix dans l'onglet Code (demande de l'utilisateur) | f₂ par défaut, plus basse de 6 % (R_p) ou 11 % (R_m) |
+| S n'est pas calculée au-delà de **370 °C** (425 °C pour les inox austénitiques et le nickel hors RCC-M), les règles reprises ne couvrant pas le fluage | Limite saisie par l'utilisateur, ou critères de fluage |
+| Une donnée manquante (famille, A, R_m, R_p…) arrête le calcul de S | Appliquer les seuls termes connus (non prudent) |
+| RCC-M : S_u(T) et S_y(T) demandées à chaque température | Les supposer égales aux valeurs à 20 °C (non prudent) |
+| Bibliothèque : matériaux `Z2CN18-10-RCCM` et `P265GH-RCCM` ajoutés à la suite ; le matériau par défaut des nouveaux tubes reste le premier, `Z2CN18-10` indicatif | Les placer en tête, ou à la place des valeurs indicatives |
+| EN 13480-3 : f_c plafonnée à R_m/3 quand S est calculée | Plafond laissé à la saisie, comme pour une S saisie |
+| Projets existants d'un autre code avec les valeurs S de la bibliothèque : mêmes résultats, avertissement ajouté | Les passer en « non vérifiés » |
 
 ### 12. Supports non linéaires — choix alignés sur PIPESTRESS
 

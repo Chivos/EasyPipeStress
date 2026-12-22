@@ -48,6 +48,7 @@
 import { materialAt, refTemperature } from '../core/materials.js';
 import { summarize } from './common.js';
 import { seismicLevels } from '../loads/seismic.js';
+import { lowest } from '../core/allowables.js';
 import { t } from '../i18n.js';
 
 export const DEFAULT_PARAMS = {
@@ -185,13 +186,35 @@ export function levelLimits(level) {
   return { kS: LEVEL_K[level] ?? LEVEL_K.D };
 }
 
+/**
+ * Contrainte admissible de base S des niveaux 2 et 3 (Z III 310, hors boulonnerie) : a) aciers
+ * ferritiques, b) aciers austénitiques. Les tableaux de l'annexe Z I s'arrêtent à 370 °C.
+ */
+const FERRITIC = ['carbone', 'faiblement-allie', 'inox-ferritique'];
+const allowable = {
+  ref: 'RCC-M 2012, Z III 310',
+  hotTensile: true,
+  limit: 370,
+  compute({ family, Re, Rm, Rmt, Rp02 }) {
+    const aus = family === 'inox-austenitique';
+    if (!aus && !FERRITIC.includes(family)) return { why: t('famille non couverte par le Z III 310 (aciers ferritiques et austénitiques) : S est à saisir') };
+    return {
+      ...lowest([['Rm', Rm / 3.5], ['Rmt', Rmt / 3.5], ['Re', (2 / 3) * Re], ['Rp02', (aus ? 0.9 : 2 / 3) * Rp02]]),
+      formula: aus
+        ? t('S = min(R_m / 3,5 ; S_u / 3,5 ; 2/3·R_e ; 0,9·S_y), S_u et S_y à la température T')
+        : t('S = min(R_m / 3,5 ; S_u / 3,5 ; 2/3·R_e ; 2/3·S_y), S_u et S_y à la température T'),
+    };
+  },
+};
+
 export const rccmC = {
   id: 'rccm-c',
   label: t('RCC-M classe 2 (C 3650) — tuyauteries'),
   short: 'RCC-M C 3650',
   reference: t('RCC-M édition 2012, modificatif 2015 — volume C (niveau 2), C 3650 : inéquations (6), (7), (8), (10)'),
   defaults: DEFAULT_PARAMS,
-  materialHelp: t('Valeurs par défaut indicatives : à remplacer par celles de l’Annexe Z I de l’édition du RCC-M applicable.'),
+  materialHelp: t('Valeurs par défaut indicatives : à remplacer par celles de l’Annexe Z I de l’édition du RCC-M applicable. Une colonne S vide est calculée d’après le Z III 310, jusqu’à 370 °C.'),
+  allowable,
   /** Niveaux de critère sismique : éq. (10) par niveau, coefficient k fixé par le code. */
   levels: { B: { label: '10B', k: LEVEL_K.B }, C: { label: '10C', k: LEVEL_K.C }, D: { label: '10D', k: LEVEL_K.D } },
   levelsTitle: t('Niveaux de critère vérifiés (éq. 10)'),

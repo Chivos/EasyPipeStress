@@ -49,6 +49,7 @@ import { rangeReductionFactor } from './rccm-c.js';
 import { momentCheck, momentCombinations, corrodedSection, corrodedFactors } from './moment-family.js';
 import { makeLevels, kParams, K_LABELS } from './en13480.js';
 import { reducedBranch } from './shared.js';
+import { lowest } from '../core/allowables.js';
 import { t } from '../i18n.js';
 
 export const DEFAULT_PARAMS = {
@@ -58,6 +59,7 @@ export const DEFAULT_PARAMS = {
   kB: 1.2,
   kC: 1.5,
   kD: 1.8,
+  nominal: 'f1',
 };
 
 export const K_OPTIONS = [1, 1.15, 1.2, 1.3, 1.4, 1.5, 1.8];
@@ -140,6 +142,34 @@ function rangeAllowable({ U, fc, fh, ratio, hot }) {
   };
 }
 
+/**
+ * Contrainte nominale de calcul hors fluage, situation normale de service, tuyauteries non
+ * soumises à une réglementation particulière (tableau GA4.6.1-1 ; tôles, forgés, tubes) :
+ * diviseurs de R_p (y) et de R_m (m) des deux colonnes f₁ et f₂. Non repris : l'option de la
+ * note 1 (R_p1,0/1,2 et R_m à chaud/3, au choix du fabricant) et le cas « seule R_m à chaud ».
+ */
+const NOMINAL = {
+  f1: { y: 1.5, m: 2.4, austenitic: t('f₁ = R_p1,0 à chaud / 1,5'), other: t('f₁ = min(R_p0,2 à chaud / 1,5 ; R_m / 2,4)') },
+  f2: { y: 1.6, m: 2.7, austenitic: t('f₂ = R_p1,0 à chaud / 1,6'), other: t('f₂ = min(R_p0,2 à chaud / 1,6 ; R_m / 2,7)') },
+};
+const NOMINAL_LABELS = { f1: t('f₁ (R_p/1,5 et R_m/2,4)'), f2: t('f₂ (R_p/1,6 et R_m/2,7), plus prudente') };
+
+const allowable = {
+  ref: t('CODETI 2006, tableau GA4.6.1-1'),
+  compute({ family, A, params, Rm, Rp02, Rp1 }) {
+    const nominal = NOMINAL[params.nominal] ? params.nominal : DEFAULT_PARAMS.nominal;
+    const { y, m, austenitic, other } = NOMINAL[nominal];
+    if (family === 'inox-austenitique') {
+      if (!Number.isFinite(A)) return lowest([['A', A], ['Rp1', Rp1]]);
+      if (A <= 30) return { why: t('A ≤ 30 % : cas non prévu par le tableau GA4.6.1-1 pour un inox austénitique') };
+      return { ...lowest([['Rp1', Rp1 / y]]), formula: t(austenitic) };
+    }
+    if (family === 'autre') return { why: t('famille « autre » : pas de règle, S est à saisir') };
+    if (family === 'nickel' && nominal !== 'f1') return { why: t('f₂ n’est pas définie pour les alliages de nickel : choisir f₁ dans l’onglet Code') };
+    return { ...lowest([['Rp02', Rp02 / y], ['Rm', Rm / m]]), formula: t(other) };
+  },
+};
+
 const spec = {
   short: 'CODETI',
   defaults: DEFAULT_PARAMS,
@@ -166,7 +196,7 @@ const spec = {
   modulus,
   rangeAllowable,
   notes: [
-    t('Colonne S des matériaux : contrainte admissible f du CODETI (annexes GA4 ou GA5), à saisir pour la nuance et la catégorie de construction.'),
+    t('Colonne S des matériaux : contrainte admissible f du CODETI (annexes GA4 ou GA5), saisie pour la nuance et la catégorie de construction, ou calculée d’après le tableau GA4.6.1-1 si elle est vide.'),
     t('Fluage σ₅ (C3.3.4-3) et mouvement d’ancrage unique non répété σ₆ (C3.3.5) : non vérifiés.'),
   ],
 };
@@ -177,12 +207,14 @@ export const codeti = {
   short: 'CODETI 2006, C3',
   reference: t('CODETI 2006, Division 1, partie C, section C3 — équations (C3.3.2), (C3.3.3), (C3.3.4-1), (C3.3.4-2) ; coefficients du tableau C3.2.6-1'),
   defaults: DEFAULT_PARAMS,
-  materialHelp: t('Colonne S : contrainte admissible f du CODETI (annexes GA4 ou GA5, selon la nuance et la catégorie de construction) ; les valeurs par défaut de la bibliothèque sont indicatives et établies pour le RCC-M.'),
+  materialHelp: t('Colonne S : contrainte admissible f du CODETI (annexes GA4 ou GA5, selon la nuance et la catégorie de construction). Laissée vide, elle est calculée d’après le tableau GA4.6.1-1 (tuyauteries non soumises à une réglementation particulière, hors fluage).'),
+  allowable,
   params: [
     { key: 'cycles', label: t('Nombre de cycles de pleine amplitude équivalent N'), type: 'number', title: t('Détermine le coefficient de réduction U de f_a (tableau C3.2.4.3)') },
     { key: 'method', label: t('Méthode de calcul des contraintes'), type: 'select', options: () => Object.keys(METHODS), optionLabel: (v) => METHODS[v], title: t('Méthode directe (moment résultant et coefficient i) ou méthode alternative (moments dans le plan et hors plan, coefficients i_i et i_o)') },
     { key: 'pressureCorrection', label: t('Correction de pression sur k et i des coudes'), type: 'checkbox', title: t('Tableau C3.2.6-1, note (4) : grand diamètre, petite épaisseur') },
     ...kParams('(C3.3.3)', K_OPTIONS, LABELS),
+    { key: 'nominal', label: t('Contrainte nominale f, si S est calculée'), type: 'select', options: () => Object.keys(NOMINAL), optionLabel: (v) => NOMINAL_LABELS[v], title: t('Tableau GA4.6.1-1 : colonne à choisir d’après l’annexe GA4. Sans effet sur les matériaux dont S est saisie') },
   ],
   componentFactors,
   eqName: (eq) => ({ c1: 'σ₁', c2B: t('σ₂ niveau 1'), c2C: t('σ₂ niveau 2'), c2D: t('σ₂ niveau 3'), c3: 'σ₃', c4: 'σ₄' })[eq] ?? eq,

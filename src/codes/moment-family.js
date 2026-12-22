@@ -77,6 +77,7 @@ export function momentCheck(spec, { model, mesh, cases }) {
     const atH = materialAt(e.mat, Math.max(e.T1, e.Td));
     const atC = materialAt(e.mat, tRef);
     const fh = atD.S;
+    const fc = spec.coldAllowable ? spec.coldAllowable(atC.S, e.mat) : atC.S;
     for (const end of [0, 1]) {
       const pt = checkPoint(e, ie, end, mesh, model, { weld: spec.weld !== false });
       if (!pt) continue;
@@ -148,7 +149,7 @@ export function momentCheck(spec, { model, mesh, cases }) {
         const MC = kM * resultant(tc.elemForces, ie, end);
         const s3 = bend(tc, false, kM);
         const ratio = (coldRange || hot) && e.E > 0 && e.Eh > 0 ? e.Eh / e.E : 1;
-        const { fa, items: faItems } = spec.rangeAllowable({ U, fc: atC.S, fh: atH.S, ratio, hot: coldRange || hot, params });
+        const { fa, items: faItems } = spec.rangeAllowable({ U, fc, fh: atH.S, ratio, hot: coldRange || hot, params, capped: fc < atC.S });
         const momC = mRow(`M_C — ${tc.id}${kM !== 1 ? ' (× E_c/E_h)' : ''}`, tc, kM);
         const cItems = [
           ...(kM !== 1 ? [[t('Rapport E_c/E_h (moments calculés à chaud, ramenés au module à froid)'), kM, '']] : []),
@@ -157,7 +158,7 @@ export function momentCheck(spec, { model, mesh, cases }) {
         ];
         rows.push({
           ...base, eq: q.exp.id, order: 3, eqLabel: q.exp.label, case: tc.id, stress: s3, allow: fa, ratio: s3 / fa,
-          detail: { ...detail, i75: undefined, MC, Z, SA: fa, f: U, Sc: atC.S, Sh: atH.S },
+          detail: { ...detail, i75: undefined, MC, Z, SA: fa, f: U, Sc: fc, Sh: atH.S },
           calc: { formula: q.exp.formula, items: [...geom, ...cItems], moments: [momC], ...momExtra, allow: faItems },
         });
         if (s3 > fa) {

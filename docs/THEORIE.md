@@ -384,14 +384,48 @@ facteurs de flexibilité k des coudes, fournis par le code. Seuls changent les
 La colonne S des matériaux est la contrainte admissible de base **du code
 retenu** (S du RCC-M ou du B31.3, f de l'EN 13480-3 ou du CODETI). Les valeurs
 par défaut de la bibliothèque, établies pour le RCC-M, sont indicatives et à
-remplacer par celles du code.
+remplacer par celles du code, sauf deux matériaux : `Z2CN18-10-RCCM` et
+`P265GH-RCCM` portent les valeurs S de l'annexe Z I du RCC-M 2012 (tubes M 3304
+et M 1143), leurs R_e et R_m minimales et S_y à 20 °C. Leurs E et α restent
+indicatifs, et S_y à chaud n'est pas renseignée. Le P265GH-RCCM s'arrête à
+300 °C, comme le tableau.
+
+**Une fiche par code.** Chaque matériau porte une fiche de valeurs (T, E, α, S,
+résistances) par code ; le calcul utilise celle du code du projet. Changer de
+code range la fiche quittée et reprend celle du nouveau code, ou la crée avec
+E, α et les résistances, mais sans S.
+
+**Valeur de S**, dans cet ordre ([`src/core/allowables.js`](../src/core/allowables.js)) :
+
+1. S saisie : reprise telle quelle ;
+2. colonne S vide : calculée à chaque température de la fiche par la règle du
+   code, à partir des résistances saisies ;
+3. donnée manquante, code sans règle ou température au-delà de la limite
+   ci-dessous : pas de valeur. Les tubes concernés ne sont pas vérifiés, un
+   avertissement dit pourquoi, et la conclusion est « Vérification incomplète ».
+
+| Code | Règle, hors fluage |
+|---|---|
+| CODETI, tableau GA4.6.1-1 | f₁ = min(R_p0,2ᵗ/1,5 ; R_m/2,4), f₂ = min(R_p0,2ᵗ/1,6 ; R_m/2,7) ; inox austénitique à A > 30 % : R_p1,0ᵗ/1,5 et R_p1,0ᵗ/1,6 ; nickel : f₁ seulement. f₁ par défaut, f₂ au choix (onglet Code) |
+| EN 13480-3 §5.2 | min(R_p0,2ᵗ/1,5 ; R_m/2,4) ; inox austénitique : R_p1,0ᵗ/1,5 si A ≥ 35 %, min(R_p1,0ᵗ/1,5 ; R_m/2,4) si 30 ≤ A < 35 % ; f_c plafonnée à R_m/3 |
+| ASME B31.3 §302.3.2(d) | min(R_m/3 ; R_mᵗ/3 ; 2/3·R_e ; 2/3·R_p0,2ᵗ), 0,9 au lieu du dernier 2/3 pour les inox austénitiques ; un matériau du tableau A-1 prend la valeur du tableau |
+| RCC-M, annexe Z III, Z III 310 | aciers ferritiques : min(R_m/3,5 ; S_u(T)/3,5 ; 2/3·R_e ; 2/3·S_y(T)) ; aciers austénitiques : 0,9·S_y(T) au lieu de 2/3·S_y(T) ; autres familles : S est à saisir |
+
+L'exposant t désigne la valeur à la température T (colonnes Sy, Rp1,0 et Rm de la
+fiche ; S_y(T) et S_u(T) du RCC-M sont Sy et Rm). R_e et R_m sans exposant sont
+les valeurs minimales spécifiées à l'ambiante, saisies pour le matériau ; à
+défaut, celles de la première ligne de la fiche si elle est à 40 °C au plus. Les
+règles ne couvrent pas le fluage : S n'est pas calculée au-delà de 370 °C (425 °C
+pour les inox austénitiques et le nickel, sauf avec le RCC-M, dont les tableaux
+s'arrêtent à 370 °C). Entre deux températures de la fiche, S est
+interpolée ; calculée, elle n'est jamais prolongée au-delà de la dernière.
 
 Les valeurs du code se chargent depuis un catalogue privé (fichiers CSV de
 l'utilisateur, format et règles de saisie dans
 [catalogue/README.md](catalogue/README.md)). Chaque nuance du catalogue indique
 les codes pour lesquels sa colonne S est valable ; ajoutée au projet, elle garde
-cette origine, citée dans la note de calcul, et le calcul avertit si le code du
-projet n'en fait pas partie. Une cellule vide d'une table de matériau est
+cette origine, citée dans la note de calcul ; ses valeurs vont dans la fiche de
+chacun de ces codes. Une cellule vide d'une table de matériau est
 ignorée : la valeur est interpolée entre les températures où elle est donnée.
 S_y peut manquer entièrement ; elle ne sert qu'au RCC-M (éq. (11) de la
 situation d'essai, non vérifiée avec un avertissement si S_y manque).

@@ -52,6 +52,7 @@ import { materialAt } from '../core/materials.js';
 import { componentFactors as b311Factors, rangeReductionFactor } from './rccm-c.js';
 import { momentCheck, momentCombinations, corrodedSection, corrodedFactors } from './moment-family.js';
 import { reducedBranch } from './shared.js';
+import { lowest } from '../core/allowables.js';
 import { t } from '../i18n.js';
 
 export const DEFAULT_PARAMS = {
@@ -138,20 +139,37 @@ export function modulus(pt, sec) {
 }
 
 /** f_a = U(1,25 f_c + 0,25 f_h)·E_h/E_c ; rapport non appliqué si les moments sont calculés à froid. */
-export function rangeAllowable({ U, fc, fh: f, ratio, hot }) {
+export function rangeAllowable({ U, fc, fh: f, ratio, hot, capped }) {
   const fh = Math.min(fc, f); // (12.1.3-3), hors fluage
   const fa = U * (1.25 * fc + 0.25 * fh) * ratio;
   return {
     fa,
     items: [
       [t('Facteur de réduction U'), U, ''],
-      [t('f_c (à T_réf)'), fc, 'MPa'],
+      [capped ? t('f_c (à T_réf, plafonnée à R_m/3)') : t('f_c (à T_réf)'), fc, 'MPa'],
       [t('f_h = min(f_c ; f à T)'), fh, 'MPa'],
       [hot ? 'Rapport E_h/E_c' : t('Rapport E_h/E_c non appliqué (moments calculés au module à froid)'), ratio, ''],
       ['f_a = U(1,25 f_c + 0,25 f_h)·E_h/E_c', fa, 'MPa'],
     ],
   };
 }
+
+/**
+ * Contrainte de calcul f hors fluage (§5.2). R_m est demandée pour toutes les familles : f_c est
+ * plafonnée à R_m/3. Non reprise : l'option min(R_m à chaud/3 ; R_p1,0/1,2) des austénitiques.
+ */
+const allowable = {
+  ref: 'EN 13480-3 §5.2',
+  compute({ family, A, Rm, Rp02, Rp1 }) {
+    if (family === 'nickel' || family === 'autre') return { why: t('famille non couverte par la règle reprise (aciers seulement) : S est à saisir') };
+    if (family === 'inox-austenitique') {
+      if (!Number.isFinite(A)) return lowest([['A', A], ['Rp1', Rp1], ['Rm', Rm]]);
+      if (A >= 35) return { ...lowest([['Rp1', Rp1 / 1.5], ['Rm', Rm > 0 ? Infinity : NaN]]), formula: t('f = R_p1,0 à chaud / 1,5') };
+      if (A >= 30) return { ...lowest([['Rp1', Rp1 / 1.5], ['Rm', Rm / 2.4]]), formula: t('f = min(R_p1,0 à chaud / 1,5 ; R_m / 2,4)') };
+    }
+    return { ...lowest([['Rp02', Rp02 / 1.5], ['Rm', Rm / 2.4]]), formula: t('f = min(R_p0,2 à chaud / 1,5 ; R_m / 2,4)') };
+  },
+};
 
 const spec = {
   defaults: DEFAULT_PARAMS,
@@ -173,8 +191,10 @@ const spec = {
   stressFactors: corrodedFactors(componentFactors),
   modulus,
   rangeAllowable,
+  // f_c plafonnée à R_m/3 : appliqué quand S est calculée (R_m connue) ; sinon à intégrer dans la saisie
+  coldAllowable: (S, mat) => (mat.sRule ? Math.min(S, mat.sRule.Rm / 3) : S),
   notes: [
-    t('Colonne S des matériaux : contrainte de calcul f de l’EN 13480-3 §5.2, à saisir pour la nuance et l’édition applicables (f_c plafonnée à R_m/3).'),
+    t('Colonne S des matériaux : contrainte de calcul f de l’EN 13480-3 §5.2, saisie pour la nuance et l’édition applicables (f_c plafonnée à R_m/3), ou calculée si elle est vide.'),
     t('Fluage σ₅ (12.3.5-1) et mouvement d’ancrage unique non répété σ₆ (12.3.6-1) : non vérifiés.'),
   ],
 };
@@ -185,7 +205,8 @@ export const en13480 = {
   short: 'EN 13480-3:2017',
   reference: t('EN 13480-3:2017 (F), version 1 (décembre 2017), article 12 — équations (12.3.2-1), (12.3.3-1), (12.3.4-1), (12.3.4-2) ; coefficients de l’annexe H (tableaux H.1 et H.3)'),
   defaults: DEFAULT_PARAMS,
-  materialHelp: t('Colonne S : contrainte de calcul f de l’EN 13480-3 (§5.2 : min(Rp0,2/t / 1,5 ; Rm / 2,4) pour les aciers non austénitiques, Rp1,0/t / 1,5 pour les austénitiques à A ≥ 35 %) ; les valeurs par défaut de la bibliothèque sont indicatives et établies pour le RCC-M.'),
+  materialHelp: t('Colonne S : contrainte de calcul f de l’EN 13480-3 (§5.2 : min(Rp0,2/t / 1,5 ; Rm / 2,4) pour les aciers non austénitiques, Rp1,0/t / 1,5 pour les austénitiques à A ≥ 35 %) ; laissée vide, elle est calculée d’après cette règle, hors fluage.'),
+  allowable,
   params: [
     { key: 'cycles', label: t('Nombre de cycles équivalents N'), type: 'number', title: t('Détermine le facteur de réduction U de f_a (tableau 12.1.3-1)') },
     { key: 'method', label: t('Méthode de calcul des contraintes'), type: 'select', options: () => Object.keys(METHODS), optionLabel: (v) => METHODS[v], title: t('Méthode générale (moment résultant et coefficient i du tableau H.1) ou autre méthode du §12.3.8 (moments dans le plan et hors plan, coefficients i_i et i_o du tableau H.3)') },

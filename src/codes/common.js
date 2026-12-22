@@ -28,6 +28,36 @@ export function summarize(rows) {
   return { ok, governing: list, covered: coveredRows.length, coveredPairs: [...pairs.values()], maxRatio: Math.max(0, ...eff) };
 }
 
+/**
+ * Écarte les éléments sans contrainte admissible (S ni saisie ni calculable, voir
+ * core/allowables.js) : aucune de leurs équations n'est gardée, une vérification partielle
+ * passerait pour complète. Rend la vérification telle quelle s'il n'y en a pas, sinon avec
+ * `unverified` { elements: indices, labels, materials: [{ mat, labels, T }] }.
+ */
+export function setAsideUnverified(check, mesh) {
+  const bad = new Set(check.rows.filter((r) => Number.isNaN(r.ratio)).map((r) => r.ie));
+  if (!bad.size) return check;
+  const rows = check.rows.filter((r) => !bad.has(r.ie));
+  const materials = new Map();
+  for (const ie of bad) {
+    const e = mesh.elements[ie];
+    const g = materials.get(e.mat) ?? { mat: e.mat, labels: new Set(), T: -Infinity };
+    materials.set(e.mat, g);
+    g.labels.add(e.label);
+    g.T = Math.max(g.T, e.T1, e.Td);
+  }
+  const labels = [...new Set([...bad].map((ie) => mesh.elements[ie].label))];
+  return { ...check, rows, summary: summarize(rows), unverified: { elements: [...bad], labels, materials: [...materials.values()].map((g) => ({ ...g, labels: [...g.labels] })) } };
+}
+
+/** Conclusion d'une vérification : { ok, text, detail } (résultats, note de calcul, export). */
+export function verdict(check) {
+  const { summary, unverified } = check;
+  const n = unverified?.labels.length ?? 0;
+  const text = !summary.ok ? t('Critère(s) non satisfait(s)') : n ? t('Vérification incomplète') : t('Critères satisfaits');
+  return { ok: summary.ok && !n, text, detail: n ? t('{n} élément(s) non vérifié(s), sans contrainte admissible', { n }) : '' };
+}
+
 /** Nom court d'une équation pour les listes et messages : fourni par le code, « Éq. (n) » à défaut. */
 export function eqName(code, eq) {
   if (eq === 'e') return t('Épaisseur');

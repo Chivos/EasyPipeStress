@@ -2,7 +2,7 @@
 // code, une par support, une par cas pour les déplacements et efforts internes,
 // modes propres), au choix de l'utilisateur.
 
-import { eqName } from '../codes/common.js';
+import { eqName, verdict } from '../codes/common.js';
 import { h, download } from './dom.js';
 import { buildXlsx } from '../core/xlsx.js';
 import { displayCases, pointResults, supportPoint, supportGroups, nodeSupportsPoint, forcePoint, modalSums, modalSetsOf, showModal, frameAxes, LOCAL_FRAME_HELP } from './results.js';
@@ -37,7 +37,8 @@ function summarySheet(state, r) {
     [t('Critère'), t('Cas'), t('Nœud'), t('Élément'), t('Composant'), 'σ (MPa)', t('Admissible (MPa)'), t('Taux')],
   ];
   for (const g of r.check?.summary.governing ?? []) rows.push([g.eqLabel, g.case, g.node, g.elem, g.comp, r3(g.stress, 2), r3(g.allow, 2), r3(g.ratio)]);
-  if (r.check) rows.push([], [t('Conclusion'), r.check.summary.ok ? t('Critères satisfaits') : t('Critère(s) non satisfait(s)'), '', '', '', '', t('Taux max'), r3(r.check.summary.maxRatio)]);
+  const v = r.check ? verdict(r.check) : null;
+  if (v) rows.push([], [t('Conclusion'), [v.text, v.detail].filter(Boolean).join(' — '), '', '', '', '', t('Taux max'), r.check.rows.length ? r3(r.check.summary.maxRatio) : '']);
   if (r.warnings.length) rows.push([], [t('Avertissements')], ...r.warnings.map((w) => [w]));
   return { name: t('feuille::Synthèse'), rows, header: 1, widths: [34, 30, 10, 18, 16, 12, 16, 10] };
 }

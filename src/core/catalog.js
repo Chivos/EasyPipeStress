@@ -1,4 +1,5 @@
 import { t } from '../i18n.js';
+import { sheetWithoutS } from './allowables.js';
 // Catalogue privé de matériaux : fichier CSV tenu par l'utilisateur (saisi à la main
 // ou par une IA locale à partir du texte d'un code ou d'une norme), chargé dans le
 // navigateur et conservé dans son stockage local. Rien n'est publié ni envoyé :
@@ -21,15 +22,20 @@ export const CATALOG_COLUMNS = [
   { key: 'codes', label: t('Codes du projet pour lesquels la colonne S est valable') },
   { key: 'masse_volumique', label: 'kg/m³' },
   { key: 'poisson', label: t('coefficient de Poisson (0,3 si vide)') },
+  { key: 'Re_min', label: t('MPa, limite d’élasticité minimale spécifiée à l’ambiante (facultative ; Sy de la première ligne si vide)') },
+  { key: 'Rm_min', label: t('MPa, résistance à la traction minimale spécifiée à l’ambiante (facultative ; Rm de la première ligne si vide)') },
+  { key: 'allongement', label: t('%, allongement à rupture A (facultatif, pour calculer S)') },
   { key: 'T', label: '°C' },
   { key: 'E', label: 'MPa' },
   { key: 'alpha', label: t('10⁻⁶/°C, coefficient MOYEN entre 20 °C et T') },
-  { key: 'S', label: t('MPa, contrainte admissible du code (voir « codes »)') },
-  { key: 'Sy', label: t('MPa, limite d’élasticité (facultative)') },
+  { key: 'S', label: t('MPa, contrainte admissible du code (voir « codes ») ; colonne vide : calculée par la règle du code') },
+  { key: 'Sy', label: t('MPa, limite d’élasticité R_p0,2 (facultative si S est donnée)') },
+  { key: 'Rp1', label: t('MPa, limite R_p1,0 (facultative, pour calculer S)') },
+  { key: 'Rm', label: t('MPa, résistance à la traction à la température T (facultative, pour calculer S)') },
   { key: 'note', label: t('remarque libre') },
 ];
 
-const META = ['designation', 'famille', 'source', 'edition', 'reference', 'codes', 'masse_volumique', 'poisson', 'note'];
+const META = ['designation', 'famille', 'source', 'edition', 'reference', 'codes', 'masse_volumique', 'poisson', 'Re_min', 'Rm_min', 'allongement', 'note'];
 
 /** Familles reconnues : clé du fichier → libellé. */
 export const FAMILIES = {
@@ -57,7 +63,7 @@ const norm = (s) =>
 const HEADER_ALIASES = {
   repere: 'repere', id: 'repere', designation: 'designation', nom: 'designation', famille: 'famille', source: 'source', code: 'source', norme: 'source',
   edition: 'edition', reference: 'reference', references: 'reference', codes: 'codes', massevolumique: 'masse_volumique', rho: 'masse_volumique', densite: 'masse_volumique',
-  poisson: 'poisson', nu: 'poisson', t: 'T', temperature: 'T', e: 'E', alpha: 'alpha', s: 'S', sy: 'Sy', note: 'note', notes: 'note', remarque: 'note',
+  poisson: 'poisson', nu: 'poisson', t: 'T', temperature: 'T', e: 'E', alpha: 'alpha', s: 'S', sy: 'Sy', 'rp0,2': 'Sy', rp02: 'Sy', rp1: 'Rp1', 'rp1,0': 'Rp1', rp10: 'Rp1', rm: 'Rm', su: 'Rm', remin: 'Re_min', rmmin: 'Rm_min', allongement: 'allongement', a: 'allongement', note: 'note', notes: 'note', remarque: 'note',
 };
 
 const FAMILY_KEYS = Object.fromEntries(Object.keys(FAMILIES).map((k) => [norm(k), k]));
@@ -117,7 +123,8 @@ export function decodeCatalogBytes(bytes) {
  * Lit un fichier catalogue. Rend { entries, errors, warnings } ; une entrée en erreur
  * n'est pas retenue, les autres le sont.
  * entry = { key, repere, designation, famille, source, edition, reference, codes[],
- *           density, nu, note, table: [{ T, E, alpha, S, Sy }], file }
+ *           density, nu, Re, Rm, A, note, table: [{ T, E, alpha, S, Sy, Rp1, Rm }], file }
+ * S vide à toutes les températures : à calculer par la règle du code (core/allowables.js).
  */
 export function parseCatalog(text, file = 'catalogue') {
   const errors = [];
@@ -129,7 +136,7 @@ export function parseCatalog(text, file = 'catalogue') {
   const sep = detectSeparator(lines[headerIdx]);
   const decimalComma = sep !== ',';
   const header = splitLine(lines[headerIdx], sep).map((x) => HEADER_ALIASES[norm(x)] ?? null);
-  for (const k of ['repere', 'T', 'E', 'alpha', 'S']) {
+  for (const k of ['repere', 'T', 'E', 'alpha', ...(header.includes('Rm') || header.includes('Rm_min') ? [] : ['S'])]) {
     if (!header.includes(k)) errors.push(t('{file} : colonne « {k} » absente de l’en-tête (ligne {x}).', { file, k, x: headerIdx + 1 }));
   }
   if (errors.length) return { entries: [], errors, warnings };
@@ -156,16 +163,18 @@ export function parseCatalog(text, file = 'catalogue') {
         g.bad = true;
       } else g.meta[k] = v;
     }
-    const vals = { T: num(row.T, decimalComma), E: num(row.E, decimalComma), alpha: num(row.alpha, decimalComma), S: num(row.S, decimalComma), Sy: num(row.Sy, decimalComma) };
-    for (const k of ['T', 'E', 'alpha', 'S']) {
+    const vals = { T: num(row.T, decimalComma), E: num(row.E, decimalComma), alpha: num(row.alpha, decimalComma), S: num(row.S, decimalComma), Sy: num(row.Sy, decimalComma), Rp1: num(row.Rp1, decimalComma), Rm: num(row.Rm, decimalComma) };
+    for (const k of ['T', 'E', 'alpha']) {
       if (vals[k] == null || Number.isNaN(vals[k])) {
         errors.push(vals[k] == null ? t('{at} : {id}, valeur {col} manquante.', { at: at(i), id: row.repere, col: k }) : t('{at} : {id}, valeur {col} illisible (« {value} »).', { at: at(i), id: row.repere, col: k, value: row[k] }));
         g.bad = true;
       }
     }
-    if (Number.isNaN(vals.Sy)) {
-      errors.push(t('{x} : {repere}, valeur Sy illisible (« {Sy} »).', { x: at(i), repere: row.repere, Sy: row.Sy }));
-      g.bad = true;
+    for (const k of ['S', 'Sy', 'Rp1', 'Rm']) {
+      if (Number.isNaN(vals[k])) {
+        errors.push(t('{at} : {id}, valeur {col} illisible (« {value} »).', { at: at(i), id: row.repere, col: k, value: row[k] }));
+        g.bad = true;
+      }
     }
     g.rows.push({ ...vals, line: i });
   }
@@ -189,14 +198,29 @@ export function parseCatalog(text, file = 'catalogue') {
     if (!(density > 0)) errors.push(density == null ? t('{where} : masse volumique manquante.', { where }) : t('{where} : masse volumique invalide.', { where })), (g.bad = true);
     const nu = meta.poisson ? num(meta.poisson, decimalComma) : 0.3;
     if (!(nu > 0 && nu < 0.5)) errors.push(t('{where} : coefficient de Poisson invalide ({poisson}).', { where, poisson: meta.poisson })), (g.bad = true);
-    const table = g.rows.map(({ T, E, alpha, S, Sy }) => ({ T, E, alpha, S, Sy }));
+    const A = num(meta.allongement, decimalComma);
+    if (A != null && !(A > 0 && A <= 100)) errors.push(t('{where} : allongement invalide ({value}).', { where, value: meta.allongement })), (g.bad = true);
+    const spec = { Re: num(meta.Re_min, decimalComma), Rm: num(meta.Rm_min, decimalComma), A };
+    for (const [k, col] of [['Re', 'Re_min'], ['Rm', 'Rm_min']]) {
+      if (spec[k] != null && !(spec[k] > 0)) errors.push(t('{where} : {col} invalide ({value}).', { where, col, value: meta[col] })), (g.bad = true);
+    }
+    // S : donnée à toutes les températures, ou à aucune si les résistances permettent de la calculer
+    if (g.rows.some((r) => r.S != null) || (spec.Rm == null && !g.rows.some((r) => r.Rm != null))) {
+      for (const r of g.rows) if (r.S == null) errors.push(t('{at} : {id}, valeur {col} manquante.', { at: at(r.line), id: g.repere, col: 'S' })), (g.bad = true);
+    } else if (g.rows.some((r) => r.Sy == null && r.Rp1 == null)) {
+      errors.push(t('{where} : S vide ; pour qu’elle soit calculée, donner aussi Sy (R_p0,2) ou Rp1 (R_p1,0) à chaque température.', { where }));
+      g.bad = true;
+    }
+    // Rp1 et Rm : seulement si le matériau en donne
+    const extra = ['Rp1', 'Rm'].filter((k) => g.rows.some((r) => r[k] != null));
+    const table = g.rows.map((r) => Object.fromEntries(['T', 'E', 'alpha', 'S', 'Sy', ...extra].map((k) => [k, r[k]])));
     table.sort((a, b) => a.T - b.T);
     for (let k = 1; k < table.length; k++) {
       if (table[k].T === table[k - 1].T) errors.push(t('{where} : température {k} °C en double.', { where, k: table[k].T })), (g.bad = true);
     }
     if (g.bad) continue;
     for (const r of table) {
-      if (!(r.E > 0) || !(r.alpha > 0) || !(r.S > 0) || (r.Sy != null && !(r.Sy > 0))) {
+      if (!(r.E > 0) || !(r.alpha > 0) || ['S', 'Sy', 'Rp1', 'Rm'].some((k) => r[k] != null && !(r[k] > 0))) {
         errors.push(t('{where} : valeur nulle ou négative à {T} °C.', { where, T: r.T }));
         g.bad = true;
         break;
@@ -204,11 +228,13 @@ export function parseCatalog(text, file = 'catalogue') {
     }
     if (g.bad) continue;
     // ordres de grandeur : erreurs d'unité les plus fréquentes (GPa, 10⁻⁵, ksi…)
-    const bad = (k, lo, hi, unit) => table.some((r) => r[k] < lo || r[k] > hi) && warnings.push(t('{where} : {k} hors de {lo}–{hi} {unit} — unité à vérifier.', { where, k, lo, hi, unit }));
+    const bad = (k, lo, hi, unit) => table.some((r) => r[k] != null && (r[k] < lo || r[k] > hi)) && warnings.push(t('{where} : {k} hors de {lo}–{hi} {unit} — unité à vérifier.', { where, k, lo, hi, unit }));
     bad('E', 50000, 300000, 'MPa');
     bad('alpha', 5, 30, '10⁻⁶/°C');
     bad('S', 10, 800, 'MPa');
-    if (table.some((r) => r.Sy != null)) bad('Sy', 50, 1500, 'MPa');
+    bad('Sy', 50, 1500, 'MPa');
+    bad('Rp1', 50, 1500, 'MPa');
+    bad('Rm', 100, 2000, 'MPa');
     if (density < 2000 || density > 10000) warnings.push(t('{where} : masse volumique {density} kg/m³ — unité à vérifier.', { where, density }));
     if (table.some((r) => r.Sy == null) && table.some((r) => r.Sy != null)) warnings.push(t('{where} : Sy donnée à certaines températures seulement (interpolée entre les valeurs données).', { where }));
     entries.push({
@@ -222,6 +248,7 @@ export function parseCatalog(text, file = 'catalogue') {
       codes,
       density,
       nu,
+      ...Object.fromEntries(Object.entries(spec).filter(([, v]) => v != null)),
       note: meta.note ?? '',
       table,
       file,
@@ -247,6 +274,9 @@ export function sourceText(e) {
   return [[e.source, e.edition].filter(Boolean).join(' '), e.reference].filter(Boolean).join(' — ');
 }
 
+/** Valeurs du matériau, communes à toutes ses fiches, dont dépend le calcul de S. */
+const SPECIFIED = ['Re', 'Rm', 'A'];
+
 /** Matériau du projet tiré d'une entrée du catalogue (repère éventuellement changé). */
 export function catalogMaterial(e, id = e.repere) {
   return {
@@ -254,9 +284,40 @@ export function catalogMaterial(e, id = e.repere) {
     name: e.designation,
     density: e.density,
     nu: e.nu,
-    table: e.table.map(({ T, E, alpha, S, Sy }) => ({ T, E, alpha, S, Sy: Sy ?? '' })),
+    ...Object.fromEntries(SPECIFIED.filter((k) => e[k] != null).map((k) => [k, e[k]])),
+    table: e.table.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v ?? '']))),
     origin: { source: e.source, edition: e.edition, reference: e.reference, codes: [...e.codes], famille: e.famille },
   };
+}
+
+/**
+ * Ajoute une entrée du catalogue au projet, sous le repère `id`. Ses valeurs vont dans la fiche
+ * de chacun des codes de l'entrée ; si le code du projet n'en fait pas partie, la fiche de ce
+ * code garde ses valeurs, ou est créée sans S. Un matériau de même repère garde ses fiches
+ * établies pour d'autres codes.
+ */
+export function addCatalogMaterial(model, e, id = e.repere) {
+  const { table, origin, ...identity } = catalogMaterial(e, id);
+  const code = model.code?.id;
+  const i = model.materials.findIndex((x) => x.id === id);
+  const prev = i >= 0 ? model.materials[i] : null;
+  const fits = !code || !e.codes.length || e.codes.includes(code);
+  const sheet = () => structuredClone({ table, origin });
+  const sheets = { ...(prev?.sheets ?? {}) };
+  for (const c of e.codes) if (c !== code) sheets[c] = sheet();
+  let mat;
+  if (fits) mat = { ...identity, family: e.famille, ...sheet(), sheets };
+  else if (prev) {
+    mat = { ...prev, sheets };
+    // valeurs communes à toutes les fiches : complétées, jamais remplacées
+    if (!mat.family) mat.family = e.famille;
+    for (const k of SPECIFIED) if ((mat[k] == null || mat[k] === '') && identity[k] != null) mat[k] = identity[k];
+  }
+  else mat = { ...identity, family: e.famille, ...sheetWithoutS(table, e.codes[0]), sheets };
+  if (!Object.keys(mat.sheets).length) delete mat.sheets;
+  if (i >= 0) model.materials[i] = mat;
+  else model.materials.push(mat);
+  return mat;
 }
 
 /** Le matériau vaut-il pour ce code ? null si son origine n'est pas connue. */
@@ -280,9 +341,9 @@ export function catalogToCsv(entries) {
   for (const e of entries) {
     e.table.forEach((r, i) => {
       const meta = i === 0
-        ? [e.designation, e.famille, e.source, e.edition, e.reference, e.codes.map((c) => codeKey[c]).join(' '), frNum(e.density), frNum(e.nu)]
-        : ['', '', '', '', '', '', '', ''];
-      const cells = [e.repere, ...meta, frNum(r.T), frNum(r.E), frNum(r.alpha), frNum(r.S), frNum(r.Sy), i === 0 ? e.note : ''];
+        ? [e.designation, e.famille, e.source, e.edition, e.reference, e.codes.map((c) => codeKey[c]).join(' '), frNum(e.density), frNum(e.nu), frNum(e.Re), frNum(e.Rm), frNum(e.A)]
+        : Array(11).fill('');
+      const cells = [e.repere, ...meta, frNum(r.T), frNum(r.E), frNum(r.alpha), frNum(r.S), frNum(r.Sy), frNum(r.Rp1), frNum(r.Rm), i === 0 ? e.note : ''];
       lines.push(cells.map((c) => csvCell(c, sep)).join(sep));
     });
   }

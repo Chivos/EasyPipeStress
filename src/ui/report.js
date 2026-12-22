@@ -6,9 +6,10 @@ import { SUPPORT_KINDS, SNUBBER_DIRS } from '../components/support.js';
 import { displayCases, modalSums, modalSetsOf, TRANSIENT_MODES_HELP, contactRows, configurationTexts, timeHistorySummary, equilibriumSummary } from './results.js';
 import { spectrumFor, seismicLevels } from '../loads/seismic.js';
 import { codes } from '../codes/index.js';
-import { coveredText } from '../codes/common.js';
+import { coveredText, verdict } from '../codes/common.js';
+import { withAllowables } from '../core/allowables.js';
 import { sourceText } from '../core/catalog.js';
-import { t, getLang } from '../i18n.js';
+import { t, getLang, decimals } from '../i18n.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const table = (headers, rows) => `<table><thead><tr>${headers.map((x) => `<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
@@ -23,7 +24,8 @@ export function buildReport(state, snapshot) {
   if (m.meta.notes) parts.push(`<p>${esc(m.meta.notes)}</p>`);
   if (r?.check) {
     const s = r.check.summary;
-    parts.push(`<div class="verdict ${s.ok ? 'ok' : 'ko'}">${esc(s.ok ? t('Critères satisfaits') : t('Critère(s) non satisfait(s)'))} — ${esc(t('taux maximal {ratio}', { ratio: fmt(s.maxRatio, 2) }))}${s.covered ? ` (${esc(coveredText(r.code, s))})` : ''} — ${esc(t(r.code.label))}</div>`);
+    const v = verdict(r.check);
+    parts.push(`<div class="verdict ${v.ok ? 'ok' : 'ko'}">${esc(v.text)}${v.detail ? ` — ${esc(v.detail)}` : ''}${r.check.rows.length ? ` — ${esc(t('taux maximal {ratio}', { ratio: fmt(s.maxRatio, 2) }))}` : ''}${s.covered ? ` (${esc(coveredText(r.code, s))})` : ''} — ${esc(t(r.code.label))}</div>`);
   } else {
     parts.push(`<div class="verdict ko">${esc(t('Résultats non disponibles : lancer le calcul avant d’éditer la note.'))}</div>`);
   }
@@ -67,9 +69,14 @@ export function buildReport(state, snapshot) {
       : table([t('Repère'), t('De (mm)'), t('e (mm)'), t('ρ fluide'), t('Calorifuge (mm)'), t('ρ calo.')], m.sections.map((s) => [s.id, s.od, s.t, s.fluidDensity, s.insulThk, s.insulDensity])),
   );
   parts.push(`<h3>${esc(t('Matériaux'))}</h3>`);
-  for (const mat of m.materials) {
+  // S calculée par la règle du code quand elle n'est pas saisie
+  for (const mat of withAllowables(m, codes.has(m.code.id) ? codes.get(m.code.id) : null).materials) {
     parts.push(`<p><b>${esc(mat.id)}</b> — ${esc(mat.name)} — ρ = ${mat.density} kg/m³, ν = ${mat.nu}${mat.origin ? ` — ${esc(t('source : {src}', { src: sourceText(mat.origin) }))}` : ''}</p>`);
-    parts.push(table(['T (°C)', 'E (MPa)', 'α (10⁻⁶/°C)', 'S (MPa)', 'Sy (MPa)'], mat.table.map((row) => [row.T, row.E, row.alpha, row.S, row.Sy])));
+    const cols = [['T', 'T (°C)'], ['E', 'E (MPa)'], ['alpha', 'α (10⁻⁶/°C)'], ['S', 'S (MPa)'], ['Sy', 'Sy (MPa)'], ['Rp1', 'Rp1,0 (MPa)'], ['Rm', 'Rm (MPa)']].filter(([k]) => !['Rp1', 'Rm'].includes(k) || mat.table.some((row) => row[k] != null && row[k] !== ''));
+    parts.push(table(cols.map(([, label]) => decimals(label)), mat.table.map((row) => cols.map(([k]) => (k === 'S' && mat.sRule && row.S != null ? fmt(row.S, 1) : row[k])))));
+    const specified = [['Re', 'Re'], ['Rm', 'Rm']].filter(([k]) => mat[k]).map(([k, l]) => `${l} = ${mat[k]} MPa`).concat(mat.A ? `A = ${mat.A} %` : []);
+    if (specified.length) parts.push(`<p class="meta">${esc(t('Valeurs minimales spécifiées à l’ambiante : {list}.', { list: specified.join(', ') }))}</p>`);
+    if (mat.sRule?.rows.some((x) => x.S != null)) parts.push(`<p class="meta">${esc(t('S calculée (non saisie) : {formula} — {ref}.', { formula: mat.sRule.formula, ref: t(mat.sRule.ref) }))}</p>`);
   }
   parts.push(`<h2>2. ${esc(t('Modèle'))}</h2>`);
   for (const def of components.list()) {

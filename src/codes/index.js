@@ -7,7 +7,13 @@
 //  - check({ model, mesh, cases }) renvoie { rows, summary, notes } ;
 //  - thickness (facultatif) { ref, formula, compute(elem, model) → { tm, tAvail, detail } } :
 //    formule d'épaisseur minimale par tenue à la pression seule, utilisée quand
-//    l'option du projet est cochée (src/codes/common.js).
+//    l'option du projet est cochée (src/codes/common.js) ;
+//  - allowable (facultatif) { ref, compute(p) → { S, formula } | { missing, formula } | { why } } :
+//    contrainte admissible d'une fiche matériau dont la colonne S est vide, à partir des
+//    résistances saisies p = { family, A, params, Re, Rm, Rmt, Rp02, Rp1 } en MPa : Re et Rm
+//    minimales spécifiées à l'ambiante, les autres à la température T (core/allowables.js) ;
+//    hotTensile : la règle demande R_m à chaud ; limit : dernière température couverte (°C).
+//    Absent : S doit être saisie.
 // Codes inscrits : RCC-M classe 2 (par défaut), CODETI Division 1, EN 13480-3,
 // ASME B31.3. Les descripteurs facultatifs `equations`, `help`, `eqName`,
 // `levels` / `levelsFor`, `materialHelp`, `caveat` alimentent l'interface.

@@ -1,7 +1,7 @@
 // Restitution des résultats : synthèse, tableaux détaillés et données de
 // coloration de la vue 3D.
 
-import { eqName, coveredText } from '../codes/common.js';
+import { eqName, coveredText, verdict } from '../codes/common.js';
 import { h } from './dom.js';
 import { missingTees } from './junctions.js';
 import { fmt } from '../core/units.js';
@@ -153,8 +153,10 @@ export function buildScene(state) {
     mesh.elements.forEach((e, ie) => {
       if (e.bend && !checked.has(ie) && bendMax.has(e.bend.node)) per[ie] = bendMax.get(e.bend.node);
     });
+    // éléments sans contrainte admissible : gris, pas la couleur d'un taux nul
+    const unverified = new Set(result.check.unverified?.elements);
     const jet = display.ratioMap === 'jet';
-    scene.elementColors = Array.from(per, (v, ie) => (mesh.elements[ie].kind === 'valve' ? null : jet ? ratioJet(v) : ratioColor(v)));
+    scene.elementColors = Array.from(per, (v, ie) => (mesh.elements[ie].kind === 'valve' || unverified.has(ie) ? null : jet ? ratioJet(v) : ratioColor(v)));
     scene.legend = jet ? RATIO_JET_LEGEND() : RATIO_LEGEND();
   }
   return scene;
@@ -275,12 +277,14 @@ export function renderResultsPanel(app) {
   for (const c of r.cases) if (c.info?.method === 'timeHistory') out.push(timeHistoryCard(r, c, app));
   if (r.check) {
     const s = r.check.summary;
+    const v = verdict(r.check);
     out.push(
       h(
         'section',
         { class: 'card' },
         h('h3', {}, t('Dépouillement — {code}', { code: t(r.code.label) })),
-        h('div', { class: `verdict ${s.ok ? 'ok' : 'ko'}` }, s.ok ? t('✔ Critères satisfaits') : t('✘ Critère(s) non satisfait(s)'), h('small', {}, ` — ${t('taux maximal {r}', { r: fmt(s.maxRatio, 2) })}${s.covered ? ` (${coveredText(r.code, s)})` : ''}`)),
+        h('div', { class: `verdict ${v.ok ? 'ok' : 'ko'}` }, `${v.ok ? '✔' : '✘'} ${v.text}`, h('small', {}, `${r.check.rows.length ? ` — ${t('taux maximal {r}', { r: fmt(s.maxRatio, 2) })}${s.covered ? ` (${coveredText(r.code, s)})` : ''}` : ''}${v.detail ? ` — ${v.detail}` : ''}`)),
+        s.governing.length > 0 &&
         h(
           'table',
           { class: 'grid compact' },
