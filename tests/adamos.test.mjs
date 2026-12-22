@@ -19,6 +19,8 @@ test('NL-ADAMOS : fichiers PIPESTRESS à jour et cohérents avec les modèles ju
   assert.ok(['X', 'Y', 'Z'].every((d) => record[d].length === 2001));
   const first = JSON.parse(read('nl-adamos.json')), second = JSON.parse(read('nl-adamos-2.json'));
   assert.equal(deck(), read('nl-adamos.fre'));
+  assert.equal(deck({ linear: true }), read('nl-adamos-0.fre'));
+  assert.equal(checkDeck(read('nl-adamos-0.fre'), first), 6);
   assert.equal(checkDeck(read('nl-adamos.fre'), first), 6);
   assert.equal(checkDeck(read('nl-adamos-2.fre'), second), 6);
   // le second passage lit les mêmes séries, la verticale multipliée dans le fichier COMP

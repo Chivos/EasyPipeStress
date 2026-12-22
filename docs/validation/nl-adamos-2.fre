@@ -39,17 +39,18 @@ CROS CD=1
 * appuis A1 A2 A3 : l etat de depart est le contact sous le poids.
 * vers le bas, raideur K1. vers le haut, raideur K2 jusqu a L2 = reaction
 * de poids (kN) : au-dela l appui est decharge, son effort ne varie plus
+* jeu de 0.001 mm au lieu de 0 : sans lui, le calcul ne converge pas a t = 0
 ANCH PT=10
 TANG PT=20 DX=4.
-GAPR PT=20 DZ=1 D1=0. D2=0. K1=50. K2=50. L2=4.653
+GAPR PT=20 DZ=1 D1=-0.001 D2=0.001 K1=50. K2=50. L2=4.653
 TANG PT=30 DX=4.
 BRAD PT=31 RA=0.305
 TANG PT=40 DY=3.5
-GAPR PT=40 DZ=1 D1=0. D2=0. K1=50. K2=50. L2=6.023
+GAPR PT=40 DZ=1 D1=-0.001 D2=0.001 K1=50. K2=50. L2=6.023
 TANG PT=50 DY=3.5
 BRAD PT=51 RA=0.305
 TANG PT=60 DX=4.
-GAPR PT=60 DZ=1 D1=0. D2=0. K1=50. K2=50. L2=4.653
+GAPR PT=60 DZ=1 D1=-0.001 D2=0.001 K1=50. K2=50. L2=4.653
 TANG PT=70 DX=4.
 ANCH PT=70
 

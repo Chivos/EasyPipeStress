@@ -29,11 +29,11 @@ réductions seule) : résultats dans [comparaison-essais.md](comparaison-essais.
 | `nl-essais.fre` | Jeu groupé, un seul passage pour cinq questions : poids réparti (`BL=3`), réponses modales imprimées (`GC=1`), modes au module à chaud (`FREQ RF=2`), même séisme combiné quatre fois (amortissement par défaut, 5 %, Gupta, cumul quadratique), ligne séparée à cinq réductions |
 | `nl-essais-valeurs-attendues.md` | Questions posées par ce jeu et valeurs de l'application |
 | `valeurs-attendues-essais.mjs` | Script qui réécrit ce jeu et cette fiche, après contrôle de l'ordre des cartes et des coordonnées : `node docs/validation/valeurs-attendues-essais.mjs` |
-| `nl-adamos.fre`, `nl-adamos-2.fre` | Solveur temporel face à la méthode ADAMOS (carte `PACC`), pas encore exécutés : ligne DN200 horizontale à trois butées à jeu, puis à trois appuis simples qui décollent |
+| `nl-adamos-0.fre`, `nl-adamos.fre`, `nl-adamos-2.fre` | Solveur temporel face à la méthode ADAMOS (carte `PACC`) : ligne DN200 horizontale sans butée (contrôle linéaire, carte `RACC`), à trois butées à jeu, puis à trois appuis simples qui décollent. Fréquences et poids contrôlés ; calculs dynamiques pas encore aboutis |
 | `nl-adamos.comp`, `nl-adamos-2.comp`, `nl-adamos.load` | Accélérations des supports, à convertir en fichiers THACC par FHFILE. Les valeurs de `nl-adamos.load` font foi : ne pas les régénérer |
-| `nl-adamos-fhfile.cmd`, `nl-adamos-pipestress.cmd` | Fichiers de commandes de FHFILE et de PIPESTRESS (dossier à adapter) |
+| `nl-adamos-fhfile.cmd`, `nl-adamos-pipestress.cmd` | Fichiers de commandes de FHFILE et de PIPESTRESS (à lancer depuis le dossier des fichiers) |
 | `nl-adamos.json`, `nl-adamos-2.json` | Modèles jumeaux, à ouvrir dans l'application (bouton Ouvrir) |
-| `nl-adamos-valeurs-attendues.md` | Marche à suivre, contrôles et valeurs attendues des deux passages |
+| `nl-adamos-valeurs-attendues.md` | Marche à suivre, contrôles et valeurs attendues des trois passages |
 | `valeurs-attendues-adamos.mjs` | Script qui réécrit ces fichiers : `node docs/validation/valeurs-attendues-adamos.mjs` |
 | `emulation-adamos.mjs` | Émulation de la méthode ADAMOS (modes recalculés à chaque configuration de contacts), utilisée par la fiche et par `tests/adamos.test.mjs` |
 | `comparaison-collecteur.md`, `comparaison-jeux-seisme.md`, `comparaison-essais.md` | Comparaison complète de ces trois cas : chaque valeur du listing face au calcul normal et au calcul dans la même discrétisation ; pour « NL-ESSAIS », indices des réductions et poids des dérivations en plus |

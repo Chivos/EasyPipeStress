@@ -272,7 +272,20 @@ export function checkReferenceCase(text) {
 }
 
 /**
- * Contrôle du jeu de données : ordre des cartes d'analyse, cas de référence de la carte FREQ, coordonnées des points (cumul des cartes TANG, BRAN, VALV, CRED,
+ * Contrôle des calculs temporels avec jeux (cartes PACC, PCAS) : seuls dans leur exécution (erreur 81 avec une
+ * carte RACC ou GCAS), et sans jeu nul (pas de convergence dès le premier pas).
+ */
+export function checkGappedDynamics(text) {
+  const lines = text.split('\n');
+  const count = (re) => lines.filter((l) => re.test(l)).length;
+  if (!count(/^(PACC|PCAS) /)) return true;
+  if (count(/^(PACC|PCAS|RACC|GCAS) /) > 1) throw new Error('jeu de données : PACC ou PCAS avec un autre calcul temporel (erreur 81)');
+  if (count(/^GAPR .*\bD1=-?0*\.?0* .*\bD2=0*\.?0*( |$)/)) throw new Error('jeu de données : carte GAPR à jeux nuls dans un calcul PACC ou PCAS');
+  return true;
+}
+
+/**
+ * Contrôle du jeu de données : ordre des cartes d'analyse, cas de référence de la carte FREQ, calculs temporels avec jeux, coordonnées des points (cumul des cartes TANG, BRAN, VALV, CRED,
  * ERED depuis les ancrages et jonctions) égales à celles des nœuds du modèle, lignes de 80 caractères au plus. `origins` :
  * points de départ des parties du modèle (mm).
  */
@@ -289,6 +302,7 @@ function checkDeck(text, model, origins = {}) {
   }
   checkAnalysisOrder(text);
   checkReferenceCase(text);
+  checkGappedDynamics(text);
   let pos = null;
   let checked = 0;
   const seen = new Map();

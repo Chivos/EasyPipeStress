@@ -147,10 +147,11 @@ adapté est disponible :
 
 1. **Solveur temporel** (méthode ADAMOS de PIPESTRESS) : une tuyauterie avec
    jeux et supports à contact, les mêmes accélérogrammes des deux côtés.
-   Les fichiers sont prêts, à exécuter : cas « NL-ADAMOS »
+   Un premier essai a validé les accélérations, les fréquences et le poids ;
+   les calculs dynamiques sont à relancer : cas « NL-ADAMOS »
    (`validation/nl-adamos*`), marche à suivre et valeurs attendues dans
    [validation/nl-adamos-valeurs-attendues.md](validation/nl-adamos-valeurs-attendues.md).
-   Deux passages : butées à jeu, puis appuis simples qui décollent. Question
+   Contrôle linéaire, butées à jeu, puis appuis simples qui décollent. Question
    principale : l'amortissement pendant les contacts (§ 3 bis, point 9).
 2. **Jeu de données groupé `validation/nl-essais.fre`** : exécuté en deux
    passages (collecteur, puis ligne des réductions seule : les deux structures

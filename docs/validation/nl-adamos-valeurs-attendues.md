@@ -1,6 +1,6 @@
 # Cas « NL-ADAMOS » — valeurs attendues
 
-Comparaison du solveur temporel de l’application avec la méthode ADAMOS de PIPESTRESS (carte `PACC`), sur les mêmes accélérations. Fiche et fichiers écrits par `valeurs-attendues-adamos.mjs`. La syntaxe suit l’aide en ligne (version 5) ; **aucun de ces fichiers n’a encore été exécuté**.
+Comparaison du solveur temporel de l’application avec la méthode ADAMOS de PIPESTRESS (carte `PACC`), sur les mêmes accélérations. Fiche et fichiers écrits par `valeurs-attendues-adamos.mjs`. Un premier essai a validé les fichiers d’accélérations, les fréquences et le poids (§ 4) ; **les calculs dynamiques n’ont pas encore abouti**.
 
 ## 1. `THACC` ou `THAFF` ?
 
@@ -14,16 +14,20 @@ ADAMOS est la méthode de calcul de la carte `PACC`, pas un programme à install
 |---|---|---|
 | 1. Copier les fichiers dans un dossier sans espace dans son chemin, et y ouvrir une invite de commandes | tous | — |
 | 2. Lancer FHFILE ; répondre `Y`, puis `nl-adamos-fhfile.cmd` | `nl-adamos-fhfile.cmd`, `nl-adamos.comp`, `nl-adamos-2.comp`, `nl-adamos.load` | `nl-adamos.tac`, `nl-adamos-2.tac` (fichiers THACC, binaires) |
-| 3. Lancer PIPESTRESS ; donner `nl-adamos-pipestress.cmd` | `nl-adamos-pipestress.cmd`, `nl-adamos.fre`, `nl-adamos-2.fre` | `.pri`, `.prd` et `.prr` des deux passages |
+| 3. Lancer PIPESTRESS ; donner `nl-adamos-pipestress.cmd` | `nl-adamos-pipestress.cmd`, `nl-adamos-0.fre`, `nl-adamos.fre`, `nl-adamos-2.fre` | `.log`, `.err` et `.prr` des trois passages |
 
 Les fichiers `.cmd` sont des fichiers de commandes de FHFILE et de PIPESTRESS, pas des scripts Windows : ne pas les ouvrir par un double-clic. Leurs noms de fichiers sont sans dossier : FHFILE coupe chaque ligne à 80 caractères (constaté, alors que l’aide en annonce 200), ce qui tronque un chemin long. Selon la version du logiciel, le premier mot-clé du fichier de commandes de PIPESTRESS est `CONTROL` au lieu de `PIPESTRESS`. Si PIPESTRESS est lancé depuis son interface, y indiquer le fichier `.tac` comme fichier THACC.
 
-Il faut deux passages, car PIPESTRESS n’accepte qu’une carte `PACC` par exécution. Une erreur dans le premier passage arrête aussi le second : dans ce cas, lancer le second avec son propre fichier de commandes. Sorties utiles : fréquences, poids, et rapports R-1, R-1.1, R-3 et R-6 des cas 40 et 50 (`.prr`).
+Il faut trois passages, car PIPESTRESS n’accepte qu’une carte `RACC` ou `PACC` par exécution. Une erreur dans un passage arrête aussi les suivants : dans ce cas, les lancer avec leur propre fichier de commandes. Sorties utiles : fréquences, poids, et rapports R-1, R-1.1, R-3 et R-6 des cas 40 et 50 (`.prr`).
 
-**Points à surveiller au premier passage**
+**Constaté au premier essai**
 
-- `RACC` et `PACC` dans la même exécution (passage 1) : si le logiciel refuse, supprimer les trois lignes de la carte `RACC`.
-- `GAPR` avec `D1=0. D2=0.` et l’effort limite `L2` (passage 2) : c’est la représentation choisie ici pour un appui simple chargé par le poids, puisqu’ADAMOS part du repos sans le poids. Elle suppose que l’appui se recharge par le même chemin (courbe sans hystérésis), comme le montre la figure de l’aide.
+- `RACC` et `PACC` dans la même exécution : refusé (erreur 81, « more than 1 ADAMOS cases »), d’où le passage 0.
+- `GAPR` avec des jeux nuls (passage 2) : pas de convergence à t = 0,15 ms. Le jeu est maintenant de 0,001 mm de chaque côté, à comparer aux 0,093 mm d’écrasement de l’appui A1 sous le poids.
+
+**Points à surveiller**
+
+- `GAPR` avec l’effort limite `L2` (passage 2) : c’est la représentation choisie ici pour un appui simple chargé par le poids, puisqu’ADAMOS part du repos sans le poids. Elle suppose que l’appui se recharge par le même chemin (courbe sans hystérésis), comme le montre la figure de l’aide.
 - Durée du calcul : toute la durée du signal. Le champ `AT` de `PACC` permet de la réduire.
 
 ## 3. Modèle
@@ -49,14 +53,17 @@ Si ces valeurs diffèrent, l’écart vient du modèle ou des signaux, pas de la
 
 | Fréquences (Hz) | |
 |---|---|
-| Passage 1, sans butée | 1,94 ; 5,47 ; 10,46 ; 10,99 ; 12,23 ; 15,32 ; 33,31 ; 35,02 |
+| Passages 0 et 1, sans butée | 1,94 ; 5,47 ; 10,46 ; 10,99 ; 12,23 ; 15,32 ; 33,31 ; 35,02 |
+| — PIPESTRESS | 1,94 ; 5,49 ; 10,46 ; 11,06 ; 12,24 ; 15,33 ; 33,26 ; 34,97 |
 | Passage 2, carte `FREQ` (sans appui vertical) | 1,94 ; 1,96 ; 2,88 ; 10,46 ; 11,32 ; 12,23 ; 13,26 ; 15,32 |
+| — PIPESTRESS | 1,94 ; 1,96 ; 2,88 ; 10,46 ; 11,32 ; 12,24 ; 13,30 ; 15,33 |
 
 | Poids, réaction verticale (kN) | PF1 | A1 | A2 | A3 | PF2 |
 |---|---|---|---|---|---|
 | Cas 1 et 100 | 0,678 | 4,653 | 6,023 | 4,653 | 0,678 |
+| — PIPESTRESS (cas 100) | 0,678 | 4,652 | 6,022 | 4,652 | 0,678 |
 
-Cas 40 (`RACC`), calcul temporel linéaire sans butée :
+Cas 40 (`RACC`), calcul temporel linéaire sans butée (passage 0) :
 
 | Grandeur | Unité | Application |
 |---|---|---|

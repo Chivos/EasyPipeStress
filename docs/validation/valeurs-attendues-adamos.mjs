@@ -1,13 +1,14 @@
 // Cas « NL-ADAMOS » : solveur temporel comparé à la méthode ADAMOS de PIPESTRESS (carte PACC), sur les
 // mêmes accélérogrammes.
 //
-// Ligne DN200 plane et horizontale, deux passages (une seule carte PACC par exécution) :
+// Ligne DN200 plane et horizontale, trois calculs (une seule carte RACC ou PACC par exécution) :
+//   0. nl-adamos-0.fre    contrôle : calcul temporel linéaire (RACC), sans butée ;
 //   1. nl-adamos.fre      trois butées latérales à jeu, appuis verticaux bilatéraux ;
 //   2. nl-adamos-2.fre    trois appuis simples qui décollent, sans butée, séisme vertical × 4.
 // La ligne est horizontale pour que le poids ne la déplace pas de côté : ADAMOS part du repos, sans le poids.
 //
 // Le script écrit, à côté de lui :
-//   - les deux jeux de données, les fichiers d'accélérations (.comp, .load) et de commandes (.cmd) ;
+//   - les trois jeux de données, les fichiers d'accélérations (.comp, .load) et de commandes (.cmd) ;
 //   - les deux modèles jumeaux (.json, bouton Ouvrir de l'application) ;
 //   - la fiche nl-adamos-valeurs-attendues.md.
 // Les accélérations de nl-adamos.load font foi : elles sont relues si le fichier existe, pour que la
@@ -41,6 +42,9 @@ const STOP_STIFFNESS = 20; // kN/mm
 const DAMPING = 5; // %
 const CUTOFF = 100; // Hz
 const LIFT_FACTOR = 4; // séisme vertical du second passage
+/** Jeu des appuis simples (mm). Nul, PIPESTRESS ne converge pas : il cherche l'instant où le contact change d'état dès t = 0. */
+const REST_GAP = 0.001;
+const RUNS = [['nl-adamos-0', 'nl-adamos'], ['nl-adamos', 'nl-adamos'], ['nl-adamos-2', 'nl-adamos-2']]; // jeu de données, fichier THACC
 
 /**
  * Modèle jumeau.
@@ -136,7 +140,7 @@ const fhfileText = () => `${[
 const pipestressText = () => `${[
   '* A LANCER DEPUIS LE DOSSIER DES FICHIERS',
   '* SELON LA VERSION, LE PREMIER MOT-CLE EST CONTROL AU LIEU DE PIPESTRESS',
-  ...['nl-adamos', 'nl-adamos-2'].flatMap((name) => ['PIPESTRESS   1', 'USER_PATH    .\\', `DATA         ${name}.fre`, `THACC        ${name}.tac`, 'END', '*']),
+  ...RUNS.flatMap(([name, signal]) => ['PIPESTRESS   1', 'USER_PATH    .\\', `DATA         ${name}.fre`, `THACC        ${signal}.tac`, 'END', '*']),
 ].join('\n')}\n`;
 
 // ---------------------------------------------------------------------------------------
@@ -145,16 +149,22 @@ const pipestressText = () => `${[
 
 const num = (x, d = 3) => String(+x.toFixed(d)).replace(/^(-?\d+)$/, '$1.');
 
-/** @param limits réactions de poids des appuis simples (kN, par nœud) : passage 2 ; null : passage 1 */
-function deck(limits = null) {
+/**
+ * @param limits réactions de poids des appuis simples (kN, par nœud) : passage 2 ; null : passages 0 et 1
+ * @param linear passage 0 : RACC, sans butée
+ */
+function deck({ limits = null, linear = false } = {}) {
   const L = [];
   const p = (...s) => L.push(...s);
-  p(`IDEN JB=1 CD=8 IU=0 OU=0 GR=-Z VA=0 PL=/NL-ADAMOS${limits ? '-2' : ''}/`, 'TITL CV=10 MD=1 HS=1 PR=0 BL=3', `* ${'='.repeat(68)}`);
-  if (!limits) {
+  p(`IDEN JB=1 CD=8 IU=0 OU=0 GR=-Z VA=0 PL=/NL-ADAMOS${limits ? '-2' : linear ? '-0' : ''}/`, 'TITL CV=10 MD=1 HS=1 PR=0 BL=3', `* ${'='.repeat(68)}`);
+  if (linear) {
+    p('* NL-ADAMOS, PASSAGE 0 : CALCUL TEMPOREL LINEAIRE, BUTEES ABSENTES',
+      '*  CAS 1  : POIDS (CONTROLE DU MODELE)',
+      '*  CAS 40 : RACC : CONTROLE DES SIGNAUX ET DE L AMORTISSEMENT',
+      '* (RACC et PACC sont refuses dans la meme execution : erreur 81)');
+  } else if (!limits) {
     p('* NL-ADAMOS, PASSAGE 1 : BUTEES LATERALES A JEU SOUS SEISME',
       '*  CAS 1  : POIDS (CONTROLE DU MODELE)',
-      '*  CAS 40 : RACC, CALCUL TEMPOREL LINEAIRE, BUTEES ABSENTES (GAPR DE',
-      '*           RAIDEUR NULLE) : CONTROLE DES SIGNAUX ET DE L AMORTISSEMENT',
       '*  CAS 50 : PACC, METHODE ADAMOS, BUTEES ACTIVES');
   } else {
     p('* NL-ADAMOS, PASSAGE 2 : APPUIS SIMPLES QUI DECOLLENT, SANS BUTEE',
@@ -169,12 +179,14 @@ function deck(limits = null) {
     '* (la carte FREQ ignore les GAPR : raideur nulle en dynamique lineaire)',
     '* RF=1 : module du cas 1 (20 C), obligatoire avec MD=1 (erreur 173 sinon)',
     `FREQ RF=1 FR=${CUTOFF} MP=400 RP=0 TI=/${limits ? 'MODES SANS APPUI VERTICAL' : 'MODES SANS BUTEE'}/`);
-  if (!limits) {
+  if (linear) {
     p('LCAS CA=1 TY=3 EQ=2 TI=/POIDS + PRESSION/',
       '* FD=0 AR=0 1-9999 : enveloppe dans le temps sur toutes les lignes',
       `RACC CA=40 EV=1 TY=1 CO=0 FX=1 FY=1 FZ=1 SU=0 LO=0 DP=${num(DAMPING)}`,
       '     TI=/TEMPOREL SANS BUTEE/',
-      '     FD=0 AR=0 1-9999',
+      '     FD=0 AR=0 1-9999');
+  } else if (!limits) {
+    p('LCAS CA=1 TY=3 EQ=2 TI=/POIDS + PRESSION/',
       `PACC CA=50 EV=1 TY=1 DP=${num(DAMPING)} AR=0 FR=${num(CUTOFF)} TI=/ADAMOS BUTEES/`);
   } else {
     p('LCAS CA=1 TY=3 EQ=2 TI=/REFERENCE SANS APPUI/',
@@ -195,21 +207,22 @@ function deck(limits = null) {
     'COOR PT=10 AX=0. AY=0. AZ=0.',
     '*----------------------------PIPING GEOMETRY', 'CROS CD=1', '');
   if (!limits) {
-    p(`* appuis A1 A2 A3 : bilateraux verticaux, ${REST_STIFFNESS} kN par mm`,
-      `* butees B1 B2 B3 : ${STOP_STIFFNESS} kN par mm ; D1 (negatif) et D2 (positif) : jeux en mm`,
+    p(`* appuis A1 A2 A3 : bilateraux verticaux, ${REST_STIFFNESS} kN par mm`);
+    if (!linear) p(`* butees B1 B2 B3 : ${STOP_STIFFNESS} kN par mm ; D1 (negatif) et D2 (positif) : jeux en mm`,
       '* B2 dissymetrique (2 mm cote -X, 6 mm cote +X) : controle du sens');
   } else {
     p('* appuis A1 A2 A3 : l etat de depart est le contact sous le poids.',
       '* vers le bas, raideur K1. vers le haut, raideur K2 jusqu a L2 = reaction',
-      '* de poids (kN) : au-dela l appui est decharge, son effort ne varie plus');
+      '* de poids (kN) : au-dela l appui est decharge, son effort ne varie plus',
+      `* jeu de ${REST_GAP} mm au lieu de 0 : sans lui, le calcul ne converge pas a t = 0`);
   }
   p('ANCH PT=10');
   for (const [, node, dx, dy] of PIPES) {
     p(`TANG PT=${node} ${dx ? `DX=${num(dx / 1000)}` : `DY=${num(dy / 1000)}`}`);
     if (BENDS[node]) p(`BRAD PT=${BENDS[node]} RA=${num(RADIUS / 1000)}`);
     const rest = RESTS.find((s) => s[1] === node);
-    if (rest) p(limits ? `GAPR PT=${node} DZ=1 D1=0. D2=0. K1=${num(REST_STIFFNESS)} K2=${num(REST_STIFFNESS)} L2=${num(limits[node])}` : `RSTN PT=${node} DZ=1 SP=${num(REST_STIFFNESS)}`);
-    const stop = limits ? null : STOPS.find((s) => s[1] === node);
+    if (rest) p(limits ? `GAPR PT=${node} DZ=1 D1=${num(-REST_GAP)} D2=${num(REST_GAP)} K1=${num(REST_STIFFNESS)} K2=${num(REST_STIFFNESS)} L2=${num(limits[node])}` : `RSTN PT=${node} DZ=1 SP=${num(REST_STIFFNESS)}`);
+    const stop = limits || linear ? null : STOPS.find((s) => s[1] === node);
     if (stop) p(`GAPR PT=${node} ${stop[2]}=1 D1=${num(-stop[3])} D2=${num(stop[4])} K1=${num(STOP_STIFFNESS)} K2=${num(STOP_STIFFNESS)}`);
   }
   p('ANCH PT=70', '', 'ENDP');
@@ -287,6 +300,13 @@ function table(run, near, emulated, p) {
   p('');
 }
 
+/** Valeurs lues dans les listings du premier essai (22 décembre 2026). */
+const READ = {
+  stops: '1,94 ; 5,49 ; 10,46 ; 11,06 ; 12,24 ; 15,33 ; 33,26 ; 34,97',
+  bare: '1,94 ; 1,96 ; 2,88 ; 10,46 ; 11,32 ; 12,24 ; 13,30 ; 15,33',
+  weight: '0,678 | 4,652 | 6,022 | 4,652 | 0,678',
+};
+
 function sheet(c, record) {
   const out = [];
   const p = (...s) => out.push(...s);
@@ -294,7 +314,7 @@ function sheet(c, record) {
   const changes = (x) => x.changes.join(' / ');
   const ownChanges = (run) => run.seismic.info.contacts.map((k) => k.changes ?? 0).join(' / ');
   p('# Cas « NL-ADAMOS » — valeurs attendues', '');
-  p('Comparaison du solveur temporel de l’application avec la méthode ADAMOS de PIPESTRESS (carte `PACC`), sur les mêmes accélérations. Fiche et fichiers écrits par `valeurs-attendues-adamos.mjs`. La syntaxe suit l’aide en ligne (version 5) ; **aucun de ces fichiers n’a encore été exécuté**.', '');
+  p('Comparaison du solveur temporel de l’application avec la méthode ADAMOS de PIPESTRESS (carte `PACC`), sur les mêmes accélérations. Fiche et fichiers écrits par `valeurs-attendues-adamos.mjs`. Un premier essai a validé les fichiers d’accélérations, les fréquences et le poids (§ 4) ; **les calculs dynamiques n’ont pas encore abouti**.', '');
   p('## 1. `THACC` ou `THAFF` ?', '');
   p('`THACC` : accélérations imposées aux supports, donc un séisme (cartes `RACC` et `PACC`). `THAFF` : forces appliquées en des points de la ligne, par exemple un coup de bélier (cartes `GCAS` et `PCAS`). Ici, `THACC`.', '');
   p('## 2. Lancer les calculs', '');
@@ -302,12 +322,14 @@ function sheet(c, record) {
   p('| Étape | Fichiers | Résultat |', '|---|---|---|');
   p('| 1. Copier les fichiers dans un dossier sans espace dans son chemin, et y ouvrir une invite de commandes | tous | — |');
   p('| 2. Lancer FHFILE ; répondre `Y`, puis `nl-adamos-fhfile.cmd` | `nl-adamos-fhfile.cmd`, `nl-adamos.comp`, `nl-adamos-2.comp`, `nl-adamos.load` | `nl-adamos.tac`, `nl-adamos-2.tac` (fichiers THACC, binaires) |');
-  p('| 3. Lancer PIPESTRESS ; donner `nl-adamos-pipestress.cmd` | `nl-adamos-pipestress.cmd`, `nl-adamos.fre`, `nl-adamos-2.fre` | `.pri`, `.prd` et `.prr` des deux passages |', '');
+  p('| 3. Lancer PIPESTRESS ; donner `nl-adamos-pipestress.cmd` | `nl-adamos-pipestress.cmd`, `nl-adamos-0.fre`, `nl-adamos.fre`, `nl-adamos-2.fre` | `.log`, `.err` et `.prr` des trois passages |', '');
   p('Les fichiers `.cmd` sont des fichiers de commandes de FHFILE et de PIPESTRESS, pas des scripts Windows : ne pas les ouvrir par un double-clic. Leurs noms de fichiers sont sans dossier : FHFILE coupe chaque ligne à 80 caractères (constaté, alors que l’aide en annonce 200), ce qui tronque un chemin long. Selon la version du logiciel, le premier mot-clé du fichier de commandes de PIPESTRESS est `CONTROL` au lieu de `PIPESTRESS`. Si PIPESTRESS est lancé depuis son interface, y indiquer le fichier `.tac` comme fichier THACC.', '');
-  p('Il faut deux passages, car PIPESTRESS n’accepte qu’une carte `PACC` par exécution. Une erreur dans le premier passage arrête aussi le second : dans ce cas, lancer le second avec son propre fichier de commandes. Sorties utiles : fréquences, poids, et rapports R-1, R-1.1, R-3 et R-6 des cas 40 et 50 (`.prr`).', '');
-  p('**Points à surveiller au premier passage**', '');
-  p('- `RACC` et `PACC` dans la même exécution (passage 1) : si le logiciel refuse, supprimer les trois lignes de la carte `RACC`.');
-  p('- `GAPR` avec `D1=0. D2=0.` et l’effort limite `L2` (passage 2) : c’est la représentation choisie ici pour un appui simple chargé par le poids, puisqu’ADAMOS part du repos sans le poids. Elle suppose que l’appui se recharge par le même chemin (courbe sans hystérésis), comme le montre la figure de l’aide.');
+  p('Il faut trois passages, car PIPESTRESS n’accepte qu’une carte `RACC` ou `PACC` par exécution. Une erreur dans un passage arrête aussi les suivants : dans ce cas, les lancer avec leur propre fichier de commandes. Sorties utiles : fréquences, poids, et rapports R-1, R-1.1, R-3 et R-6 des cas 40 et 50 (`.prr`).', '');
+  p('**Constaté au premier essai**', '');
+  p('- `RACC` et `PACC` dans la même exécution : refusé (erreur 81, « more than 1 ADAMOS cases »), d’où le passage 0.');
+  p(`- \`GAPR\` avec des jeux nuls (passage 2) : pas de convergence à t = 0,15 ms. Le jeu est maintenant de ${fr(REST_GAP, 3)} mm de chaque côté, à comparer aux ${fr(1000 * c.weight.A1 / (REST_STIFFNESS * 1000), 3)} mm d’écrasement de l’appui A1 sous le poids.`, '');
+  p('**Points à surveiller**', '');
+  p('- `GAPR` avec l’effort limite `L2` (passage 2) : c’est la représentation choisie ici pour un appui simple chargé par le poids, puisqu’ADAMOS part du repos sans le poids. Elle suppose que l’appui se recharge par le même chemin (courbe sans hystérésis), comme le montre la figure de l’aide.');
   p('- Durée du calcul : toute la durée du signal. Le champ `AT` de `PACC` permet de la réduire.', '');
   p('## 3. Modèle', '');
   p('- Tube DN200 219,1 × 8,18 mm, P265GH, plein d’eau, sans calorifuge, 20 °C, 3 MPa ; pesanteur suivant −Z.');
@@ -323,9 +345,9 @@ function sheet(c, record) {
   p('Si ces valeurs diffèrent, l’écart vient du modèle ou des signaux, pas de la méthode.', '');
   const freq = (run) => run.seismic.info.modalSets?.[0]?.modal?.modes ?? run.result.modalSets?.[0]?.modal?.modes ?? run.seismic.modalSets[0].modal.modes;
   const list = (run) => freq(run).slice(0, 8).map((x) => fr(x.freq, 2)).join(' ; ');
-  p('| Fréquences (Hz) | |', '|---|---|', `| Passage 1, sans butée | ${list(c.stops)} |`, `| Passage 2, carte \`FREQ\` (sans appui vertical) | ${list(c.bare)} |`, '');
-  p('| Poids, réaction verticale (kN) | PF1 | A1 | A2 | A3 | PF2 |', '|---|---|---|---|---|---|', `| Cas 1 et 100 | ${['PF1', 'A1', 'A2', 'A3', 'PF2'].map((s) => fr(c.weight[s], 3)).join(' | ')} |`, '');
-  p('Cas 40 (`RACC`), calcul temporel linéaire sans butée :', '', '| Grandeur | Unité | Application |', '|---|---|---|');
+  p('| Fréquences (Hz) | |', '|---|---|', `| Passages 0 et 1, sans butée | ${list(c.stops)} |`, `| — PIPESTRESS | ${READ.stops} |`, `| Passage 2, carte \`FREQ\` (sans appui vertical) | ${list(c.bare)} |`, `| — PIPESTRESS | ${READ.bare} |`, '');
+  p('| Poids, réaction verticale (kN) | PF1 | A1 | A2 | A3 | PF2 |', '|---|---|---|---|---|---|', `| Cas 1 et 100 | ${['PF1', 'A1', 'A2', 'A3', 'PF2'].map((s) => fr(c.weight[s], 3)).join(' | ')} |`, `| — PIPESTRESS (cas 100) | ${READ.weight} |`, '');
+  p('Cas 40 (`RACC`), calcul temporel linéaire sans butée (passage 0) :', '', '| Grandeur | Unité | Application |', '|---|---|---|');
   for (const q of c.free.list) {
     const v = c.free.values[q.id], top = Math.max(...c.free.list.filter((o) => o.unit === q.unit).map((o) => c.free.values[o.id]));
     if (v >= 0.005 * top) p(`| ${q.id} | ${q.unit} | ${fr(v, digits(v))} |`);
@@ -355,10 +377,9 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(proces
   const record = readLoad(fs.readFileSync(LOAD_FILE, 'utf8'));
   const c = compute(record);
   const write = (name, text) => fs.writeFileSync(`${HERE}${name}`, text);
-  const first = deck(), second = deck(c.limits);
-  const checked = [checkDeck(first, c.stops.model), checkDeck(second, c.lift.model)];
-  write('nl-adamos.fre', first);
-  write('nl-adamos-2.fre', second);
+  const decks = [['nl-adamos-0', deck({ linear: true }), c.free], ['nl-adamos', deck(), c.stops], ['nl-adamos-2', deck({ limits: c.limits }), c.lift]];
+  const checked = decks.map(([, text, run]) => checkDeck(text, run.model));
+  for (const [name, text] of decks) write(`${name}.fre`, text);
   write('nl-adamos.comp', componentText('NL-ADAMOS PASSAGE 1 : SEISME X, Y, Z', 1));
   write('nl-adamos-2.comp', componentText('NL-ADAMOS PASSAGE 2 : SEISME X, Y, Z AVEC VERTICAL X 4', LIFT_FACTOR));
   write('nl-adamos-fhfile.cmd', fhfileText());

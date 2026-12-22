@@ -1,0 +1,54 @@
+IDEN JB=1 CD=8 IU=0 OU=0 GR=-Z VA=0 PL=/NL-ADAMOS-0/
+TITL CV=10 MD=1 HS=1 PR=0 BL=3
+* ====================================================================
+* NL-ADAMOS, PASSAGE 0 : CALCUL TEMPOREL LINEAIRE, BUTEES ABSENTES
+*  CAS 1  : POIDS (CONTROLE DU MODELE)
+*  CAS 40 : RACC : CONTROLE DES SIGNAUX ET DE L AMORTISSEMENT
+* (RACC et PACC sont refuses dans la meme execution : erreur 81)
+* FICHIER D ACCELERATIONS : MOT-CLE THACC DU FICHIER DE COMMANDES
+* VALEURS ATTENDUES : NL-ADAMOS-VALEURS-ATTENDUES.MD
+* ====================================================================
+* ORDRE IMPOSE : FREQ, LCAS, NCAS, RACC, PACC
+* (la carte FREQ ignore les GAPR : raideur nulle en dynamique lineaire)
+* RF=1 : module du cas 1 (20 C), obligatoire avec MD=1 (erreur 173 sinon)
+FREQ RF=1 FR=100 MP=400 RP=0 TI=/MODES SANS BUTEE/
+LCAS CA=1 TY=3 EQ=2 TI=/POIDS + PRESSION/
+* FD=0 AR=0 1-9999 : enveloppe dans le temps sur toutes les lignes
+RACC CA=40 EV=1 TY=1 CO=0 FX=1 FY=1 FZ=1 SU=0 LO=0 DP=5.
+     TI=/TEMPOREL SANS BUTEE/
+     FD=0 AR=0 1-9999
+
+*----------------------------MATERIAL
+MATH CD=100 EX=2 TY=4 TX=350.00 TA=20.00 AL=/P265GH/
+MATD TE=20.00     EH=203.00 EX=11.20  SH=118.00 SY=265.00
+MATD TE=100.00    EH=198.00 EX=11.70  SH=118.00 SY=226.00
+MATD TE=350.00    EH=180.00 EX=13.60  SH=116.00 SY=141.00
+
+*----------------------------SECTION
+* DN200 219.1 x 8.18, acier seul 42.549 kg par m, plein d eau
+CROS CD=1 OD=219.1 WT=8.18 MA=42.549 SO=1
+*----------------------------DESIGN AND OPERATING DATA
+MATL CD=100
+DESN TE=20. PR=3
+OPER CA=1 TE=20. PR=3
+*----------------------------ANCHOR COORDINATES
+COOR PT=10 AX=0. AY=0. AZ=0.
+*----------------------------PIPING GEOMETRY
+CROS CD=1
+
+* appuis A1 A2 A3 : bilateraux verticaux, 50 kN par mm
+ANCH PT=10
+TANG PT=20 DX=4.
+RSTN PT=20 DZ=1 SP=50.
+TANG PT=30 DX=4.
+BRAD PT=31 RA=0.305
+TANG PT=40 DY=3.5
+RSTN PT=40 DZ=1 SP=50.
+TANG PT=50 DY=3.5
+BRAD PT=51 RA=0.305
+TANG PT=60 DX=4.
+RSTN PT=60 DZ=1 SP=50.
+TANG PT=70 DX=4.
+ANCH PT=70
+
+ENDP
