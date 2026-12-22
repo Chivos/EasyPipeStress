@@ -603,7 +603,7 @@ gênant.
 
 ### 16. Contrôle d'équilibre : seuil d'avertissement — choix fait
 
-- **Choix (décembre 2026)** : un avertissement est donné quand l'écart entre
+- **Choix (validé en décembre 2026)** : un avertissement est donné quand l'écart entre
   charges et réactions dépasse 0,1 %, rapporté à la somme des intensités (au
   moins 1 000 N et 1 000 N·m). Détail : [THEORIE](THEORIE.md) § 5.5.
 - **Raisons** : l'écart mesuré est au plus de 3·10⁻¹⁰ sur les exemples, et de
