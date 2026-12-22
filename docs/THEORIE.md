@@ -1389,7 +1389,9 @@ par la raideur du support : 10⁻⁶ mm sur un ancrage rigide (10¹⁰ N/mm) fon
 d'ancrage de lignes à contacts étaient ainsi surestimées, de 3 à 10 fois sur
 certaines composantes du collecteur ; les efforts et moments dans les tubes ne
 l'étaient pas. Elles sont maintenant à moins de 1 % du plus grand effort sur
-support, par rapport à un calcul avec tous les modes.
+support, par rapport à un calcul avec tous les modes, sur tous les exemples
+livrés (3 % sur un essai où butées et appuis simples battent ensemble). Le test
+`tests/transient-reactions.test.mjs` refait cette comparaison à chaque fois.
 
 **Pourquoi une suite de vecteurs par contact.** Un choc sur une butée raide
 dure de l'ordre de la milliseconde, soit 500 à 1000 Hz : bien au-delà de la
