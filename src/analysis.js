@@ -11,6 +11,7 @@ import { localResponses, planeMoments } from './core/frames.js';
 import { runNonlinearStatics } from './nonlinear.js';
 import { runTimeHistory } from './transient.js';
 import { seismicDiagnostics, resultDiagnostics, contactFindings } from './diagnostics.js';
+import { equilibriumRows, equilibriumWarnings } from './equilibrium.js';
 import { materialFitsCode, CODE_LABELS } from './core/catalog.js';
 import { t } from './i18n.js';
 
@@ -108,6 +109,9 @@ export function runAnalysis(model, options = {}) {
   // état des contacts (appuis simples, jeux, courses) d'après le calcul linéaire
   const contacts = contactFindings({ mesh, cases, nonlinear: nonlinear ? { contacts: nonlinear.contacts, states: nonlinear.states } : null });
   warnings.push(...resultDiagnostics({ mesh, cases, contacts }));
+  // équilibre des charges appliquées et des réactions, cas statiques
+  const equilibrium = equilibriumRows({ model, mesh, cases });
+  warnings.push(...equilibriumWarnings(equilibrium));
   const modal = cases.find((c) => c.modal)?.modal ?? null;
   // solveur temporel : un jeu de modes par état de départ du séisme
   const modalSets = cases.find((c) => c.modalSets)?.modalSets ?? null;
@@ -138,7 +142,7 @@ export function runAnalysis(model, options = {}) {
     }
   }
   const configurations = (nonlinear?.configurations ?? []).map(({ id, weight, states, thermal, changes }) => ({ id, weight, states, thermal, changes }));
-  return { mesh, sys, dynSys: ctx.dynSys ?? sys, contacts, nonlinear: nonlinear ? { contacts: nonlinear.contacts, states: nonlinear.states, configurations } : null, cases, modal, modalSets, check, code, warnings, elapsed: Date.now() - t0 };
+  return { mesh, sys, dynSys: ctx.dynSys ?? sys, contacts, nonlinear: nonlinear ? { contacts: nonlinear.contacts, states: nonlinear.states, configurations } : null, cases, equilibrium, modal, modalSets, check, code, warnings, elapsed: Date.now() - t0 };
 }
 
 /**

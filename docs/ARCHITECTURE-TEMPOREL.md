@@ -168,7 +168,7 @@ réutilisés.
 
 ## Vérifier une modification
 
-1. `npm test` : 246 tests, dont les critères du SRP 3.7.1 et l'aller-retour
+1. `npm test` : 254 tests, dont les critères du SRP 3.7.1 et l'aller-retour
    export puis import.
 2. Résultats temporels : empreinte de chaque exemple, avant et après.
    ```

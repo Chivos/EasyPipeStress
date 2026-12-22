@@ -130,7 +130,9 @@ combined spectrally:
 - **Results**: code check summary, stress ratios coloured on the 3D view,
   deformed shapes, animated mode shapes, tables of displacements, support loads
   (grouped by node) and internal forces, printable **calculation report**, and
-  **Excel export**.
+  **Excel export**. At every run, the balance between applied loads and support
+  reactions is checked for each static case and shown in the report.
+- **Undo / redo** of every change to the model (Ctrl+Z, Ctrl+Y).
 
 ### Examples and validation
 
@@ -142,7 +144,7 @@ Hovgaard problem (Code_Aster SSLL101 and SDLX02), NUREG/CR-1677 problems 1, 2,
 3, 5 and 7, NUREG/CR-6645 BM3 line, ASME B31.3 Appendix S example 2, thin elbow
 modes (SDLL14).
 
-`npm test` runs 246 automated tests:
+`npm test` runs 254 automated tests:
 
 - **Linear solver** against analytical solutions (cantilever, restrained
   thermal force, free expansion, natural frequencies, flat-spectrum
@@ -164,6 +166,10 @@ modes (SDLL14).
   solution (Bosten et al., 2023); on a linear model, it is cross-checked
   against the spectral solution.
 
+`npm run test:ui` opens the application in a real browser and uses it: entry,
+undo, analysis with the three solvers, tables and views, report, Excel export,
+save and reopen, FR / EN.
+
 The formulation and references are in [docs/THEORIE.md](docs/THEORIE.md) (in
 French); open questions are listed in [docs/QUESTIONS.md](docs/QUESTIONS.md).
 
@@ -172,6 +178,10 @@ French); open questions are listed in [docs/QUESTIONS.md](docs/QUESTIONS.md).
 ```bash
 python3 -m http.server 8000     # then open http://localhost:8000
 npm test                        # automated tests (Node ≥ 20)
+
+# interface tests: need Playwright, with its browser or an installed Chrome
+npm install --no-save playwright
+npm run test:ui
 ```
 
 The workflow `.github/workflows/pages.yml` runs the tests and publishes the
@@ -194,7 +204,7 @@ src/
   transient.js            time-history seismic analysis (+ background worker)
   ui/                     3D canvas view, panels, results, report, Excel export
   i18n.js, i18n/en.js     interface language: French text as key, English table
-tests/                    analytical validation and non-regression
+tests/                    analytical validation and non-regression; tests/ui: interface in a browser
 docs/                     theory, code sheets (docs/codes), open questions, validation datasets
 ```
 
@@ -350,7 +360,10 @@ d'être cumulée spectralement :
 - **Résultats** : synthèse de la vérification, taux de travail en couleur sur
   la vue 3D, déformées, modes propres animés, tableaux de déplacements,
   d'efforts sur supports (regroupés par nœud) et d'efforts internes, **note de
-  calcul** imprimable et **export Excel**.
+  calcul** imprimable et **export Excel**. À chaque calcul, l'équilibre des
+  charges appliquées et des réactions est contrôlé pour chaque cas statique, et
+  repris dans la note.
+- **Annuler / rétablir** toute modification du modèle (Ctrl+Z, Ctrl+Y).
 
 ### Exemples et validation
 
@@ -363,7 +376,7 @@ auto-bloquants) et cas de validation publiés : problème de Hovgaard
 BM3 du NUREG/CR-6645, exemple 2 de l'annexe S de l'ASME B31.3, modes d'un coude
 mince (SDLL14).
 
-`npm test` exécute 246 tests automatiques :
+`npm test` exécute 254 tests automatiques :
 
 - **Solveur linéaire** : solutions analytiques (console, effort thermique
   bridé, dilatation libre, fréquences propres, oscillateur sous spectre plat,
@@ -385,6 +398,10 @@ mince (SDLL14).
   contact de poutre (Bosten et al., 2023) ; sur un modèle linéaire, recoupement
   avec le calcul spectral.
 
+`npm run test:ui` ouvre l'application dans un vrai navigateur et l'utilise :
+saisie, annulation, calcul avec les trois solveurs, tableaux et vues, note de
+calcul, export Excel, enregistrement et réouverture, FR / EN.
+
 La formulation et les références sont dans [docs/THEORIE.md](docs/THEORIE.md) ;
 les questions ouvertes dans [docs/QUESTIONS.md](docs/QUESTIONS.md).
 
@@ -393,6 +410,10 @@ les questions ouvertes dans [docs/QUESTIONS.md](docs/QUESTIONS.md).
 ```bash
 python3 -m http.server 8000     # puis ouvrir http://localhost:8000
 npm test                        # tests automatiques (Node ≥ 20)
+
+# tests de l'interface : demandent Playwright, avec son navigateur ou un Chrome installé
+npm install --no-save playwright
+npm run test:ui
 ```
 
 Le workflow `.github/workflows/pages.yml` exécute les tests puis publie le site
@@ -416,7 +437,7 @@ src/
   transient.js            séisme temporel (+ tâche de fond)
   ui/                     vue 3D canvas, panneaux, résultats, note de calcul, export Excel
   i18n.js, i18n/en.js     langue de l'interface : texte français comme clé, table anglaise
-tests/                    validation analytique et non-régression
+tests/                    validation analytique et non-régression ; tests/ui : interface dans un navigateur
 docs/                     théorie, fiches des codes (docs/codes), questions ouvertes, jeux de validation
 ```
 

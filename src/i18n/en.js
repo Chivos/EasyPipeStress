@@ -80,6 +80,8 @@ export const EN = {
   "Jonction de trois tubes ou plus sans té déclaré (nœud(s) {nodes}) : la majoration de contrainte du piquage n’est pas comptée. Ajouter un té (onglet Géométrie, Tés).": "Junction of three or more pipes without a declared tee (node(s) {nodes}): the stress intensification of the branch connection is not included. Add a tee (Geometry tab, Tees).",
   "Exporter les résultats dans un classeur Excel": "Export the results to an Excel workbook",
   "Ctrl + Entrée": "Ctrl + Enter",
+  "Annuler la dernière modification (Ctrl + Z)": "Undo the last change (Ctrl + Z)",
+  "Rétablir (Ctrl + Y)": "Redo (Ctrl + Y)",
   "Glisser pour redimensionner · double-clic : taille par défaut": "Drag to resize · double-click: default size",
   "Glisser : rotation · Maj+glisser : translation · Molette : zoom · Clic : nœud": "Drag: rotate · Shift+drag: pan · Wheel: zoom · Click: node",
   "Vérification code": "Code check",
@@ -1561,4 +1563,17 @@ export const EN = {
   "Rayon extérieur de la tuyauterie raccordée r_p": "Outside radius of the branch pipe r_p",
   "Piquage, tuyauterie raccordée (C 3680.2) : i = 1,5·(R_m/T_r)^(2/3)·(r′_m/R_m)^(1/2)·(T′_b/T_r)·(r′_m/r_p)": "Branch connection, branch pipe (C 3680.2): i = 1.5·(R_m/T_r)^(2/3)·(r′_m/R_m)^(1/2)·(T′_b/T_r)·(r′_m/r_p)",
   "Piquage, tuyauterie principale (C 3680.2) : i = 0,4·(R_m/T_r)^(2/3)·(r′_m/R_m) ≥ 1,5": "Branch connection, run pipe (C 3680.2): i = 0.4·(R_m/T_r)^(2/3)·(r′_m/R_m) ≥ 1.5",
+
+  // equilibrium.js
+  "Cas {id} : les réactions n’équilibrent pas les charges appliquées (écart {pct} %, limite {limit} %). Résultats de ce cas à ne pas utiliser. Cause habituelle : partie de la ligne presque pas retenue, qui prend des déplacements démesurés.": "Case {id}: the reactions do not balance the applied loads (gap {pct} %, limit {limit} %). Do not use the results of this case. Usual cause: part of the line is hardly restrained and takes excessive displacements.",
+  "Équilibre des charges et des réactions": "Balance of loads and reactions",
+  "vérifié, écart {pct} %": "checked, gap {pct} %",
+  "non vérifié, écart {pct} %": "not satisfied, gap {pct} %",
+  "Charges {d} (N)": "Loads {d} (N)",
+  "Réactions {d} (N)": "Reactions {d} (N)",
+  "Écart (N)": "Gap (N)",
+  "Écart (N·m)": "Gap (N·m)",
+  "Écart (%)": "Gap (%)",
+  "Sommes sur toute la ligne : charges appliquées à la tuyauterie, recalculées à partir des masses et des forces saisies, et efforts des supports sur la tuyauterie. L’écart en % est rapporté à la somme des intensités ; au-delà de {limit} %, un avertissement est donné. La dilatation n’applique aucune charge : ses réactions s’équilibrent entre elles. Les cas sismiques ne sont pas concernés : leurs réactions sont des enveloppes, sans signe.": "Sums over the whole line: loads applied to the piping, recomputed from the masses and the input forces, and forces of the supports on the piping. The gap in % is relative to the sum of magnitudes; above {limit} %, a warning is given. Thermal expansion applies no load: its reactions balance each other. Seismic cases are not concerned: their reactions are envelopes, without sign.",
+  "Voir le détail par cas": "Show details per case",
 };

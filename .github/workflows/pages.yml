@@ -28,8 +28,20 @@ jobs:
           node-version: 22
       - run: npm test
 
+  # L'application ouverte et utilisée dans un navigateur : Playwright pilote le Chrome déjà
+  # installé sur la machine de GitHub. Le site n'est publié que si ces tests passent aussi.
+  interface:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm install --no-save playwright@1.63.0
+      - run: npm run test:ui
+
   publier:
-    needs: tests
+    needs: [tests, interface]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment:

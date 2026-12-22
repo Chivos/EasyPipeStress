@@ -3,7 +3,7 @@
 import { fmt } from '../core/units.js';
 import { components } from '../components/index.js';
 import { SUPPORT_KINDS, SNUBBER_DIRS } from '../components/support.js';
-import { displayCases, modalSums, modalSetsOf, TRANSIENT_MODES_HELP, contactRows, configurationTexts, timeHistorySummary } from './results.js';
+import { displayCases, modalSums, modalSetsOf, TRANSIENT_MODES_HELP, contactRows, configurationTexts, timeHistorySummary, equilibriumSummary } from './results.js';
 import { spectrumFor, seismicLevels } from '../loads/seismic.js';
 import { codes } from '../codes/index.js';
 import { coveredText } from '../codes/common.js';
@@ -124,6 +124,12 @@ export function buildReport(state, snapshot) {
         parts.push(`<p class="meta">${esc(th.base)}</p>`);
         if (th.contacts.length) parts.push(table(th.contactHead, th.contacts));
       }
+    }
+    if (r.equilibrium.length) {
+      const e = equilibriumSummary(r);
+      parts.push(`<h3>${esc(e.title)} — ${esc(e.verdict)}</h3>`);
+      parts.push(table(e.head, e.rows));
+      parts.push(`<p class="meta">${esc(e.note)}</p>`);
     }
     if (r.warnings.length) parts.push(`<ul class="warn">${r.warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>`);
     if (r.modal) {

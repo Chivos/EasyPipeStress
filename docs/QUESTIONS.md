@@ -48,6 +48,7 @@ catégories, sous le même numéro.
 | 13 ter | Poids de la dérivation à l'intérieur du collecteur | B |
 | 14 | Interface en anglais | C |
 | 15 | Affichage des jeux sur la déformée amplifiée | B |
+| 16 | Contrôle d'équilibre : seuil d'avertissement | B |
 
 # A. En cours
 
@@ -599,6 +600,18 @@ gênant.
 - **Alternatives** : revenir à l'amplification d'office sans limite ; annoter le
   jeu réel sur le dessin (essayé, écarté : trop chargé) ; dessiner la butée à
   une distance fixe, le contact à l'écran n'étant alors plus celui du calcul.
+
+### 16. Contrôle d'équilibre : seuil d'avertissement — choix fait
+
+- **Choix (validé en décembre 2026)** : un avertissement est donné quand l'écart entre
+  charges et réactions dépasse 0,1 %, rapporté à la somme des intensités (au
+  moins 1 000 N et 1 000 N·m). Détail : [THEORIE](THEORIE.md) § 5.5.
+- **Raisons** : l'écart mesuré est au plus de 3·10⁻¹⁰ sur les exemples, et de
+  4·10⁻⁶ sur des lignes au hasard de flèche inférieure à 1 m. Le seuil ne donne
+  donc pas de fausse alerte, et il reste très en dessous de la précision
+  attendue d'une réaction.
+- **Alternatives** : un seuil plus serré (0,01 %), ou un échec du calcul au lieu
+  d'un avertissement.
 
 # C. Résolus
 

@@ -16,6 +16,7 @@ import { runSets, prepareSignals, fetchSignals, preparedFits } from './ui/pool.j
 import { spectrumFitFindings, spectrumFitWarning } from './diagnostics.js';
 import { signalPlan, planSet } from './transient.js';
 import { recordsToText } from './core/records.js';
+import { UndoStack, replaceModel, changedTabs } from './core/undo.js';
 import { SeismicPlayer } from './ui/player.js';
 import { codes } from './codes/index.js';
 import { t, getLang, setLang, detectLang } from './i18n.js';
@@ -64,20 +65,14 @@ const state = {
 const $ = (sel) => document.querySelector(sel);
 let viewer;
 let renderQueued = false;
+const edits = new UndoStack(JSON.stringify(state.model));
 
 const app = {
   state,
   /** Modification du modèle : invalide les résultats, sauvegarde, rafraîchit. */
   update(fn) {
     fn(state.model);
-    state.result = null;
-    state.runError = null;
-    // affichage des données de modélisation conservé pendant la saisie ; résultats effacés
-    if (state.display.mode !== 'geom' && !state.display.mode.startsWith('prop:')) state.display.mode = 'geom';
-    persist();
-    refreshPreview();
-    scheduleSignals();
-    queueRender();
+    edits.record(modelChanged());
   },
   /** Modification de l'état d'interface seulement. */
   setUi(fn) {
@@ -135,13 +130,42 @@ async function exportSignals(id) {
   download(`accelerogrammes-${lc.id}.csv`, recordsToText(sets, title), 'text/csv');
 }
 
-function persist() {
+/** Suites d'un changement du modèle : résultats effacés, sauvegarde, affichage. Rend le modèle en texte. */
+function modelChanged() {
+  state.result = null;
+  state.runError = null;
+  // affichage des données de modélisation conservé pendant la saisie ; résultats effacés
+  if (state.display.mode !== 'geom' && !state.display.mode.startsWith('prop:')) state.display.mode = 'geom';
+  const text = JSON.stringify(state.model);
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state.model));
+    localStorage.setItem(STORAGE_KEY, text);
   } catch {
     /* quota ou navigation privée : sans conséquence */
   }
+  refreshPreview();
+  scheduleSignals();
+  queueRender();
+  return text;
 }
+
+/** Annule (`redo` vrai : rétablit) la dernière modification et ouvre l'onglet où elle se voit. */
+function undo(redo = false) {
+  const content = redo ? edits.redo() : edits.undo();
+  if (!content) return;
+  const tabs = changedTabs(state.model, content);
+  replaceModel(state.model, content);
+  modelChanged();
+  if (tabs.length && !tabs.includes(state.tab)) state.tab = tabs[0];
+  if (tabs.length > 2) viewer.setView('iso'); // étude entière remplacée (nouveau, exemple, ouverture)
+  // la saisie rapide repart du bout de la ligne ; un nœud disparu n'est plus sélectionné
+  if (tabs.includes('geometry')) state.quick.from = '';
+  const node = String(state.selected ?? '');
+  if (node && !state.preview?.nodeIndex.has(node) && !state.preview?.corners.has(node)) state.selected = null;
+}
+
+/** Texte en cours de frappe, pas encore validé : Ctrl+Z y garde son sens habituel. */
+let typed = { el: null, value: '' };
+const typing = () => typed.el === document.activeElement && typed.el?.value !== typed.value;
 
 /**
  * Solveur temporel : accélérogrammes préparés en fond dès la saisie du séisme. Ils ne dépendent que
@@ -341,6 +365,9 @@ function render() {
   const bottomBody = $('#bottom-body');
   const bscroll = bottomBody.scrollTop;
 
+  $('#btn-undo').disabled = !edits.canUndo;
+  $('#btn-redo').disabled = !edits.canRedo;
+
   // Onglets
   $('#tabs').replaceChildren(...TABS.map(([id, label]) => h('button', { class: state.tab === id ? 'active' : '', onclick: () => app.setUi(() => (state.tab = id)) }, t(label), id === 'results' && state.result?.check ? h('span', { class: `dot ${state.result.check.summary.ok ? 'ok' : 'ko'}` }) : null)));
   const tab = TABS.find((t) => t[0] === state.tab);
@@ -514,10 +541,7 @@ function openExamples() {
   const load = (ex) => {
     document.querySelector('.modal-backdrop')?.remove();
     state.quick.from = '';
-    app.update((m) => {
-      for (const k of Object.keys(m)) delete m[k];
-      Object.assign(m, ex.build());
-    });
+    app.update((m) => replaceModel(m, ex.build()));
     viewer.setView('iso');
   };
   showModal(
@@ -566,6 +590,7 @@ function applyStaticTexts() {
   for (const el of document.querySelectorAll('[data-i18n-title]')) {
     el.dataset.frTitle ??= el.title;
     el.title = t(el.dataset.frTitle);
+    if (el.hasAttribute('aria-label')) el.setAttribute('aria-label', el.title); // bouton sans texte
   }
   $('#lang').replaceChildren(
     ...['fr', 'en'].map((l) =>
@@ -603,6 +628,7 @@ function init() {
   initLang();
   // modèle de départ construit dans la langue choisie (exemple par défaut à la première visite)
   state.model = loadInitialModel();
+  edits.reset(JSON.stringify(state.model));
   viewer = new Viewer($('#view'), { onPick: (label) => app.select(label) });
   $('#btn-new').addEventListener('click', () => {
     if (!confirm(t('Créer une nouvelle étude vide ? Le modèle courant sera remplacé (pensez à l’enregistrer).'))) return;
@@ -620,10 +646,7 @@ function init() {
     try {
       const m = normalizeModel(JSON.parse(await file.text()));
       state.quick.from = '';
-      app.update((cur) => {
-        for (const k of Object.keys(cur)) delete cur[k];
-        Object.assign(cur, m);
-      });
+      app.update((cur) => replaceModel(cur, m));
       viewer.setView('iso');
       toast(t('Étude « {title} » chargée.', { title: m.meta.title }));
     } catch (err) {
@@ -639,8 +662,17 @@ function init() {
     else toast(t('Calcul impossible : voir les erreurs du modèle.'));
   });
   document.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') run();
+    if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+    const key = e.key.toLowerCase();
+    if (key === 'enter') run();
+    // Ctrl+Z ; Ctrl+Y ou Ctrl+Maj+Z. Fenêtre ouverte ou texte en cours de frappe : raccourci laissé au navigateur
+    if ((key !== 'z' && key !== 'y') || typing() || document.querySelector('.modal-backdrop')) return;
+    e.preventDefault();
+    undo(key === 'y' || e.shiftKey);
   });
+  document.addEventListener('focusin', (e) => (typed = { el: e.target, value: e.target.value }));
+  $('#btn-undo').addEventListener('click', () => undo());
+  $('#btn-redo').addEventListener('click', () => undo(true));
   initSplitters();
   initGridKeys();
   refreshPreview();
