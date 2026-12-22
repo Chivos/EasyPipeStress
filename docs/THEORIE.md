@@ -999,7 +999,7 @@ Chaque seuil vient soit d'un texte, soit d'un choix propre à l'application
 |---|---|---|---|
 | Durée d'un signal généré | 20 s | SRP 3.7.1 [20] : 20 s au moins | `TRANSIENT.duration` |
 | Enveloppe : montée, palier, décroissance | 2 s en t², 10 s, exponentielle | choix EasyPipeStress (type SIMQKE [15]) | `intensityEnvelope` |
-| Pas de temps | dixième de la période de coupure (3 ms au plus) | choix EasyPipeStress ; SRP : Nyquist ≥ 50 Hz | `TRANSIENT.stepsPerPeriod` |
+| Pas des signaux | dixième de la période de coupure (3 ms au plus) | choix EasyPipeStress ; SRP : Nyquist ≥ 50 Hz | `TRANSIENT.signalSteps` |
 | Fréquences de contrôle | 100 par décade | SRP 3.7.1 | `MATCH.perDecade` |
 | Bande d'ajustement et de contrôle | plus basse fréquence des spectres (0,1 Hz au moins) à 50 Hz | SRP 3.7.1 (0,1 à 50 Hz) | `SRP.fTop` |
 | Minimum du spectre obtenu | 90 % du spectre demandé | SRP 3.7.1 ; aussi EN 1998-1 [17] | `MATCH.minRatio` |
@@ -1342,14 +1342,22 @@ effort au ressort linéaire du système de base (méthode des pseudo-forces).
 **Pourquoi une suite de vecteurs par contact.** Un choc sur une butée raide
 dure de l'ordre de la milliseconde, soit 500 à 1000 Hz : bien au-delà de la
 coupure sismique. Avec les seuls modes sous la coupure et une correction
-statique, l'effort de choc n'est pas convergé (sur le collecteur de validation :
-61 kN, pour 42 kN avec 211 modes jusqu'à 1600 Hz). La suite est donc allongée,
-contact par contact, jusqu'à ce que la base restitue 97 % de la masse du nœud
-de contact — la limite des hautes fréquences du modèle — dans la limite de 12
-vecteurs. Sur le même cas : 42,4 kN avec 36 modes et 39 vecteurs, soit 1 %
-d'écart sur l'effort de choc et 3 % en moyenne quadratique sur les efforts dans
-la tuyauterie ; les efforts que le choc transmet aux autres supports, de haute
-fréquence, restent majorés.
+statique, ni l'effort de choc ni les efforts qu'il propage dans la tuyauterie
+ne sont convergés. Chaque suite est donc allongée jusqu'à ce que ses vecteurs
+couvrent six fois la fréquence de contact (fréquence du dernier vecteur :
+quotient de Rayleigh), dans la limite de 32 vecteurs par contact. Écart avec
+une base contenant tous les modes du maillage, en moyenne quadratique sur les
+grandeurs d'au moins un dixième du maximum :
+
+| Collecteur de validation (5 contacts) | Vecteurs | Effort de choc (écart maximal) | Efforts normaux | Efforts tranchants | Moments |
+|---|---|---|---|---|---|
+| ancien critère (97 % de la masse du nœud, 12 vecteurs au plus) | 75 | 49 % | 24 % | 16 % | 2 % |
+| critère actuel | 173 | < 0,1 % | 2 % | 0,8 % | 0,1 % |
+| tous les modes | 441 | — | — | — | — |
+
+L'ancien critère ne regardait que la masse du nœud de contact. Le plus grand
+effort de choc était juste (0,9 %), mais deux autres étaient surestimés de 40 et
+49 %, et des efforts normaux secondaires étaient sous-estimés, jusqu'à 55 %.
 
 **Raideur de contact.** Un support « rigide » est une pénalité numérique
 (≥ 10¹⁰ N/mm, § 1.6) : un choc y durerait quelques microsecondes, sans réalité
@@ -1360,25 +1368,51 @@ raideur : donner aux supports qui choquent leur raideur réelle.
 
 ### 8.3 Intégration
 
-Schéma implicite HHT-α [19] (α = −0,05), inconditionnellement stable et précis
-au second ordre, avec un léger amortissement numérique des hautes fréquences.
-À chaque pas, la zone de chaque contact est supposée, le système linéaire
-correspondant est résolu (formule de Woodbury sur les contacts actifs) et
-l'hypothèse est contrôlée, jusqu'à cohérence.
+**Partie linéaire : exacte.** Chaque coordonnée de la base est un oscillateur
+sous un chargement qui varie linéairement sur le pas. Sa réponse a une forme
+fermée (Nigam et Jennings [16], analyse modale rapide de Wilson [19]) : il n'y a
+ni amortissement numérique, ni allongement des périodes, quel que soit le pas.
 
-Pas de temps : un dixième de la période de coupure (3 ms à 33 Hz). Ce pas est
-bien trop long pour un choc : l'intervalle où un contact change d'état, et les
-deux suivants, sont repris avec un pas fin d'un vingtième de la période de
-contact (raideur du contact sur la masse qu'il met en jeu), le chargement étant
-interpolé. Sur le collecteur, l'écart avec une intégration au pas fin sur toute
-la durée est de 1 % sur les déplacements et les réactions et de 3 % au plus sur
-les efforts, pour un temps de calcul 25 fois moindre ; sans pas fin, les
-efforts de choc sont jusqu'à huit fois trop grands.
+**Contacts.** L'écart ΔF de l'effort d'un contact au ressort du système de base
+est appliqué à sa valeur moyenne sur le pas, F̄ = (ΔF₀ + ΔF₁)/2. Son travail est
+alors exactement l'énergie prise ou rendue par le ressort tant que le contact
+reste sur la même branche de sa loi : le schéma ne crée pas d'énergie et reste
+stable pour toute raideur. Le pas se résout dans l'espace des contacts : la
+zone de chaque contact est supposée, un petit système (autant d'inconnues que
+de contacts) donne les efforts, et l'hypothèse est contrôlée jusqu'à cohérence.
+Les zones sont corrigées toutes ensemble pendant huit itérations, puis une
+seule à la fois, la première incohérente (règle de Murty [27], qui exclut les
+cycles).
 
-Les grandeurs suivies (déplacements, efforts dans les éléments, efforts sur les
-supports, en repères global et local) sont évaluées à la fin de chaque pas, à
-intervalles réguliers pendant les chocs et à l'instant du pic de chaque effort
-de contact.
+**Pas de temps.** Un vingtième de la période de coupure (1,5 ms à 33 Hz). Tant
+que tous les contacts sont dans leur état de départ, le résultat est exact à ces
+instants ; le pas ne joue que sur la lecture des pics (1,2 % au plus, pour une
+sinusoïde à la coupure). Ce pas est bien trop long pour un choc : dès qu'un
+contact quitte son état de départ, l'intervalle est repris avec un pas fin d'un
+quarantième de la période de contact (raideur du contact sur la masse qu'il met
+en jeu), gardé jusqu'à deux intervalles après son retour. Sur le collecteur,
+l'écart avec un calcul de référence (pas fins cinq fois plus courts) est de
+0,1 % en moyenne quadratique ; au plus, 0,14 % sur les efforts de choc, 0,6 % sur
+les efforts et 1,7 % sur un moment.
+
+**Bilan d'énergie.** Le seul écart possible vient des pas où un contact change de
+branche. Il est cumulé, rapporté à la plus grande énergie de la réponse, affiché
+avec les résultats et signalé au-delà de 2 % (choix EasyPipeStress) ; 0,05 % sur
+le collecteur.
+
+**Dépouillement.** Les grandeurs suivies (déplacements, efforts dans les
+éléments, efforts sur les supports, en repères global et local) sont évaluées à
+la fin de chaque pas, à huit instants par intervalle pendant les chocs et à
+l'instant du pic de chaque effort de contact. Sur un bloc d'états voisins,
+chaque coordonnée reste dans un intervalle connu, donc chaque grandeur aussi :
+celles qui ne peuvent pas dépasser les extrêmes déjà trouvés sont écartées sans
+être calculées. Le résultat est celui du calcul complet.
+
+*Schéma précédent.* Jusqu'en décembre 2026, l'intégration était un schéma
+HHT-α (α = −0,05) au dixième de la période de coupure, avec des pas fins au
+seul voisinage des changements d'état. Face à la même référence, il s'écartait
+de −9 à +13 % sur certains efforts d'une ligne sans contact à modes élevés
+(SDLL14) et de −8 à +16 % sur ceux du collecteur.
 
 ### 8.4 Résultat et cumul
 
@@ -1411,8 +1445,11 @@ s'enchaînent ; les résultats sont identiques.
 
 Dans l'application, le mouvement du premier jeu d'accélérogrammes est
 enregistré pour chaque état de départ : les coordonnées de la base réduite et
-l'effort de chaque contact, toutes les 2 ms environ et un pas fin sur deux
-pendant les changements d'état. Le mode d'affichage « Séisme animé » le
+l'effort de chaque contact, toutes les 2 ms environ, et un pas fin sur quatre
+(dix images par période de contact) tant qu'un contact est hors de son état de
+départ. Au-delà d'une taille limite (`TRANSIENT.frameValues`), les images
+détaillées s'arrêtent et le reste est enregistré toutes les 2 ms ; le calcul
+n'en dépend pas. Le mode d'affichage « Séisme animé » le
 rejoue : la tuyauterie est dessinée à son déplacement total, état statique de
 départ plus mouvement sismique, u(t) = u₀ + Σ qᵢ(t)·vᵢ, les coordonnées étant
 interpolées entre deux images.
@@ -1450,7 +1487,14 @@ Tests automatiques (`tests/transient.test.mjs`) :
   signalé ;
 - réponse harmonique d'un oscillateur ; choc d'une masse sur une butée raide
   (effort maximal analytique à 2 %) ;
-- base réduite orthonormée, souplesse statique exacte au contact ;
+- base réduite orthonormée, souplesse statique exacte au contact ; efforts d'un
+  choc comparés à ceux d'une base contenant tous les modes (5 % sur les efforts,
+  2 % sur les moments, 1 % sur l'effort de choc) ;
+- schéma d'intégration (`tests/integration.test.mjs`) : partie linéaire
+  indépendante du pas (10⁻⁹), énergie conservée avec un contact dont la raideur
+  n'est pas résolue par le pas, état des contacts toujours trouvé sur 60 systèmes
+  tirés au hasard (2 à 8 contacts), bilan d'énergie qui se réduit avec le pas,
+  recherche des extrêmes identique au calcul complet ;
 - modèle linéaire : le calcul temporel recoupe le calcul spectral (médiane des
   rapports entre 0,95 et 1,25 pour l'enveloppe de trois jeux) ;
 - appui simple qui reste en contact : réponse égale à celle du même tuyau tenu
@@ -1468,8 +1512,8 @@ Tests automatiques (`tests/transient.test.mjs`) :
 - base réduite et contacts sur deux références publiées, rejouées sur des
   modèles de poutres (`tests/contact-references.test.mjs`) : poutre encastrée
   heurtant un appui élastique à mi-portée (Salmon, Verma et Youtsos 1985 :
-  effort de choc à 0,1 % et moment à 0,3 % de la solution exacte pour
-  k = 10⁴), console à butées à jeu sous accélération du sol (problème d'essai
+  effort de choc à 0,1 % et moment à 0,5 % de la solution publiée pour
+  k = 10⁴ ; à 1 % des mêmes calculs avec tous les modes de k = 10⁴ à 10⁶), console à butées à jeu sous accélération du sol (problème d'essai
   de la méthode des pseudo-forces, repris dans BNL-66292 : déplacements dans
   la précision de lecture de la courbe de référence) ;
 - calcul en deux temps (tâches de fond) identique au calcul direct ;
@@ -1479,7 +1523,7 @@ Tests automatiques (`tests/transient.test.mjs`) :
 
 ### 8.7 Limites
 
-- Le cœur du solveur est comparé à trois cas documentés de Code_Aster
+- Le cœur du solveur est comparé à quatre cas documentés de Code_Aster
   (§ 8.6). Le solveur complet, sur une tuyauterie, n'a été comparé à aucun
   autre logiciel : seuls les recoupements ci-dessus le valident. Il reste
   expérimental. Les pistes sont dans
@@ -1516,11 +1560,10 @@ Tests automatiques (`tests/transient.test.mjs`) :
   sur la bande utile : l'ajustement par ondelettes le maintient entre 1,04 et
   1,2 fois la cible, pour tenir les critères de minimum sans retirer d'énergie
   aux signaux (§ 8.1.3). C'est une marge du côté de la sécurité.
-- Pour un appui extrêmement raide, la base réduite surestime le moment de
-  flexion au point de choc : sur le cas de Salmon à k = 10⁶ (vingt fois la
-  raideur de contact d'un support rigide), 10 % avec 12 vecteurs de Ritz,
-  alors que l'effort de choc reste à 3 %. À k = 10⁴ les deux sont exacts à
-  moins de 1 %.
+- La base réduite laisse un écart sur les efforts de haute fréquence qu'un choc
+  propage : sur le collecteur, 2 % en moyenne et 11 % au plus sur des efforts
+  normaux secondaires (§ 8.2). Au-delà, c'est la finesse du maillage qui limite
+  la représentation de ces ondes.
 - Un problème à chocs est sensible aux détails du calcul : deux calculs
   également légitimes (bases différentes, pas différents) s'écartent de
   quelques pour-cent sur les maxima. C'est la raison d'être des jeux multiples.
@@ -1557,7 +1600,7 @@ Tests automatiques (`tests/transient.test.mjs`) :
 16. N. C. Nigam, P. C. Jennings, « Calculation of response spectra from strong-motion earthquake records », *Bull. Seismol. Soc. Am.* 59, 1969.
 17. EN 1998-1:2004, *Eurocode 8 – Calcul des structures pour leur résistance aux séismes – Partie 1*, § 3.2.3.1.2 et 4.3.3.4.3.
 18. E. L. Wilson, M.-W. Yuan, J. M. Dickens, « Dynamic analysis by direct superposition of Ritz vectors », *Earthquake Eng. Struct. Dyn.* 10, 1982.
-19. H. M. Hilber, T. J. R. Hughes, R. L. Taylor, « Improved numerical dissipation for time integration algorithms in structural dynamics », *Earthquake Eng. Struct. Dyn.* 5, 1977.
+19. E. L. Wilson, *Three-Dimensional Static and Dynamic Analysis of Structures*, Computers and Structures Inc., 3ᵉ éd., 2002, chap. 18 « Fast Nonlinear Analysis ».
 20. USNRC, NUREG-0800, *Standard Review Plan*, section 3.7.1 « Seismic Design Parameters », révision 4, décembre 2014 (ML14198A460), § II.1.B et annexes A et B.
 21. S. Levy, J. P. D. Wilkinson, « Generation of artificial time-histories, rich in all frequencies, from given response spectra », *Nuclear Engineering and Design* 38, 1976, p. 241-251.
 22. J. R. Nie, J. Xu, J. I. Braverman, « Development of target power spectral density functions compatible with design response spectra », ASME PVP2015-45243, 2015.
@@ -1565,3 +1608,4 @@ Tests automatiques (`tests/transient.test.mjs`) :
 24. N. A. Abrahamson, « Non-stationary spectral matching », *Seismological Research Letters* 63(1), 1992, p. 30 (programme RSPMATCH).
 25. J. Hancock, J. Watson-Lamprey, N. A. Abrahamson, J. J. Bommer, A. Markatis, E. McCoy, R. Mendis, « An improved method of matching response spectra of recorded earthquake ground motion using wavelets », *Journal of Earthquake Engineering* 10, 2006, p. 67-89.
 26. L. Al Atik, N. A. Abrahamson, « An improved method for nonstationary spectral matching », *Earthquake Spectra* 26(3), 2010, p. 601-617.
+27. K. G. Murty, « Note on a Bard-type scheme for solving the complementarity problem », *Opsearch* 11, 1974, p. 123-130.

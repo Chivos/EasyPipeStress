@@ -14,6 +14,7 @@ import { buildMesh } from '../src/core/mesher.js';
 import { runAnalysis } from '../src/analysis.js';
 import { FeSystem } from '../src/fem/system.js';
 import { reducedBasis, integrate } from '../src/fem/transient.js';
+import { TRANSIENT } from '../src/transient.js';
 
 const near = (a, b, rel, msg, abs = 0) => assert.ok(Math.abs(a - b) <= rel * Math.abs(b) + abs, `${msg}: ${a} vs ${b}`);
 const STEEL = { density: 7850, E: 200000 };
@@ -71,10 +72,19 @@ test('Salmon 1985 — poutre encastrée heurtant un appui élastique à mi-port�
   const ref = sys.responses(sys.chol.solve(unitZ(sys, mid))).elemForces;
   const comp = Math.abs(ref[ie * 12 + 10]) > Math.abs(ref[ie * 12 + 11]) ? 10 : 11;
   const v0bar = 1000, v0 = v0bar / (w * L);
-  /** Choc calculé sur la base donnée : effort maximal et moment maximal avant la séparation, sans dimension. */
+  /**
+   * Choc calculé sur la base donnée : effort maximal et moment maximal avant la séparation, sans
+   * dimension. depth : vecteurs de Ritz du contact (0 : modes seuls), ou 'solveur' : règle du solveur,
+   * suite allongée jusqu'à couvrir TRANSIENT.shockBand fois la fréquence de contact.
+   */
   const impact = (k, modes, depth) => {
     const kbar = (k * EI) / L ** 3;
-    const basis = depth ? reducedBasis(sys, modes, [unitZ(sys, mid)], () => depth) : { vectors: modes.map((md) => md.phi), omega: Float64Array.from(modes, (md) => md.omega) };
+    let s2 = modes.reduce((s, md) => s + md.phi[dof] ** 2, 0), reach = 0;
+    const rule = {
+      added: (w, k, pulsation) => ((s2 += w[dof] ** 2), (reach = Math.max(reach, pulsation))),
+      more: (k, level) => level < TRANSIENT.maxContactVectors && reach < TRANSIENT.shockBand * Math.sqrt(kbar * s2),
+    };
+    const basis = depth ? reducedBasis(sys, modes, [unitZ(sys, mid)], depth === 'solveur' ? rule : { more: (k, level) => level < depth }) : { vectors: modes.map((md) => md.phi), omega: Float64Array.from(modes, (md) => md.omega) };
     const m = basis.vectors.length;
     const sign = Math.sign(modes[0].phi[dof]);
     const psi = Float64Array.from(basis.vectors, (v) => sign * v[dof]);
@@ -93,7 +103,6 @@ test('Salmon 1985 — poutre encastrée heurtant un appui élastique à mi-port�
       contacts: [{ law: { d1: -Infinity, d2: 0, k: [0, 0, 0, kbar] }, psi, d0: 0, f0: 0 }],
       dt,
       steps,
-      alpha: 0,
       initial: { v },
       onFrame(q, total, t) {
         // la solution de l'article vaut jusqu'à la séparation
@@ -118,14 +127,21 @@ test('Salmon 1985 — poutre encastrée heurtant un appui élastique à mi-port�
   // peu de modes sans vecteur de Ritz : l'effort de choc n'est pas convergé (constat de l'article)
   assert.ok(impact(1e4, sym.slice(0, 2), 0).F > 1.2 * law(1e4));
 
-  // k = 10⁶ (appui très raide) : la base complète retrouve l'article ; avec la base réduite, l'effort
-  // est à quelques pour-cent mais le moment au point de choc est surestimé — limite connue de la
-  // base réduite pour un choc aussi bref
-  const full6 = impact(1e6, sym, 0), ritz6 = impact(1e6, sym.slice(0, 3), 12);
+  // k = 10⁶ (appui très raide, vingt fois un contact de support rigide) : la base complète retrouve
+  // l'article ; la suite de vecteurs allongée selon la règle du solveur aussi. Une suite courte
+  // surestime le moment au point de choc, l'effort étant déjà juste
+  const full6 = impact(1e6, sym, 0), short6 = impact(1e6, sym.slice(0, 3), 12), ritz6 = impact(1e6, sym.slice(0, 3), 'solveur');
   near(full6.F, law(1e6), 0.035, 'k = 10⁶, tous les modes : effort maximal');
   near(full6.M, 1.29, 0.015, 'k = 10⁶, tous les modes : moment au point de choc');
-  near(ritz6.F, law(1e6), 0.05, 'k = 10⁶, 3 modes + Ritz : effort maximal');
-  assert.ok(ritz6.M > 1.25 && ritz6.M < 1.7, `k = 10⁶, 3 modes + Ritz : moment ${ritz6.M} pour 1,29 (majoré)`);
+  near(ritz6.F, law(1e6), 0.035, 'k = 10⁶, 3 modes + Ritz : effort maximal');
+  near(ritz6.M, 1.29, 0.015, 'k = 10⁶, 3 modes + Ritz : moment au point de choc');
+  assert.ok(short6.M > 1.05 * ritz6.M, `suite courte : moment ${short6.M}`);
+  // raideurs intermédiaires (5·10⁴ : contact d'un support rigide sur ce tube) : règle du solveur
+  for (const k of [1e4, 5e4, 1e5]) {
+    const all = impact(k, sym, 0), ritz = impact(k, sym.slice(0, 3), 'solveur');
+    near(ritz.F, all.F, 0.005, `k = ${k}, règle du solveur : effort maximal`);
+    near(ritz.M, all.M, 0.01, `k = ${k}, règle du solveur : moment au point de choc`);
+  }
   assert.ok(impact(1e6, sym.slice(0, 10), 0).F > 1.2 * law(1e6));
 });
 
@@ -155,7 +171,7 @@ test('console à butées à jeu sous accélération du sol (méthode des pseudo-
   for (let k = 0; k < mesh.nodes.length; k++) weight[k * 6 + 2] = mass[k * 6 + 2];
   /** Déplacements relatifs (10⁻⁵ in) des nœuds 21 et 10 dans le temps. */
   const run = (used, depth) => {
-    const basis = depth ? reducedBasis(sys, used, [weight, unitZ(sys, tip)], (k) => (k ? depth : 1)) : { vectors: used.map((md) => md.phi), omega: Float64Array.from(used, (md) => md.omega) };
+    const basis = depth ? reducedBasis(sys, used, [weight, unitZ(sys, tip)], { more: (k, level) => k > 0 && level < depth }) : { vectors: used.map((md) => md.phi), omega: Float64Array.from(used, (md) => md.omega) };
     const m = basis.vectors.length;
     const gamma = Float64Array.from(basis.vectors, (v) => v.reduce((s, x, i) => (i % 6 === 2 ? s + mass[i] * x : s), 0));
     const psi = Float64Array.from(basis.vectors, (v) => v[tip * 6 + 2]);
@@ -169,7 +185,7 @@ test('console à butées à jeu sous accélération du sol (méthode des pseudo-
       contacts: [{ law: { d1: -gap, d2: gap, k: [K, 0, 0, K] }, psi, d0: 0, f0: 0 }],
       dt,
       steps,
-      substeps: Math.max(1, Math.ceil((20 * dt) / period)),
+      substeps: Math.max(1, Math.ceil((TRANSIENT.contactSteps * dt) / period)),
       onFrame(q, total, t) {
         const at = (k) => (basis.vectors.reduce((s, v, i) => s + q[i] * v[k * 6 + 2], 0) / IN) * 1e5;
         hist.push({ t, tip: at(tip), mid: at(mid), force: total[0] });

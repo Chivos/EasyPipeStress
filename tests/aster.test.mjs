@@ -10,10 +10,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { integrate } from '../src/fem/transient.js';
+import { TRANSIENT } from '../src/transient.js';
 
 const near = (a, b, rel, msg, abs = 0) => assert.ok(Math.abs(a - b) <= rel * Math.abs(b) + abs, `${msg}: ${a} vs ${b}`);
-/** Nombre de pas fins par pas courant, règle du solveur : vingt pas par période de contact. */
-const substepsFor = (dt, stiffness, mass) => Math.max(1, Math.ceil((20 * dt) / ((2 * Math.PI) / Math.sqrt(stiffness / mass))));
+/** Nombre de pas fins par pas courant, règle du solveur : TRANSIENT.contactSteps pas par période de contact. */
+const substepsFor = (dt, stiffness, mass) => Math.max(1, Math.ceil((TRANSIENT.contactSteps * dt) / ((2 * Math.PI) / Math.sqrt(stiffness / mass))));
 /** Chocs d'un historique [t, effort] : début, fin, effort maximal et son instant, impulsion. */
 function shocks(frames) {
   const out = [];
@@ -160,7 +161,9 @@ test('SDNL111 — barre libre lancée contre une barre encastrée : solution ana
   near(at(2e-4), -1e-4, 0.01, 'document, t = 2e-4 s');
   near(at(4e-4), -2e-4, 0.035, 'document, t = 4e-4 s');
   near(at(6e-4), -1e-4, 0.05, 'document, t = 6e-4 s');
-  near(at(8e-4), -1e-9, 0, 'document, t = 8e-4 s', 1e-5);
+  // à 8·10⁻⁴ s le document donne 0 (4L/c arrondi à 8·10⁻⁴ s) ; avec L/c exact, la barre est déjà repartie de 1,01·10⁻⁵ m
+  near(exact(8e-4), 1.006e-5, 1e-3, 'solution exacte, t = 8e-4 s');
+  near(at(8e-4), -1e-9, 0, 'document, t = 8e-4 s', 1.05e-5);
   // choc : une seule phase de contact pour l'essentiel, de durée 4L/c, d'impulsion 2·m·V₀
   const contact = frames.filter((f) => f[1] !== 0);
   near(contact.at(-1)[0], 4 * tau, 0.01, 'fin du contact');

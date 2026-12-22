@@ -6,7 +6,7 @@ import { spectrumAt, zpa } from './fem/spectral.js';
 import { spectrumFor } from './loads/seismic.js';
 import { MATCH, SRP, averageCheck } from './fem/motion-checks.js';
 import { PSD } from './fem/psd.js';
-import { lowCountWarning } from './transient.js';
+import { lowCountWarning, TRANSIENT } from './transient.js';
 import { t } from './i18n.js';
 
 const DIRS = ['X', 'Y', 'Z'];
@@ -54,12 +54,13 @@ export function seismicDiagnostics(lc, r, mesh) {
   const { modal } = r;
   if (history) {
     // calcul temporel : pas sans état de contact cohérent, chocs trop brefs pour le pas le plus fin
-    const { unconverged, resolved, contacts, dt, substeps } = r.info;
+    const { unconverged, resolved, contacts, dt, substeps, energy } = r.info;
     if (unconverged > 0) out.push(t('{name} : {unconverged} pas de temps sans état de contact cohérent (contacts qui s’ouvrent et se ferment dans le même pas) ; efforts de choc à interpréter avec prudence.', { name, unconverged }));
     if (!resolved) {
       const shortest = Math.min(...contacts.map((c) => c.period));
       out.push(t('{name} : raideur de contact trop grande pour le pas de temps le plus fin (période de contact {value} µs, pas {value2} µs) ; les efforts de choc sont approchés. Donner aux supports concernés leur raideur réelle.', { name, value: round(1e6 * shortest, 0), value2: round((1e6 * dt) / substeps, 0) }));
     }
+    if (energy > TRANSIENT.energyDefect) out.push(t('{name} : l’intégration des chocs a créé ou perdu {e} % de l’énergie maximale de la réponse (visé : {max} % au plus) ; efforts de choc à interpréter avec prudence.', { name, e: round(100 * energy, 1), max: round(100 * TRANSIENT.energyDefect, 1) }));
     // plage de vérification de l'EN 1998-1 § 3.2.3.1.2 (périodes de 0,2·T₁ à 2·T₁) : elle descend à la
     // moitié de la première fréquence propre. Les accélérogrammes ne dépendent que du séisme et n'ont
     // pas de contenu sous la plus basse fréquence des spectres : ce bas de plage doit être couvert.

@@ -3,9 +3,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spectrumAt } from '../src/fem/spectral.js';
-import { matchWavelets, oscillatorPeaks, solveDense, solveRidge, WAVELET } from '../src/fem/wavelet.js';
+import { matchWavelets, solveDense, solveRidge, WAVELET } from '../src/fem/wavelet.js';
 import { generateAccelerogram } from '../src/fem/accelerogram.js';
-import { prng, responseSpectrum, logFrequencies } from '../src/fem/signal.js';
+import { prng, responseSpectrum, oscillatorPeaks, logFrequencies } from '../src/fem/signal.js';
 import { groundMotion, MATCH } from '../src/fem/motion-checks.js';
 
 const SPECTRUM = [[0.5, 0.1], [1, 0.25], [2, 0.6], [3, 1], [8, 1], [15, 0.55], [33, 0.3], [50, 0.3]];

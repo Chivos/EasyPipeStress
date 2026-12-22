@@ -16,7 +16,8 @@ import { exactStep, responseSpectrum, correlation, logFrequencies } from '../src
 import { MATCH } from '../src/fem/motion-checks.js';
 import { targetPsd, psdCheck, PSD } from '../src/fem/psd.js';
 import { reducedBasis, integrate } from '../src/fem/transient.js';
-import { runTimeHistory, prepareTimeHistory, runSet, compressResponses, responseExtremes, accelerogramCount, lowCountWarning, signalPlan, planSet, TRANSIENT } from '../src/transient.js';
+import { extremesSearch } from '../src/fem/extremes.js';
+import { runTimeHistory, prepareTimeHistory, runSet, compressResponses, accelerogramCount, lowCountWarning, signalPlan, planSet, TRANSIENT } from '../src/transient.js';
 
 const near = (a, b, rel, msg, abs = 0) => assert.ok(Math.abs(a - b) <= rel * Math.abs(b) + abs, `${msg}: ${a} vs ${b}`);
 const example = (id, edit = () => {}) => {
@@ -244,8 +245,8 @@ test('jeux d’accélérogrammes : composantes indépendantes, tirages reproduct
 
 // ------------------------------------------------------------------ intégration
 /** Oscillateur à un degré de liberté (masse unité), accélération d'entraînement acc(t). */
-const sdof = ({ f, xi = 0, acc, dt, steps, contacts = [], substeps = 1, alpha, onStep }) =>
-  integrate({ omega: Float64Array.of(2 * Math.PI * f), xi: Float64Array.of(xi), gamma: [Float64Array.of(1), null, null], acc: [acc, null, null], contacts, dt, steps, substeps, alpha, onStep });
+const sdof = ({ f, xi = 0, acc, dt, steps, contacts = [], substeps = 1, onStep }) =>
+  integrate({ omega: Float64Array.of(2 * Math.PI * f), xi: Float64Array.of(xi), gamma: [Float64Array.of(1), null, null], acc: [acc, null, null], contacts, dt, steps, substeps, onStep });
 
 test('intégration : réponse harmonique établie d’un oscillateur amorti', () => {
   const f = 5, xi = 0.05, fe = 4, dt = 1 / (40 * f), steps = Math.round(8 / dt);
@@ -268,12 +269,12 @@ test('intégration : choc sur une butée raide, effort maximal analytique grâce
   const contact = () => [{ law, psi: Float64Array.of(1), d0: 0, f0: 0 }];
   const exact = a + Math.sqrt(a * a + 2 * k * a * g);
   const period = (2 * Math.PI) / Math.sqrt(k); // 3,1 ms : à peine plus que le pas courant
-  const fine = sdof({ f, acc, dt, steps, contacts: contact(), substeps: Math.ceil((20 * dt) / period), alpha: 0 });
+  const fine = sdof({ f, acc, dt, steps, contacts: contact(), substeps: Math.ceil((TRANSIENT.contactSteps * dt) / period) });
   near(fine.maxForce[0], exact, 0.02, 'effort de choc, pas fin');
   assert.ok(fine.refined > 0 && fine.fineSteps > 0 && fine.changes[0] >= 1);
   assert.equal(fine.unconverged, 0);
   // sans pas fin, le même calcul manque le choc de beaucoup : c'est ce que le pas adaptatif corrige
-  const coarse = sdof({ f, acc, dt, steps, contacts: contact(), substeps: 1, alpha: 0 });
+  const coarse = sdof({ f, acc, dt, steps, contacts: contact(), substeps: 1 });
   assert.ok(Math.abs(coarse.maxForce[0] / exact - 1) > 0.1, `pas courant seul : ${coarse.maxForce[0]} pour ${exact}`);
 });
 
@@ -284,8 +285,11 @@ test('dépouillement : grandeurs identiques au signe près suivies une seule foi
   assert.deepEqual(Array.from(c.map), [0, 1, 0, -1, 2, 1]);
   assert.deepEqual(Array.from(c.sign), [1, 1, -1, 0, 1, 1]);
   const hist = Float64Array.of(1, 0, 0.5, -1, -2, 1);
-  const lo = new Float64Array(c.unique), hi = new Float64Array(c.unique);
-  responseExtremes(hist, 3, 2, c.data, c.unique, lo, hi);
+  const search = extremesSearch(c.data, 2, c.unique);
+  search.start();
+  for (let t = 0; t < 3; t++) search.add(hist.subarray(2 * t, 2 * t + 1), hist.subarray(2 * t + 1, 2 * t + 2));
+  const { lo, hi, records } = search.end();
+  assert.equal(records, 3);
   // minimum et maximum de chaque grandeur, l'état de départ (zéro) compris ; une grandeur opposée
   // à la colonne suivie échange minimum et maximum
   const series = (k) => [0, ...[0, 1, 2].map((t) => hist[2 * t] * rows[0][k] + hist[2 * t + 1] * rows[1][k])];
@@ -306,7 +310,7 @@ test('base réduite : orthonormée, raideur diagonale, souplesse statique exacte
   const node = mesh.springs.find((s) => s.bearing).node;
   const b = new Float64Array(sys.n);
   b[node * 6 + 2] = 1;
-  const basis = reducedBasis(sys, modal.modes, [b], () => 6);
+  const basis = reducedBasis(sys, modal.modes, [b], { more: (k, level) => level < 6 });
   assert.equal(basis.vectors.length, modal.modes.length + 6);
   const mass = sys.lumpedMass();
   const dot = (x, y) => x.reduce((s, v, i) => s + v * mass[i] * y[i], 0);
@@ -317,6 +321,14 @@ test('base réduite : orthonormée, raideur diagonale, souplesse statique exacte
   // la suite de Ritz apporte la masse du nœud de contact, que les modes seuls ne restituent pas
   const share = (vectors) => mass[node * 6 + 2] * vectors.reduce((s, v) => s + v[node * 6 + 2] ** 2, 0);
   assert.ok(share(modal.modes.map((md) => md.phi)) < 0.5 && share(basis.vectors) > 0.7, `part de masse ${share(basis.vectors)}`);
+  // suites aussi longues que possible : la base s'arrête au nombre de masses du modèle et reste
+  // orthonormée (sans second passage sur les modes, l'arrondi y ramenait des vecteurs déjà présents)
+  const loads = mesh.springs.filter((sp) => sp.bearing).map((sp) => Float64Array.from({ length: sys.n }, (_, i) => (i === sp.node * 6 + 2 ? 1 : 0)));
+  const rich = reducedBasis(sys, sys.modal({ maxModes: 400, fmax: 1600 }).modes, loads, { more: (k, level) => level < 80 });
+  assert.ok(rich.vectors.length <= mass.filter((x) => x > 0).length, `${rich.vectors.length} vecteurs`);
+  let worst = 0;
+  rich.vectors.forEach((v, i) => rich.vectors.forEach((w, j) => i < j && (worst = Math.max(worst, Math.abs(dot(v, w))))));
+  assert.ok(worst < 1e-5, `orthogonalité ${worst}`);
 });
 
 // ------------------------------------------------------------------ calcul complet
@@ -517,6 +529,30 @@ test('appui simple sous séisme vertical : petit séisme = support bilatéral, f
   assert.ok(spectral.warnings.some((w) => /décollerai/.test(w)));
   assert.ok(!strong.warnings.some((w) => /décollerai/.test(w)));
   assert.equal(spectral.cases.find((c) => c.type === 'seismic').u[tipNode * 6 + 2] < 0.01, true);
+});
+
+test('chocs : la base réduite donne les efforts d’une base contenant tous les modes', () => {
+  const model = beam({ tip: 'rest', zpa: 1.5 });
+  model.components[0].n2 = '15';
+  model.components[0].dx = 3500;
+  model.components.splice(1, 0, { ...model.components[0], id: 'suite', n1: '15', n2: '20', dx: 2500 });
+  const r = runAnalysis(model);
+  const lc = model.loadCases.find((c) => c.type === 'seismic');
+  const run = (options) => {
+    const job = prepareTimeHistory({ model, mesh: r.mesh, sys: r.sys }, lc, { nonlinear: r.nonlinear, factor: 1, options });
+    return { size: job.shared.bases[0].omega.length, out: runSet(job.shared, 0) };
+  };
+  const reduced = run({}), full = run({ basisCutoff: 1e9, basisModes: 2000 });
+  assert.ok(reduced.size < 0.6 * full.size, `${reduced.size} vecteurs pour ${full.size} modes`);
+  assert.ok(full.out.changes[0] > 2);
+  near(reduced.out.maxForce[0], full.out.maxForce[0], 0.01, 'effort de choc');
+  // efforts et moments dans la tuyauterie : grandeurs d'au moins un dixième du maximum de leur famille
+  const first = r.mesh.nodes.length * 6;
+  for (const [name, limit, keep] of [['efforts', 0.05, (k) => k % 6 < 3], ['moments', 0.02, (k) => k % 6 >= 3]]) {
+    const picks = Array.from({ length: r.mesh.elements.length * 12 }, (_, k) => k).filter(keep).map((k) => [reduced.out.worst[first + k], full.out.worst[first + k]]);
+    const top = Math.max(...picks.map((x) => x[1]));
+    for (const [x, y] of picks) if (y > 0.1 * top) near(x, y, limit, name);
+  }
 });
 
 test('coefficients de niveau : proportionnels sans contact, recalculés avec contact', () => {

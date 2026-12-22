@@ -57,7 +57,7 @@ et suites de vecteurs de Ritz au contact (`tests/contact-references.test.mjs`).
 
 | Cas | Source | Référence | Écart obtenu |
 |---|---|---|---|
-| Poutre encastrée aux deux bouts, vibrant sur son premier mode, qui heurte un appui élastique à mi-portée | Salmon, Verma et Youtsos, J. Pressure Vessel Technology 107, 1985 | Solution exacte : effort maximal F = 1,761·v₀·k^0,33, moment au point de choc M/v₀ = 1,088 (k = 10⁴) et 1,29 (k = 10⁶) | k = 10⁴ : 0,1 % sur l'effort et 0,3 % sur le moment, avec tous les modes comme avec 3 modes et 8 vecteurs de Ritz. k = 10⁶ : voir ci-dessous |
+| Poutre encastrée aux deux bouts, vibrant sur son premier mode, qui heurte un appui élastique à mi-portée | Salmon, Verma et Youtsos, J. Pressure Vessel Technology 107, 1985 | Solution exacte : effort maximal F = 1,761·v₀·k^0,33, moment au point de choc M/v₀ = 1,088 (k = 10⁴) et 1,29 (k = 10⁶) | k = 10⁴ : 0,1 % sur l'effort et 0,5 % sur le moment, avec tous les modes comme avec 3 modes et 8 vecteurs de Ritz. k = 10⁶ : voir ci-dessous |
 | Console de 20 in à butées à jeu en bout, sous accélération du sol | Problème d'essai de la méthode des pseudo-forces (Molnar, Vashi et Gay 1976 ; BNL-NUREG-27834), repris dans Bezler, Simos et Wang, BNL-66292, fig. 22 à 24 | Déplacements des nœuds 21 et 10 dans le temps, relevés sur la figure 24 | Dans la précision de lecture de la figure (0,05·10⁻⁵ in) : premier creux, tenue du bout sur la butée, passage par zéro à 13,8 ms pour 14 ms, butée opposée ; un mode et des vecteurs de Ritz donnent le même résultat que tous les modes |
 | Console plaquée sur un support rigide par son poids (statique) | Bosten et al., ZAMM 103, 2023 | Solution exacte d'Euler-Bernoulli : longueur libre (72·g·EI/p)^¼, effort tranchant 2·p·d/3 et moment √(2·p·g·EI) à l'encastrement | 0,01 % sur l'effort tranchant et le moment ; premier contact à un pas de butée près ; 120 butées à jeu résolues par le solveur statique non linéaire |
 
@@ -65,10 +65,12 @@ Précisions :
 
 - **Salmon, k = 10⁶ (appui très raide).** Avec tous les modes du maillage,
   l'effort vaut 687 pour 673 d'après la loi de l'article (2 %, la figure de
-  l'article donnant environ 680) et le moment 1,283 pour 1,29. Avec la base
-  réduite (3 modes et 12 vecteurs de Ritz), l'effort est à 3 % mais le moment
-  au point de choc est surestimé de 10 % ; avec 8 vecteurs, de 44 %. C'est une
-  limite de la base réduite pour un choc aussi bref. Pour situer : k = 10⁶
+  l'article donnant environ 680) et le moment 1,283 pour 1,29. Avec trois modes
+  et la règle du solveur (vecteurs couvrant six fois la fréquence de contact,
+  THEORIE § 8.2), la base réduite redonne les mêmes valeurs. Une suite limitée à
+  12 vecteurs, comme avant décembre 2026, surestimait le moment de 15 %.
+  Raideurs intermédiaires (10⁴ à 10⁵) : effort à 0,5 % et moment à 1 % du calcul
+  avec tous les modes. Pour situer : k = 10⁶
   représente vingt fois la raideur de contact d'un support rigide
   (1,75·10⁶ N/mm) sur un DN150 de 4 m ; ce support correspond à k ≈ 5·10⁴.
 - **Salmon, constat commun avec l'article.** Avec peu de modes et sans

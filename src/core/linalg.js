@@ -350,3 +350,19 @@ export const vec = {
     return l > 0 ? [a[0] / l, a[1] / l, a[2] / l] : [0, 0, 0];
   },
 };
+
+/**
+ * Produit scalaire de n termes consécutifs de a (à partir de `i`) et de b (à partir de `j`). Quatre
+ * sommes partielles, que le processeur mène de front : plus rapide qu'une seule.
+ */
+export function dotRange(a, i, b, j, n) {
+  let s0 = 0, s1 = 0, s2 = 0, s3 = 0, k = 0;
+  for (; k + 4 <= n; k += 4) {
+    s0 += a[i + k] * b[j + k];
+    s1 += a[i + k + 1] * b[j + k + 1];
+    s2 += a[i + k + 2] * b[j + k + 2];
+    s3 += a[i + k + 3] * b[j + k + 3];
+  }
+  for (; k < n; k++) s0 += a[i + k] * b[j + k];
+  return s0 + s1 + (s2 + s3);
+}
