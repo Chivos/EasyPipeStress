@@ -148,15 +148,16 @@ const MOMENT_TITLE = t('Moments à l’extrémité de l’élément (plan du cou
  * valeur du tableau qui s'applique : à saisir.
  */
 const allowable = {
+  hotTensile: true,
   ref: 'ASME B31.3 §302.3.2(d)',
-  compute({ family, Rm, Rmt, Rp02c, Rp02 }) {
+  compute({ family, Rm, Rmt, Re, Rp02 }) {
     if (family === 'autre') return { why: t('famille « autre » : pas de règle, S est à saisir') };
     const aus = family === 'inox-austenitique';
     return {
-      ...lowest([['Rm', Rm / 3], ['Rmt', Rmt / 3], ['Rp02c', (2 / 3) * Rp02c], ['Rp02', (aus ? 0.9 : 2 / 3) * Rp02]]),
+      ...lowest([['Rm', Rm / 3], ['Rmt', Rmt / 3], ['Re', (2 / 3) * Re], ['Rp02', (aus ? 0.9 : 2 / 3) * Rp02]]),
       formula: aus
-        ? t('S = min(R_m / 3 ; R_m à chaud / 3 ; 2/3·R_p0,2 à l’ambiante ; 0,9·R_p0,2 à chaud)')
-        : t('S = min(R_m / 3 ; R_m à chaud / 3 ; 2/3·R_p0,2 à l’ambiante ; 2/3·R_p0,2 à chaud)'),
+        ? t('S = min(R_m / 3 ; R_m à chaud / 3 ; 2/3·R_e ; 0,9·R_p0,2 à chaud)')
+        : t('S = min(R_m / 3 ; R_m à chaud / 3 ; 2/3·R_e ; 2/3·R_p0,2 à chaud)'),
     };
   },
 };

@@ -56,22 +56,68 @@ test('S calculée : ASME B31.3 §302.3.2(d), critères 1 à 3', () => {
   [140, 140, 112.5].forEach((v, i) => near(S(austenitic(45), 'b31-3')[i], v));
 });
 
-test('S calculée : données manquantes, fluage et code sans règle — jamais de valeur devinée', () => {
+test('S calculée : RCC-M Z III 310, aciers ferritiques et austénitiques', () => {
+  // ferritique : min(420/3,5 = 120 ; R_m(T)/3,5 ; 2/3·240 = 160 ; 2/3·R_p0,2(T))
+  [120, 405 / 3.5, 390 / 3.5, 100].forEach((v, i) => near(S(carbon, 'rccm-c')[i], v));
+  assert.equal(S({ ...carbon, family: 'faiblement-allie' }, 'rccm-c')[3], 100);
+  // austénitique : 90 % de S_y(T) ; 2/3·210 = 140, 420/3,5 = 120, 360/3,5 = 102,9
+  [140, 120, 360 / 3.5].forEach((v, i) => near(S(austenitic(''), 'rccm-c')[i], v));
+  const weak = austenitic('');
+  weak.table[2].Sy = 110; // 0,9·110 = 99 : S_y(T) gouverne
+  near(S(weak, 'rccm-c')[2], 99);
+  // familles que la règle ne cite pas, et 370 °C au plus même pour un austénitique
+  assert.deepEqual(S({ ...carbon, family: 'nickel' }, 'rccm-c'), [null, null, null, null]);
+  const hot = { ...austenitic(''), table: [...austenitic('').table, row(370, 120, 350, ''), row(371, 120, 350, '')] };
+  assert.deepEqual(S(hot, 'rccm-c').slice(-2).map((v) => v != null), [true, false]);
+});
+
+test('S calculée : valeurs minimales spécifiées à l’ambiante, distinctes de la première ligne', () => {
+  // R_e et R_m saisies pour le matériau : elles priment sur la première ligne, à l'ambiante seulement
+  const mat = { ...structuredClone(carbon), Re: 171, Rm: 350 };
+  near(S(mat, 'codeti', { nominal: 'f2' })[0], 350 / 2.7);
+  near(S(mat, 'b31-3')[0], (2 / 3) * 171);
+  near(S(mat, 'rccm-c')[0], 100); // 350/3,5
+  // sans première ligne à l'ambiante : le calcul reste possible
+  const late = { ...mat, table: mat.table.slice(1) };
+  assert.ok(S(late, 'codeti', { nominal: 'f2' }).every((v) => v > 0));
+});
+
+test('Bibliothèque : P265GH M 1143 et Z2CN18-10 M 3304, valeurs S du RCC-M conformes au Z III 310', () => {
+  const lib = (id) => DEFAULT_MATERIALS.find((x) => x.id === id);
+  const at = (id, T) => materialAt(lib(id), T).S;
+  assert.deepEqual([20, 50, 100, 150, 200, 250, 300].map((T) => at('P265GH-M1143', T)), [117, 117, 117, 117, 117, 113, 99]);
+  assert.equal(lib('P265GH-M1143').table.at(-1).T, 300, 'le tableau s’arrête à 300 °C');
+  assert.deepEqual([20, 50, 100, 150, 200, 250, 300, 340, 350, 360, 370].map((T) => at('Z2CN18-10-M3304', T)), [117, 117, 117, 117, 109, 102, 97, 94, 94, 93, 92]);
+  for (const id of ['P265GH-M1143', 'Z2CN18-10-M3304']) {
+    const mat = lib(id);
+    assert.deepEqual(mat.origin.codes, ['rccm-c']);
+    // à 20 °C, la règle redonne la valeur du tableau, arrondie au MPa
+    const [cold] = S({ ...mat, table: mat.table.map((r) => ({ ...r, S: '' })) }, 'rccm-c');
+    assert.equal(Math.round(cold), 117);
+    // aux autres températures, S_y et S_u ne sont pas dans la bibliothèque : pas de valeur devinée
+    assert.ok(S({ ...mat, table: mat.table.map((r) => ({ ...r, S: '' })) }, 'rccm-c').slice(1).every((v) => v === null));
+  }
+  // de 100 à 350 °C, 0,9·S_y indicative du Z2CN18-10 et 2/3·R_e redonnent le tableau à 1 MPa près
+  for (const r of lib('Z2CN18-10').table.slice(1)) near(Math.min((2 / 3) * 175, 0.9 * r.Sy), at('Z2CN18-10-M3304', r.T), 1 / 90);
+});
+
+test('S calculée : données manquantes, fluage et familles hors règle — jamais de valeur devinée', () => {
   const without = (mat, k) => ({ ...mat, table: mat.table.map((r) => ({ ...r, [k]: '' })) });
   const why = (mat, code, params) => missingText(computedS(mat, codes.get(code), params));
   assert.match(why({ ...carbon, family: '' }, 'codeti'), /il manque : famille du matériau$/);
-  assert.match(why(without(carbon, 'Rm'), 'codeti'), /il manque : R_m à l’ambiante$/);
+  assert.match(why(without(carbon, 'Rm'), 'codeti'), /il manque : R_m minimale à l’ambiante$/);
   assert.match(why(without(carbon, 'Sy'), 'en13480-3'), /il manque : R_p0,2 à chaud$/);
   assert.match(why(without(austenitic(45), 'Rp1'), 'en13480-3'), /il manque : R_p1,0 à chaud$/);
   assert.match(why(austenitic(''), 'codeti'), /il manque : allongement A$/);
-  assert.match(why(carbon, 'rccm-c'), /n’a pas la règle de calcul de ce code/);
+  assert.match(why({ ...carbon, family: 'nickel' }, 'rccm-c'), /non couverte par le Z III 310/);
+  assert.match(missingText(computedS(carbon, { id: 'sans' })), /n’a pas la règle de calcul de ce code/);
   assert.match(why({ ...carbon, family: 'autre' }, 'b31-3'), /famille « autre »/);
   // R_m à chaud absente à 200 et 300 °C : B31.3 calculé jusqu'à 100 °C seulement
   const partial = structuredClone(carbon);
   partial.table[2].Rm = partial.table[3].Rm = '';
   assert.deepEqual(S(partial, 'b31-3').map((v) => v != null), [true, true, false, false]);
   // première ligne à 100 °C : pas de valeur à l'ambiante
-  assert.match(why({ ...carbon, table: carbon.table.slice(1) }, 'codeti'), /R_m à l’ambiante/);
+  assert.match(why({ ...carbon, table: carbon.table.slice(1) }, 'codeti'), /R_m minimale à l’ambiante/);
   // fluage : 370 °C, 425 °C pour les inox austénitiques et le nickel
   const hot = (mat, T) => ({ ...mat, table: [...mat.table, row(T, 120, 340, 150)] });
   assert.equal(S(hot(carbon, 370), 'codeti').at(-1), 75);
@@ -111,7 +157,7 @@ function line(code, mat, params = {}) {
 }
 
 test('Calcul : une S calculée donne les mêmes contraintes que la même S saisie', () => {
-  for (const [code, params] of [['codeti', { nominal: 'f1' }], ['codeti', { nominal: 'f2' }], ['b31-3', {}], ['en13480-3', {}]]) {
+  for (const [code, params] of [['rccm-c', {}], ['codeti', { nominal: 'f1' }], ['codeti', { nominal: 'f2' }], ['b31-3', {}], ['en13480-3', {}]]) {
     const m = line(code, hotAustenitic(45), params);
     const r = runAnalysis(m);
     assert.ok(r.check.rows.length > 50);
@@ -211,13 +257,14 @@ test('Projets existants : mêmes résultats ; valeurs S de la bibliothèque sign
   for (const code of ['rccm-c', 'codeti', 'b31-3', 'en13480-3']) {
     const old = EXAMPLES.find((e) => e.id === 'dn150').build();
     old.code = { id: code, params: {} };
-    old.materials = structuredClone(DEFAULT_MATERIALS);
+    const LIB = DEFAULT_MATERIALS.filter((x) => !x.origin); // les valeurs indicatives des anciens projets
+    old.materials = structuredClone(LIB);
     const m = normalizeModel(JSON.parse(JSON.stringify(old)));
-    assert.deepEqual(m.materials.map((x) => x.table), DEFAULT_MATERIALS.map((x) => x.table));
-    assert.deepEqual(m.materials.map((x) => x.sFrom), DEFAULT_MATERIALS.map(() => (code === 'rccm-c' ? undefined : 'rccm-c')));
+    assert.deepEqual(m.materials.map((x) => x.table), LIB.map((x) => x.table));
+    assert.deepEqual(m.materials.map((x) => x.sFrom), LIB.map(() => (code === 'rccm-c' ? undefined : 'rccm-c')));
     // passage au RCC-M : les valeurs de la bibliothèque sont les siennes
     changeCode(m, 'rccm-c');
-    assert.deepEqual(m.materials.map((x) => [x.table, x.sFrom]), DEFAULT_MATERIALS.map((x) => [x.table, undefined]));
+    assert.deepEqual(m.materials.map((x) => [x.table, x.sFrom]), LIB.map((x) => [x.table, undefined]));
     // valeurs modifiées par l'utilisateur : rien n'est signalé
     old.materials[0].table[0].S = 99;
     assert.equal(normalizeModel(JSON.parse(JSON.stringify(old))).materials[0].sFrom, undefined);

@@ -31,9 +31,9 @@ export const CREEP_LIMIT_DEFAULT = 370;
 export const STRENGTH_LABELS = {
   famille: t('famille du matériau'),
   A: t('allongement A'),
-  Rm: t('R_m à l’ambiante'),
+  Rm: t('R_m minimale à l’ambiante'),
   Rmt: t('R_m à chaud'),
-  Rp02c: t('R_p0,2 à l’ambiante'),
+  Re: t('R_e minimale à l’ambiante'),
   Rp02: t('R_p0,2 à chaud'),
   Rp1: t('R_p1,0 à chaud'),
 };
@@ -54,6 +54,16 @@ export function lowest(terms) {
 }
 
 /**
+ * Résistances à l'ambiante : valeurs minimales spécifiées du matériau (`Re`, `Rm`) ; à défaut,
+ * celles de la première ligne de la fiche si elle est à l'ambiante.
+ */
+function ambient(mat, table) {
+  const cold = table.length && +table[0].T <= AMBIENT_MAX ? table[0] : {};
+  const first = (a, b) => (Number.isFinite(val(a)) ? val(a) : val(b));
+  return { Re: first(mat.Re, cold.Sy), Rm: first(mat.Rm, cold.Rm) };
+}
+
+/**
  * S calculée par la règle du code pour une fiche dont la colonne S est vide ; null si S est
  * saisie. Rend { ref, formula, limit, Rm, rows: [{ T, S }], missing, why } : S vaut null aux
  * températures où elle n'a pas pu être calculée ; `missing` liste les grandeurs absentes et
@@ -67,9 +77,8 @@ export function computedS(mat, code, params = {}) {
   if (!rule) return none(t('S n’est pas saisie, et l’application n’a pas la règle de calcul de ce code'));
   const family = familyOf(mat);
   if (!family) return none(null, ['famille']);
-  const cold = table.length && +table[0].T <= AMBIENT_MAX ? table[0] : {};
-  const limit = CREEP_LIMIT[family] ?? CREEP_LIMIT_DEFAULT;
-  const Rm = val(cold.Rm);
+  const { Re, Rm } = ambient(mat, table);
+  const limit = Math.min(CREEP_LIMIT[family] ?? CREEP_LIMIT_DEFAULT, rule.limit ?? Infinity);
   const missing = new Set();
   let out = { formula: null, ref: rule.ref };
   let hot = false;
@@ -79,7 +88,9 @@ export function computedS(mat, code, params = {}) {
       hot = true;
       return { T, S: null };
     }
-    const res = rule.compute({ family, A: val(mat.A), params, Rm, Rmt: val(r.Rm), Rp02c: val(cold.Sy), Rp02: val(r.Sy), Rp1: val(r.Rp1) });
+    // à l'ambiante, une valeur « à la température T » non saisie est la valeur minimale spécifiée
+    const at = (v, amb) => (given(v) || T > AMBIENT_MAX ? val(v) : amb);
+    const res = rule.compute({ family, A: val(mat.A), params, Re, Rm, Rmt: at(r.Rm, Rm), Rp02: at(r.Sy, Re), Rp1: val(r.Rp1) });
     if (res.why) return (out = { ...out, why: res.why }), { T, S: null };
     out = { formula: res.formula, ref: res.ref ?? rule.ref };
     for (const k of res.missing ?? []) missing.add(k);

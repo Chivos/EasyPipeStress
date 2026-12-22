@@ -120,7 +120,7 @@ combined spectrally:
   turn it into a reducer or a valve.
 - **Materials**: properties versus temperature (E, mean α, allowable S, Sy), with
   one data sheet per code. S is entered, or computed from the strengths by the
-  code rule (EN 13480-3, B31.3, CODETI); without it, pipes are reported as not
+  code rule (RCC-M, EN 13480-3, B31.3, CODETI); without it, pipes are reported as not
   verified.
   A private material catalogue can be loaded from your own CSV files (filled by
   hand or by a local AI reading the code text, see
@@ -352,7 +352,7 @@ d'être cumulée spectralement :
   Outils pour diviser un tube ou le transformer en réduction ou en robinet.
 - **Matériaux** : propriétés selon la température (E, α moyen, admissible S,
   Sy), avec une fiche par code. S est saisie, ou calculée à partir des
-  résistances par la règle du code (EN 13480-3, B31.3, CODETI) ; sans elle, les
+  résistances par la règle du code (RCC-M, EN 13480-3, B31.3, CODETI) ; sans elle, les
   tubes sont signalés comme non vérifiés. Un catalogue privé de matériaux se charge depuis vos propres fichiers
   CSV (remplis à la main ou par une IA locale qui lit le texte du code, voir
   [docs/catalogue](docs/catalogue/README.md)) : il reste dans votre navigateur,

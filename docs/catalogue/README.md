@@ -34,7 +34,7 @@ Modèle à copier : [modele-catalogue.csv](modele-catalogue.csv).
   point (`15.3`).
 - Une ligne d'en-tête, puis **une ligne par matériau et par température**.
 - Les lignes qui commencent par `#` sont des commentaires, ignorées.
-- Les colonnes descriptives (de `designation` à `poisson`, et `note`) se
+- Les colonnes descriptives (de `designation` à `allongement`, et `note`) se
   remplissent sur la **première ligne** du matériau ; elles peuvent rester vides
   sur les lignes suivantes. Si elles sont répétées, elles doivent être identiques.
 - Les lignes d'un même matériau n'ont pas besoin d'être consécutives ni triées.
@@ -42,11 +42,11 @@ Modèle à copier : [modele-catalogue.csv](modele-catalogue.csv).
 En-tête exact :
 
 ```
-repere;designation;famille;source;edition;reference;codes;masse_volumique;poisson;allongement;T;E;alpha;S;Sy;Rp1;Rm;note
+repere;designation;famille;source;edition;reference;codes;masse_volumique;poisson;Re_min;Rm_min;allongement;T;E;alpha;S;Sy;Rp1;Rm;note
 ```
 
-Les colonnes facultatives (§ 3) peuvent manquer : un fichier sans `allongement`,
-`Rp1` et `Rm` se lit comme avant.
+Les colonnes facultatives (§ 3) peuvent manquer : un fichier sans `Re_min`,
+`Rm_min`, `allongement`, `Rp1` et `Rm` se lit comme avant.
 
 ## 3. Colonnes
 
@@ -66,9 +66,11 @@ Les colonnes facultatives (§ 3) peuvent manquer : un fichier sans `allongement`
 | `alpha` | oui | Coefficient de dilatation thermique **moyen entre 20 °C et T**, en **10⁻⁶/°C** (≈ 11 à 13 pour un acier au carbone, ≈ 15 à 18 pour un inox austénitique). Voir § 6. |
 | `S` | oui, ou vide partout | Contrainte admissible à T, en **MPa**, au sens du code indiqué dans `codes` (§ 5). Laissée vide à **toutes** les températures, elle est calculée par l'application (§ 5 bis). |
 | `Sy` | non | Limite d'élasticité Rp0,2 à T, en MPa. Sert au RCC-M (éq. (11) de la situation d'essai, à la température de référence du projet) et au calcul de S. Peut rester vide si S est donnée. |
+| `Re_min` | non | Limite d'élasticité minimale spécifiée à l'ambiante (R_e min), en MPa, sur la première ligne du matériau. Pour calculer S (RCC-M, ASME B31.3). Vide : `Sy` de la première ligne. |
+| `Rm_min` | non | Résistance à la traction minimale spécifiée à l'ambiante (R_m min), en MPa, sur la première ligne du matériau. Pour calculer S (tous les codes). Vide : `Rm` de la première ligne. |
 | `allongement` | non | Allongement à rupture A, en %, sur la première ligne du matériau. Demandé pour calculer S d'un inox austénitique (EN 13480-3, CODETI). |
 | `Rp1` | non | Limite d'élasticité Rp1,0 à T, en MPa (inox austénitiques), pour calculer S. |
-| `Rm` | non | Résistance à la traction, en MPa, pour calculer S : valeur minimale à l'ambiante sur la première ligne ; valeurs à chaud sur les suivantes, demandées par l'ASME B31.3 seulement. |
+| `Rm` | non | Résistance à la traction à T, en MPa (S_u du RCC-M). À chaud, demandée pour calculer S avec le RCC-M et l'ASME B31.3 seulement. |
 | `note` | non | Remarque libre : conditions d'emploi, interpolations faites, réserves. |
 
 ## 4. Familles
@@ -106,13 +108,16 @@ même matériau, et l'application prend celle du code du projet.
 
 Quand le texte lu est une **norme de produit** (EN 10216, EN 10028…), elle donne
 des résistances et non S. Laisser alors `S` vide à toutes les températures, et
-donner `Rm`, `Sy` (Rp0,2) ou `Rp1` (Rp1,0), et `allongement` pour un inox
+donner `Rm_min`, `Sy` (Rp0,2) ou `Rp1` (Rp1,0), et `allongement` pour un inox
 austénitique. L'application calcule S par la règle du code du projet, sans
 arrondi, et la note de calcul cite la formule.
 
 - Codes concernés : `en13480`, `codeti`, `b313` (pour un matériau absent du
-  tableau A-1 ; sinon saisir la valeur du tableau). Pas `rccm` : saisir S.
-- Températures : jusqu'à 370 °C, 425 °C pour les inox austénitiques et le nickel.
+  tableau A-1 ; sinon saisir la valeur du tableau) et `rccm` (aciers ferritiques
+  et austénitiques, règle Z III 310 ; donner `Sy` et `Rm` à chaque température ;
+  pour un matériau des tableaux Z I, saisir la valeur du tableau).
+- Températures : jusqu'à 370 °C, 425 °C pour les inox austénitiques et le nickel
+  hors RCC-M.
   Au-delà (fluage), S est à saisir.
 - Une donnée manquante n'est jamais supposée : S reste absente, et les tubes ne
   sont pas vérifiés.
@@ -162,10 +167,10 @@ L'application attend le coefficient **moyen** entre 20 °C et T :
 ## 8. Exemple
 
 ```
-repere;designation;famille;source;edition;reference;codes;masse_volumique;poisson;allongement;T;E;alpha;S;Sy;Rp1;Rm;note
-EXEMPLE-304L;Exemple Z2CN18-10 — valeurs indicatives;inox-austenitique;Exemple EasyPipeStress;;bibliothèque par défaut;rccm;7900;0,3;;20;197000;15,3;115;172;;;À remplacer
-EXEMPLE-304L;;;;;;;;;;100;191000;16,0;115;145;;;
-EXEMPLE-304L;;;;;;;;;;150;187000;16,4;115;131;;;
+repere;designation;famille;source;edition;reference;codes;masse_volumique;poisson;Re_min;Rm_min;allongement;T;E;alpha;S;Sy;Rp1;Rm;note
+EXEMPLE-304L;Exemple Z2CN18-10 — valeurs indicatives;inox-austenitique;Exemple EasyPipeStress;;bibliothèque par défaut;rccm;7900;0,3;;;;20;197000;15,3;115;172;;;À remplacer
+EXEMPLE-304L;;;;;;;;;;;;100;191000;16,0;115;145;;;
+EXEMPLE-304L;;;;;;;;;;;;150;187000;16,4;115;131;;;
 ```
 
 Les valeurs de cet exemple sont indicatives : elles ne viennent d'aucun code.
@@ -190,7 +195,8 @@ L'application refuse un matériau (message avec le numéro de ligne) quand :
 - une colonne obligatoire de l'en-tête manque ;
 - `T`, `E` ou `alpha` manque ou est illisible sur une ligne ;
 - `S` manque à certaines températures seulement, ou partout sans les résistances
-  qui permettent de la calculer (`Rm`, et `Sy` ou `Rp1` à chaque température) ;
+  qui permettent de la calculer (`Rm_min` ou `Rm`, et `Sy` ou `Rp1` à chaque
+  température) ;
 - `famille` ou un code de `codes` n'est pas dans les listes ci-dessus ;
 - `source`, `codes` ou `masse_volumique` est vide ;
 - une température est en double, ou une valeur est nulle ou négative ;

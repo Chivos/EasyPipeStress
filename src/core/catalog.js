@@ -22,6 +22,8 @@ export const CATALOG_COLUMNS = [
   { key: 'codes', label: t('Codes du projet pour lesquels la colonne S est valable') },
   { key: 'masse_volumique', label: 'kg/m³' },
   { key: 'poisson', label: t('coefficient de Poisson (0,3 si vide)') },
+  { key: 'Re_min', label: t('MPa, limite d’élasticité minimale spécifiée à l’ambiante (facultative ; Sy de la première ligne si vide)') },
+  { key: 'Rm_min', label: t('MPa, résistance à la traction minimale spécifiée à l’ambiante (facultative ; Rm de la première ligne si vide)') },
   { key: 'allongement', label: t('%, allongement à rupture A (facultatif, pour calculer S)') },
   { key: 'T', label: '°C' },
   { key: 'E', label: 'MPa' },
@@ -29,11 +31,11 @@ export const CATALOG_COLUMNS = [
   { key: 'S', label: t('MPa, contrainte admissible du code (voir « codes ») ; colonne vide : calculée par la règle du code') },
   { key: 'Sy', label: t('MPa, limite d’élasticité R_p0,2 (facultative si S est donnée)') },
   { key: 'Rp1', label: t('MPa, limite R_p1,0 (facultative, pour calculer S)') },
-  { key: 'Rm', label: t('MPa, résistance à la traction (facultative, pour calculer S)') },
+  { key: 'Rm', label: t('MPa, résistance à la traction à la température T (facultative, pour calculer S)') },
   { key: 'note', label: t('remarque libre') },
 ];
 
-const META = ['designation', 'famille', 'source', 'edition', 'reference', 'codes', 'masse_volumique', 'poisson', 'allongement', 'note'];
+const META = ['designation', 'famille', 'source', 'edition', 'reference', 'codes', 'masse_volumique', 'poisson', 'Re_min', 'Rm_min', 'allongement', 'note'];
 
 /** Familles reconnues : clé du fichier → libellé. */
 export const FAMILIES = {
@@ -61,7 +63,7 @@ const norm = (s) =>
 const HEADER_ALIASES = {
   repere: 'repere', id: 'repere', designation: 'designation', nom: 'designation', famille: 'famille', source: 'source', code: 'source', norme: 'source',
   edition: 'edition', reference: 'reference', references: 'reference', codes: 'codes', massevolumique: 'masse_volumique', rho: 'masse_volumique', densite: 'masse_volumique',
-  poisson: 'poisson', nu: 'poisson', t: 'T', temperature: 'T', e: 'E', alpha: 'alpha', s: 'S', sy: 'Sy', 'rp0,2': 'Sy', rp02: 'Sy', rp1: 'Rp1', 'rp1,0': 'Rp1', rp10: 'Rp1', rm: 'Rm', allongement: 'allongement', a: 'allongement', note: 'note', notes: 'note', remarque: 'note',
+  poisson: 'poisson', nu: 'poisson', t: 'T', temperature: 'T', e: 'E', alpha: 'alpha', s: 'S', sy: 'Sy', 'rp0,2': 'Sy', rp02: 'Sy', rp1: 'Rp1', 'rp1,0': 'Rp1', rp10: 'Rp1', rm: 'Rm', su: 'Rm', remin: 'Re_min', rmmin: 'Rm_min', allongement: 'allongement', a: 'allongement', note: 'note', notes: 'note', remarque: 'note',
 };
 
 const FAMILY_KEYS = Object.fromEntries(Object.keys(FAMILIES).map((k) => [norm(k), k]));
@@ -121,7 +123,7 @@ export function decodeCatalogBytes(bytes) {
  * Lit un fichier catalogue. Rend { entries, errors, warnings } ; une entrée en erreur
  * n'est pas retenue, les autres le sont.
  * entry = { key, repere, designation, famille, source, edition, reference, codes[],
- *           density, nu, A, note, table: [{ T, E, alpha, S, Sy, Rp1, Rm }], file }
+ *           density, nu, Re, Rm, A, note, table: [{ T, E, alpha, S, Sy, Rp1, Rm }], file }
  * S vide à toutes les températures : à calculer par la règle du code (core/allowables.js).
  */
 export function parseCatalog(text, file = 'catalogue') {
@@ -134,7 +136,7 @@ export function parseCatalog(text, file = 'catalogue') {
   const sep = detectSeparator(lines[headerIdx]);
   const decimalComma = sep !== ',';
   const header = splitLine(lines[headerIdx], sep).map((x) => HEADER_ALIASES[norm(x)] ?? null);
-  for (const k of ['repere', 'T', 'E', 'alpha', ...(header.includes('Rm') ? [] : ['S'])]) {
+  for (const k of ['repere', 'T', 'E', 'alpha', ...(header.includes('Rm') || header.includes('Rm_min') ? [] : ['S'])]) {
     if (!header.includes(k)) errors.push(t('{file} : colonne « {k} » absente de l’en-tête (ligne {x}).', { file, k, x: headerIdx + 1 }));
   }
   if (errors.length) return { entries: [], errors, warnings };
@@ -198,8 +200,12 @@ export function parseCatalog(text, file = 'catalogue') {
     if (!(nu > 0 && nu < 0.5)) errors.push(t('{where} : coefficient de Poisson invalide ({poisson}).', { where, poisson: meta.poisson })), (g.bad = true);
     const A = num(meta.allongement, decimalComma);
     if (A != null && !(A > 0 && A <= 100)) errors.push(t('{where} : allongement invalide ({value}).', { where, value: meta.allongement })), (g.bad = true);
+    const spec = { Re: num(meta.Re_min, decimalComma), Rm: num(meta.Rm_min, decimalComma), A };
+    for (const [k, col] of [['Re', 'Re_min'], ['Rm', 'Rm_min']]) {
+      if (spec[k] != null && !(spec[k] > 0)) errors.push(t('{where} : {col} invalide ({value}).', { where, col, value: meta[col] })), (g.bad = true);
+    }
     // S : donnée à toutes les températures, ou à aucune si les résistances permettent de la calculer
-    if (g.rows.some((r) => r.S != null) || !g.rows.some((r) => r.Rm != null)) {
+    if (g.rows.some((r) => r.S != null) || (spec.Rm == null && !g.rows.some((r) => r.Rm != null))) {
       for (const r of g.rows) if (r.S == null) errors.push(t('{at} : {id}, valeur {col} manquante.', { at: at(r.line), id: g.repere, col: 'S' })), (g.bad = true);
     } else if (g.rows.some((r) => r.Sy == null && r.Rp1 == null)) {
       errors.push(t('{where} : S vide ; pour qu’elle soit calculée, donner aussi Sy (R_p0,2) ou Rp1 (R_p1,0) à chaque température.', { where }));
@@ -242,7 +248,7 @@ export function parseCatalog(text, file = 'catalogue') {
       codes,
       density,
       nu,
-      ...(A != null ? { A } : {}),
+      ...Object.fromEntries(Object.entries(spec).filter(([, v]) => v != null)),
       note: meta.note ?? '',
       table,
       file,
@@ -268,6 +274,9 @@ export function sourceText(e) {
   return [[e.source, e.edition].filter(Boolean).join(' '), e.reference].filter(Boolean).join(' — ');
 }
 
+/** Valeurs du matériau, communes à toutes ses fiches, dont dépend le calcul de S. */
+const SPECIFIED = ['Re', 'Rm', 'A'];
+
 /** Matériau du projet tiré d'une entrée du catalogue (repère éventuellement changé). */
 export function catalogMaterial(e, id = e.repere) {
   return {
@@ -275,7 +284,7 @@ export function catalogMaterial(e, id = e.repere) {
     name: e.designation,
     density: e.density,
     nu: e.nu,
-    ...(e.A != null ? { A: e.A } : {}),
+    ...Object.fromEntries(SPECIFIED.filter((k) => e[k] != null).map((k) => [k, e[k]])),
     table: e.table.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v ?? '']))),
     origin: { source: e.source, edition: e.edition, reference: e.reference, codes: [...e.codes], famille: e.famille },
   };
@@ -298,7 +307,12 @@ export function addCatalogMaterial(model, e, id = e.repere) {
   for (const c of e.codes) if (c !== code) sheets[c] = sheet();
   let mat;
   if (fits) mat = { ...identity, family: e.famille, ...sheet(), sheets };
-  else if (prev) mat = { ...prev, sheets };
+  else if (prev) {
+    mat = { ...prev, sheets };
+    // valeurs communes à toutes les fiches : complétées, jamais remplacées
+    if (!mat.family) mat.family = e.famille;
+    for (const k of SPECIFIED) if ((mat[k] == null || mat[k] === '') && identity[k] != null) mat[k] = identity[k];
+  }
   else mat = { ...identity, family: e.famille, ...sheetWithoutS(table, e.codes[0]), sheets };
   if (!Object.keys(mat.sheets).length) delete mat.sheets;
   if (i >= 0) model.materials[i] = mat;
@@ -327,8 +341,8 @@ export function catalogToCsv(entries) {
   for (const e of entries) {
     e.table.forEach((r, i) => {
       const meta = i === 0
-        ? [e.designation, e.famille, e.source, e.edition, e.reference, e.codes.map((c) => codeKey[c]).join(' '), frNum(e.density), frNum(e.nu), frNum(e.A)]
-        : ['', '', '', '', '', '', '', '', ''];
+        ? [e.designation, e.famille, e.source, e.edition, e.reference, e.codes.map((c) => codeKey[c]).join(' '), frNum(e.density), frNum(e.nu), frNum(e.Re), frNum(e.Rm), frNum(e.A)]
+        : Array(11).fill('');
       const cells = [e.repere, ...meta, frNum(r.T), frNum(r.E), frNum(r.alpha), frNum(r.S), frNum(r.Sy), frNum(r.Rp1), frNum(r.Rm), i === 0 ? e.note : ''];
       lines.push(cells.map((c) => csvCell(c, sep)).join(sep));
     });

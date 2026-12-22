@@ -32,7 +32,7 @@ function sheetNotes(mat, code, update) {
     out.push(
       note(
         fits === false ? 'warn-text' : 'muted',
-        t('Source : {source} (catalogue) — colonne S valable pour {codes}.', { source: sourceText(mat.origin), codes: (mat.origin.codes ?? []).map(label).join(', ') }),
+        t('Source : {source} — colonne S valable pour {codes}.', { source: sourceText(mat.origin), codes: (mat.origin.codes ?? []).map(label).join(', ') }),
         fits === false ? ` ${t('Le code du projet est {code} : contrainte admissible à vérifier.', { code: code.short ?? code.id })}` : '',
       ),
     );
@@ -91,19 +91,22 @@ export function materialEditor(app, code) {
 
   const rule = code ? computedS(mat, code, m.code.params) : null;
   const computed = new Map(rule?.rows.map((r) => [r.T, r.S]));
-  // famille, allongement, R_p1,0 et R_m : seulement si S est à calculer, ou s'ils sont renseignés
+  // données du calcul de S : seulement s'il est à faire, ou si elles sont renseignées
   const filled = (k) => mat.table.some((r) => r[k] != null && r[k] !== '');
-  const strengths = (rule && code.allowable) || filled('Rp1') || filled('Rm');
+  const set = (k) => mat[k] != null && mat[k] !== '';
+  const compute = Boolean(rule && code.allowable);
   const austenitic = familyOf(mat) === 'inox-austenitique';
   const fields = [
     { key: 'id', label: t('Repère'), type: 'text' },
     { key: 'name', label: t('Désignation'), type: 'text' },
     { key: 'density', label: t('Masse volumique'), unit: 'kg/m³', type: 'number' },
     { key: 'nu', label: t('Coefficient de Poisson'), type: 'number' },
-    ...(strengths
+    ...(compute || set('Re') || set('Rm') || set('A')
       ? [
           { key: 'family', label: t('Famille'), type: 'select', options: () => Object.keys(FAMILIES), optionLabel: (k) => FAMILIES[k], title: 'Détermine la règle de calcul de S' },
-          ...(austenitic || mat.A ? [{ key: 'A', label: t('Allongement à rupture A'), unit: '%', type: 'number', title: 'Demandé pour les inox austénitiques (EN 13480-3, CODETI)' }] : []),
+          { key: 'Re', label: t('Re minimale à l’ambiante'), unit: 'MPa', type: 'number', title: 'Limite d’élasticité minimale spécifiée ; vide : valeur Sy de la première ligne' },
+          { key: 'Rm', label: t('Rm minimale à l’ambiante'), unit: 'MPa', type: 'number', title: 'Résistance à la traction minimale spécifiée ; vide : valeur Rm de la première ligne' },
+          ...((compute && austenitic) || set('A') ? [{ key: 'A', label: t('Allongement à rupture A'), unit: '%', type: 'number', title: 'Demandé pour les inox austénitiques (EN 13480-3, CODETI)' }] : []),
         ]
       : []),
   ];
@@ -113,12 +116,8 @@ export function materialEditor(app, code) {
     { key: 'alpha', label: t('α moy.'), unit: '10⁻⁶/°C', type: 'number' },
     { key: 'S', label: t('S'), unit: 'MPa', type: 'number', width: 52 },
     { key: 'Sy', label: t('Sy'), unit: 'MPa', type: 'number', title: t('Limite d’élasticité R_p0,2 à la température T') },
-    ...(strengths
-      ? [
-          ...(austenitic || filled('Rp1') ? [{ key: 'Rp1', label: t('Rp1,0'), unit: 'MPa', type: 'number', title: t('Limite d’élasticité à 1 % à la température T (inox austénitiques)') }] : []),
-          { key: 'Rm', label: t('Rm'), unit: 'MPa', type: 'number', title: t('Résistance à la traction : à l’ambiante sur la première ligne ; à chaud sur les suivantes, si le code la demande (ASME B31.3)') },
-        ]
-      : []),
+    ...((compute && austenitic) || filled('Rp1') ? [{ key: 'Rp1', label: t('Rp1,0'), unit: 'MPa', type: 'number', title: t('Limite d’élasticité à 1 % à la température T (inox austénitiques)') }] : []),
+    ...((compute && code.allowable.hotTensile) || filled('Rm') ? [{ key: 'Rm', label: t('Rm'), unit: 'MPa', type: 'number', title: t('Résistance à la traction à la température T (S_u du RCC-M)') }] : []),
   ];
   // S calculée : affichée en grisé dans la cellule vide ; y écrire une valeur la remplace
   const sColumn = columns.find((c) => c.key === 'S');

@@ -74,6 +74,8 @@ export function buildReport(state, snapshot) {
     parts.push(`<p><b>${esc(mat.id)}</b> — ${esc(mat.name)} — ρ = ${mat.density} kg/m³, ν = ${mat.nu}${mat.origin ? ` — ${esc(t('source : {src}', { src: sourceText(mat.origin) }))}` : ''}</p>`);
     const cols = [['T', 'T (°C)'], ['E', 'E (MPa)'], ['alpha', 'α (10⁻⁶/°C)'], ['S', 'S (MPa)'], ['Sy', 'Sy (MPa)'], ['Rp1', 'Rp1,0 (MPa)'], ['Rm', 'Rm (MPa)']].filter(([k]) => !['Rp1', 'Rm'].includes(k) || mat.table.some((row) => row[k] != null && row[k] !== ''));
     parts.push(table(cols.map(([, label]) => decimals(label)), mat.table.map((row) => cols.map(([k]) => (k === 'S' && mat.sRule && row.S != null ? fmt(row.S, 1) : row[k])))));
+    const specified = [['Re', 'Re'], ['Rm', 'Rm']].filter(([k]) => mat[k]).map(([k, l]) => `${l} = ${mat[k]} MPa`).concat(mat.A ? `A = ${mat.A} %` : []);
+    if (specified.length) parts.push(`<p class="meta">${esc(t('Valeurs minimales spécifiées à l’ambiante : {list}.', { list: specified.join(', ') }))}</p>`);
     if (mat.sRule?.rows.some((x) => x.S != null)) parts.push(`<p class="meta">${esc(t('S calculée (non saisie) : {formula} — {ref}.', { formula: mat.sRule.formula, ref: t(mat.sRule.ref) }))}</p>`);
   }
   parts.push(`<h2>2. ${esc(t('Modèle'))}</h2>`);
