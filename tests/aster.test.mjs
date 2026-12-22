@@ -157,11 +157,13 @@ test('SDNL111 — barre libre lancée contre une barre encastrée : solution ana
   const at = (t) => frames.reduce((b, f) => (Math.abs(f[0] - t) < Math.abs(b[0] - t) ? f : b))[2];
   // déplacement du point A aux instants du document, comparé à la solution exacte : 5 % de 2·10⁻⁴ m
   for (const t of [2e-4, 4e-4, 6e-4, 8e-4, 1e-3]) near(at(t), exact(t), 0, `déplacement de A à t = ${t} s`, 1e-5);
-  // valeurs du document (arrondies avec L/c = 2·10⁻⁴ s) et ses tolérances, pour les quatre premiers instants
+  // valeurs du document (arrondies avec L/c = 2·10⁻⁴ s) et ses tolérances, pour les trois premiers instants
   near(at(2e-4), -1e-4, 0.01, 'document, t = 2e-4 s');
   near(at(4e-4), -2e-4, 0.035, 'document, t = 4e-4 s');
   near(at(6e-4), -1e-4, 0.05, 'document, t = 6e-4 s');
-  // à 8·10⁻⁴ s le document donne 0 (4L/c arrondi à 8·10⁻⁴ s) ; avec L/c exact, la barre est déjà repartie de 1,01·10⁻⁵ m
+  // à 8·10⁻⁴ s le document donne 0 à 1·10⁻⁵ m près (4L/c arrondi à 8·10⁻⁴ s) ; avec L/c exact, la barre est
+  // déjà repartie de 1,006·10⁻⁵ m : la solution exacte sort elle-même de cette tolérance, élargie ici de 5 %.
+  // À 10⁻³ s (2,10·10⁻⁴ m exact pour 2·10⁻⁴ m à 3,5 %), seule la solution exacte est contrôlée
   near(exact(8e-4), 1.006e-5, 1e-3, 'solution exacte, t = 8e-4 s');
   near(at(8e-4), -1e-9, 0, 'document, t = 8e-4 s', 1.05e-5);
   // choc : une seule phase de contact pour l'essentiel, de durée 4L/c, d'impulsion 2·m·V₀
@@ -234,8 +236,7 @@ test('SDND121 — masse-ressort à butée raide sous effort sinusoïdal : instan
   assert.ok(worst < 0.1, `écart du bilan d’énergie : ${worst} J`);
   // pas courant de 1 ms, repris en pas fins pendant les chocs (règle du solveur) : premier choc à 2·10⁻⁵ s
   // près, effort du premier choc à 1 % de celui du calcul au pas du document. La suite des chocs est
-  // sensible : à ce pas, leur nombre en 4 s (70 ou 72) change avec l'arrondi de l'effort ; il n'est
-  // contrôlé qu'au pas du document.
+  // sensible (instant du dernier à 2·10⁻⁴ s près selon le pas) : elle n'est contrôlée qu'au pas du document.
   const coarse = run(1e-3);
   assert.equal(coarse.out.unconverged, 0);
   near(coarse.enter[0], REF.firstIn, 0, 'première entrée, pas de 1 ms', 2e-5);

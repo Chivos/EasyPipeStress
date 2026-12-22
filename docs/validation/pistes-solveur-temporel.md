@@ -15,9 +15,9 @@ chaque `npm test` (`tests/aster.test.mjs`).
 | Cas | Document | Système | Référence | Écart obtenu |
 |---|---|---|---|---|
 | SDND101, lâcher d'un système masse-ressort avec choc | V5.01.101 | 100 kg, ressort 10⁴ N/m, butée 10⁶ N/m, jeu nul, vitesse initiale 1 m/s | Analytique : effort maximal 9950 N, durée du choc 0,03126 s, impulsion 198,0 N·s, second choc à 0,361 s | 0,01 % sur l'effort au pas du document (5·10⁻⁴ s) ; moins de 1 % avec un pas dix fois plus grand, repris en pas fins pendant le choc |
-| SDND102, réponse sismique d'un système masse-ressort à jeu | V5.01.102, modélisation A | 25 kg, 98 696 N/m (10 Hz), paroi fixe à 0,5 mm, butée 5,76·10⁷ N/m, amortissement 7 %, accélération de l'ancrage sin(20πt) | Huit déplacements absolus tabulés entre 0,05 et 1 s | 0,8 % du plus grand déplacement au pas de 1 ms, 0,7 % à 0,25 ms |
-| SDND121, masse-ressort avec chocs sous effort imposé | V5.01.121 | 156 kg, ressort 2·10⁶ N/m, butée 10¹⁰ N/m à 1 mm, sans amortissement, effort 3 kN·sin(2π·5t) pendant 4 s | Analytique par morceaux : instants d'entrée et de sortie du premier et du dernier choc (tolérance du document 1,2·10⁻⁵ s), bilan d'énergie (0,1 J) | Au pas du document (4·10⁻⁶ s) : 70 chocs, instants à 3·10⁻⁶ s au plus, écart d'énergie 0,002 J. Au pas de 1 ms : premier choc à 2·10⁻⁵ s, effort du premier choc à 0,3 % |
-| SDNL111, impact de deux poutres | V5.02.111 | Barre libre lancée à 1 m/s contre une barre encastrée, acier, 1 m, section 2 cm × 2 cm, 20 modes par barre, butée 5·10⁹ N/m | Analytique (ondes) : déplacement du point de choc, effort E·S·V₀/(2c), durée 4L/c, impulsion 2·m·V₀ | 0,4 % du plus grand déplacement, 0,4 % sur l'impulsion, 0,3 % sur la durée, 3 % sur le palier d'effort |
+| SDND102, réponse sismique d'un système masse-ressort à jeu | V5.01.102, modélisation A | 25 kg, 98 696 N/m (10 Hz), paroi fixe à 0,5 mm, butée 5,76·10⁷ N/m, amortissement 7 %, accélération de l'ancrage sin(20πt) | Huit déplacements absolus tabulés entre 0,05 et 1 s | 0,8 % du plus grand déplacement, au pas de 1 ms comme à 0,25 ms |
+| SDND121, masse-ressort avec chocs sous effort imposé | V5.01.121 | 156 kg, ressort 2·10⁶ N/m, butée 10¹⁰ N/m à 1 mm, sans amortissement, effort 3 kN·sin(2π·5t) pendant 4 s | Analytique par morceaux : instants d'entrée et de sortie du premier et du dernier choc (tolérance du document 1,2·10⁻⁵ s), bilan d'énergie (0,1 J) | Au pas du document (4·10⁻⁶ s) : 70 chocs, instants à 3·10⁻⁶ s au plus, écart d'énergie 0,002 J. Au pas de 1 ms : premier choc à 2·10⁻⁶ s, effort du premier choc à 0,4 % |
+| SDNL111, impact de deux poutres | V5.02.111 | Barre libre lancée à 1 m/s contre une barre encastrée, acier, 1 m, section 2 cm × 2 cm, 20 modes par barre, butée 5·10⁹ N/m | Analytique (ondes) : déplacement du point de choc, effort E·S·V₀/(2c), durée 4L/c, impulsion 2·m·V₀ | 0,4 % du plus grand déplacement, 0,5 % sur l'impulsion, 0,2 % sur la durée, 0,8 % sur le palier d'effort. Deux des cinq valeurs arrondies du document sont hors de ses tolérances : voir ci-dessous |
 
 Précisions utiles à qui reprendrait ces cas :
 
@@ -29,16 +29,26 @@ Précisions utiles à qui reprendrait ces cas :
   essayées s'écartent de plus de 100 %. Une intégration indépendante à pas
   très fin (Runge-Kutta, 2 µs) redonne les valeurs tabulées à 0,5 %.
 - **SDNL111.** Les valeurs du document sont arrondies avec L/c = 2·10⁻⁴ s ;
-  la célérité réelle donne L/c = 1,975·10⁻⁴ s. Le test compare à la solution
-  exacte, et aux valeurs du document dans leurs tolérances pour les quatre
-  premiers instants. Au dernier (10⁻³ s), la solution exacte vaut 2,10·10⁻⁴ m
-  pour 2·10⁻⁴ m dans le document : notre calcul, sans amortissement de choc,
-  suit la solution exacte.
+  la célérité réelle donne L/c = 1,975·10⁻⁴ s. Le test compare donc à la
+  solution exacte (1·10⁻⁵ m, soit 5 % du plus grand déplacement, aux cinq
+  instants ; écart obtenu : 0,08·10⁻⁵ m au plus). Face aux valeurs arrondies du
+  document, les trois premiers instants sont dans ses tolérances et les deux
+  derniers en sortent, comme la solution exacte elle-même :
+
+  | Instant | Document et tolérance | Solution exacte | Calcul |
+  |---|---|---|---|
+  | 2·10⁻⁴ s | −1·10⁻⁴ m (1 %) | −1,000·10⁻⁴ | −1,006·10⁻⁴ |
+  | 4·10⁻⁴ s | −2·10⁻⁴ m (3,5 %) | −1,950·10⁻⁴ | −1,950·10⁻⁴ |
+  | 6·10⁻⁴ s | −1·10⁻⁴ m (5 %) | −0,950·10⁻⁴ | −0,953·10⁻⁴ |
+  | 8·10⁻⁴ s | 0 (1·10⁻⁵ m) | 1,006·10⁻⁵ | 1,002·10⁻⁵ |
+  | 1·10⁻³ s | 2·10⁻⁴ m (3,5 %) | 2,101·10⁻⁴ | 2,092·10⁻⁴ |
+
+  Notre calcul est sans amortissement de choc ; le document en met un
+  (2·10⁴ N·s/m).
 - **SDND121.** L'effort imposé est porté par l'accélération d'ancrage −F/m,
-  comme pour SDND102. La suite des chocs est sensible : au pas de 1 ms, le
-  nombre de chocs en 4 s passe de 70 à 72 selon l'arrondi du calcul de
-  l'effort, et l'instant du dernier choc s'écarte de 3·10⁻⁵ à 6·10⁻⁴ s selon
-  le pas (de 1 ms à 0,1 ms). C'est le propre d'un oscillateur à chocs entretenu
+  comme pour SDND102. La suite des chocs est sensible : de 1 ms à 0,1 ms de
+  pas, on retrouve les 70 chocs du document, mais l'instant du dernier s'écarte
+  de 0,8·10⁻⁴ à 2,2·10⁻⁴ s, sans se réduire avec le pas. C'est le propre d'un oscillateur à chocs entretenu
   (le document lui-même calcule à 4·10⁻⁶ s) ; le test ne contrôle donc, au pas
   courant, que le premier choc. Le document fournit une solution par morceaux,
   non des formules : la première entrée est recalculée par le vol libre
