@@ -223,8 +223,10 @@ rien changer pour l'instant :
 Une fiche de valeurs par code, et S calculée quand elle n'est pas saisie : fait
 ([THEORIE § 4.1](THEORIE.md), choix au § 10 (B)). Il reste à fournir :
 
-- **CODETI, texte de GA4.6.1** : ce qui conduit à retenir f₁ ou f₂ ; et tableau
-  **GA5.6.1-1** pour les tuyauteries soumises à une réglementation.
+- **CODETI, GA4.4 (catégories de construction, tableau GA4.4-2)** : ce qui conduit
+  à retenir f₁ ou f₂. Le texte de GA4.6.1, lu, renvoie aux tableaux sans le dire ;
+  la catégorie de construction est l'explication probable, à confirmer. Et
+  tableau **GA5.6.1-1** pour les tuyauteries soumises à une réglementation.
 - **EN 13480-3 §5.2** : règle reprise d'une documentation de logiciel, à
   confirmer sur le texte.
 - **RCC-M, annexe Z I** : S_y et S_u à chaud, E et α des deux matériaux
@@ -236,6 +238,11 @@ sont plus élevées que le RCC-M à chaud : 118 MPa à 300 °C, pour 99 dans le 
 Z I 1.4 (tube M 1143), et 116 à 350 °C, où le tableau ne donne plus de valeur.
 Celles du Z2CN18-10 sont proches (−2 à +1 MPa). Les deux matériaux exacts ont été
 ajoutés à côté ; les anciens restent, les exemples et des projets s'en servant.
+
+Évolution possible : **S en fluage avec le CODETI** (GA4.6.1 b, lu),
+f_F = S_Rhᵗ/C_S, C_S de 1,20 à 1,5 selon la durée de vie. Il faudrait une colonne
+de résistance à la rupture par fluage et la durée de vie du projet ; la
+vérification σ₅ de C3.3.4-3 (§ 11) irait avec.
 
 ### 11. Vérifications non reprises — évolution
 

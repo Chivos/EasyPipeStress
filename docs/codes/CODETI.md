@@ -105,8 +105,23 @@ note 1 pour les austénitiques (R_p1,0ᵗ/1,2 et R_mᵗ/3), cas où seule R_mᵗ
 connue, aluminium, cuivre et pièces moulées. Situation d'essai (tableau
 GA5.6.1-3, lu) : pas de vérification d'essai avec ce code.
 
+Ce que disent GA4.6.1 et GA4.6.2 (texte lu) :
+
+- **a) Service normal sans fluage** : tableaux GA4.6.1-1 et GA4.6.1-2, règle
+  programmée. Le paragraphe ne dit pas quand retenir f₁ ou f₂.
+- **b) Service normal avec fluage** : f_F = S_Rhᵗ/C_S, résistance moyenne à la
+  rupture par fluage divisée par 1,20 (250 000 h), 1,25 (200 000 h), 1,35
+  (150 000 h) ou 1,5 (100 000 h). Non programmé : au-delà de la limite de
+  température de l'application, S se saisit.
+- **c) Situation exceptionnelle ou essai** : tableaux GA4.6.1-3 et GA5.6.1-4.
+  L'application vérifie ces charges par k·f_chaud (C3.3.3).
+- **d) Produits moulés** : 15/19 de la valeur de a) ou b). Non programmé : saisir S.
+- **Coefficient de soudure z** (GA4.6.2) : il ne s'applique pas aux soudures
+  transversales entre deux tubes de même axe. Les équations de la section C3
+  reprises ici ne le comportent pas ; il servirait à l'épaisseur minimale.
+
 | À relire | Ce qu'il doit confirmer |
 |---|---|
-| Texte de GA4.6.1 | Ce qui conduit à retenir f₁ ou f₂ (f₂ par défaut dans l'application) |
+| GA4.4 (catégories de construction), dont le tableau GA4.4-2 | Ce qui conduit à retenir f₁ ou f₂ (f₂ par défaut dans l'application) : GA4.6.1, lu, ne le dit pas ; le lien avec la catégorie de construction est une supposition |
 | Tableau GA5.6.1-1 | Contrainte nominale des tuyauteries soumises à une réglementation |
 | Section C2 | Épaisseur minimale, pour l'ajouter comme pour les autres codes |
