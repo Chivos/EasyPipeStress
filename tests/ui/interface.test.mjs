@@ -197,3 +197,49 @@ test('Interface : solveurs non linéaire et temporel, calcul en tâches de fond'
     await page.waitForSelector('#view-toolbar input.timeline');
   });
 });
+
+test('Interface : changement de code, S calculée, reprise d’une autre fiche, tubes non vérifiés', async () => {
+  await ui.app(async (page, d) => {
+    await d.example('Ligne DN150 inox');
+    const before = (await d.model()).materials;
+    const setCode = async (id) => {
+      await d.tab('Code');
+      await page.locator('#panel-body select').first().selectOption(id);
+      await d.settle();
+      await d.tab('Projet');
+    };
+    const card = page.locator('#panel-body section.card', { hasText: 'Matériaux' }).first();
+    const cell = (r, c) => card.locator('tbody tr').nth(r).locator('input').nth(c);
+    const fill = async (input, v) => (await input.fill(String(v)), await input.press('Tab'), d.settle());
+    const conclusion = async () => (await d.calculate(), await d.tab('Résultats'), page.locator('.verdict').innerText());
+
+    // fiche du nouveau code créée sans S : rien n'est vérifié, et c'est dit
+    await setCode('codeti');
+    assert.equal(await cell(0, 3).inputValue(), '');
+    assert.match(await card.innerText(), /Pas de contrainte admissible/);
+    assert.match(await conclusion(), /Vérification incomplète/);
+
+    // résistances saisies : S calculée, affichée en grisé dans sa colonne
+    await d.tab('Projet');
+    await fill(card.locator('label', { hasText: 'Allongement' }).locator('input'), 45);
+    const rows = await card.locator('tbody tr').count();
+    for (let i = 0; i < rows; i++) await fill(cell(i, 5), 208 - 10 * i);
+    assert.equal(await cell(0, 3).getAttribute('placeholder'), fmt(208 / 1.6, 1));
+    assert.equal(await cell(0, 3).inputValue(), '');
+    assert.match(await conclusion(), /taux maximal/);
+    assert.doesNotMatch(await page.locator('.verdict').innerText(), /incomplète/);
+
+    // reprise des valeurs du RCC-M : signalée jusqu'à vérification
+    await d.tab('Projet');
+    await card.locator('button', { hasText: 'Reprendre S de la fiche RCC-M' }).click();
+    await d.settle();
+    assert.equal(await cell(0, 3).inputValue(), String(before[0].table[0].S));
+    await card.locator('button', { hasText: 'Valeurs vérifiées' }).click();
+    await d.settle();
+    assert.equal(await card.locator('.warn-text').count(), 0);
+
+    // retour au RCC-M : fiche d'origine
+    await setCode('rccm-c');
+    assert.deepEqual((await d.model()).materials.map((m) => m.table), before.map((m) => m.table));
+  });
+});

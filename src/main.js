@@ -20,7 +20,7 @@ import { UndoStack, replaceModel, changedTabs } from './core/undo.js';
 import { SeismicPlayer } from './ui/player.js';
 import { codes } from './codes/index.js';
 import { t, getLang, setLang, detectLang } from './i18n.js';
-import { eqName } from './codes/common.js';
+import { eqName, verdict } from './codes/common.js';
 
 const STORAGE_KEY = 'easypipestress:model';
 const LANG_KEY = 'easypipestress:lang';
@@ -369,7 +369,7 @@ function render() {
   $('#btn-redo').disabled = !edits.canRedo;
 
   // Onglets
-  $('#tabs').replaceChildren(...TABS.map(([id, label]) => h('button', { class: state.tab === id ? 'active' : '', onclick: () => app.setUi(() => (state.tab = id)) }, t(label), id === 'results' && state.result?.check ? h('span', { class: `dot ${state.result.check.summary.ok ? 'ok' : 'ko'}` }) : null)));
+  $('#tabs').replaceChildren(...TABS.map(([id, label]) => h('button', { class: state.tab === id ? 'active' : '', onclick: () => app.setUi(() => (state.tab = id)) }, t(label), id === 'results' && state.result?.check ? h('span', { class: `dot ${verdict(state.result.check).ok ? 'ok' : 'ko'}` }) : null)));
   const tab = TABS.find((t) => t[0] === state.tab);
   panel.replaceChildren(tab[2](app));
   panel.scrollTop = scroll;

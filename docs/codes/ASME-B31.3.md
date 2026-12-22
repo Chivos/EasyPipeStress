@@ -90,7 +90,9 @@ quel), **hypothèse** (appliqué avec un choix à connaître), **non traité**
 
 Coudes à onglets ; tés extrudés et piquages forgés ; limite alternative des
 charges occasionnelles à haute température ; éditions 2020 et suivantes, qui
-renvoient à l'ASME B31J pour les facteurs.
+renvoient à l'ASME B31J pour les facteurs. Contrainte admissible calculée quand
+elle n'est pas saisie (§302.3.2 d, [THEORIE § 4.1](../THEORIE.md)) : critères de
+fluage, facteur 0,92 des nuances de construction.
 
 | À relire | Ce qu'il doit confirmer |
 |---|---|

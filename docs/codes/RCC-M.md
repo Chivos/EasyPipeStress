@@ -312,6 +312,7 @@ Domaine de la figure : D_o/t_n ≤ 100 (l'application signale les points au-del�
 | C 3643 | Renforcement des piquages (condition a de la note 6 de la figure C 3680.1) |
 | C 3659 | Liaisons à brides |
 | Annexe Z I | S (tableaux Z I 1.x), coefficient de dilatation (Z I 7.0), E (Z I 8.0), limites d'élasticité des nuances de la bibliothèque |
+| Annexe Z III, Z III 300 | Règle de détermination de S en classes 2 et 3, pour la calculer quand elle n'est pas saisie |
 
 ## 6. Évolutions qui découlent du texte
 

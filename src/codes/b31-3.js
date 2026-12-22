@@ -46,6 +46,7 @@ import { materialAt, refTemperature } from '../core/materials.js';
 import { summarize } from './common.js';
 import { pipeSection } from '../core/sections.js';
 import { axialForce, torsion, planeBending, planeMomentRow, ecOverEh, checkPoint, reducedBranch, loadSets, activeLoads } from './shared.js';
+import { lowest } from '../core/allowables.js';
 import { t } from '../i18n.js';
 
 export const DEFAULT_PARAMS = {
@@ -140,13 +141,34 @@ function combined({ Fa, Mi, Mo, Mt, Ap, Z, Zt = Z, ia, ii, io, it = 1 }) {
 const MOMENT_COLS = ['M_t (torsion)', t('M_i (dans le plan)'), t('M_o (hors plan)'), t('Résultant')];
 const MOMENT_TITLE = t('Moments à l’extrémité de l’élément (plan du coude ou du té, N·m)');
 
+/**
+ * Contrainte admissible de base hors fluage (§302.3.2 d, critères 1 à 3) : tiers des résistances
+ * à la traction à l'ambiante et à chaud, deux tiers des limites d'élasticité à l'ambiante et à
+ * chaud, 90 % à chaud pour les inox austénitiques. Pour un matériau du tableau A-1, c'est la
+ * valeur du tableau qui s'applique : à saisir.
+ */
+const allowable = {
+  ref: 'ASME B31.3 §302.3.2(d)',
+  compute({ family, Rm, Rmt, Rp02c, Rp02 }) {
+    if (family === 'autre') return { why: t('famille « autre » : pas de règle, S est à saisir') };
+    const aus = family === 'inox-austenitique';
+    return {
+      ...lowest([['Rm', Rm / 3], ['Rmt', Rmt / 3], ['Rp02c', (2 / 3) * Rp02c], ['Rp02', (aus ? 0.9 : 2 / 3) * Rp02]]),
+      formula: aus
+        ? t('S = min(R_m / 3 ; R_m à chaud / 3 ; 2/3·R_p0,2 à l’ambiante ; 0,9·R_p0,2 à chaud)')
+        : t('S = min(R_m / 3 ; R_m à chaud / 3 ; 2/3·R_p0,2 à l’ambiante ; 2/3·R_p0,2 à chaud)'),
+    };
+  },
+};
+
 export const b313 = {
   id: 'b31-3',
   label: t('ASME B31.3-2012 — Process Piping'),
   short: 'ASME B31.3-2012',
   reference: t('ASME B31.3-2012 (révision de l’édition 2010) — §302.3.5, §302.3.6, §319.4.4, §320 ; facteurs de l’Appendix D (tableau D300). Éditions 2020 et suivantes (facteurs ASME B31J) non reprises.'),
   defaults: DEFAULT_PARAMS,
-  materialHelp: t('Colonne S : contrainte admissible de base du B31.3 (tableau A-1 de l’édition 2012) ; les valeurs par défaut de la bibliothèque sont indicatives et établies pour le RCC-M.'),
+  materialHelp: t('Colonne S : contrainte admissible de base du B31.3 (tableau A-1 de l’édition 2012), à saisir pour un matériau de ce tableau. Laissée vide, elle est calculée d’après le §302.3.2(d), hors fluage.'),
+  allowable,
   params: [
     { key: 'cycles', label: t('Nombre de cycles équivalents N'), type: 'number', title: t('f = 6·N^−0,2, borné entre 0,15 et 1,0 (éq. 1c)') },
     { key: 'pressureCorrection', label: t('Correction de pression sur k et i des coudes'), type: 'checkbox', title: t('Appendix D, note 7 : coudes de grand diamètre et faible épaisseur') },
@@ -391,7 +413,7 @@ export const b313 = {
     }
     notes.push(t('Flexions séparées dans le plan et hors plan des coudes et des tés ; séisme : projection faite mode par mode avant les combinaisons.'));
     notes.push(t('Admissible étendu (1b) évalué seulement aux points où (1a) n’est pas satisfaite.'));
-    notes.push(t('Colonne S des matériaux : contrainte admissible de base du B31.3 (tableau A-1), à saisir pour l’édition applicable.'));
+    notes.push(t('Colonne S des matériaux : contrainte admissible de base du B31.3 (tableau A-1), saisie pour l’édition applicable, ou calculée d’après le §302.3.2(d) si elle est vide.'));
     const warnings = thin ? [t('ASME B31.3 : {thin} point(s) avec D/T > 100, hors du domaine de validité des facteurs du tableau D300 (note 1).', { thin })] : [];
     if (thin) notes.push(warnings[0]);
     return { rows, summary: summarize(rows), notes, warnings, f };

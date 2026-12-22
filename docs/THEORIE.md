@@ -386,12 +386,39 @@ retenu** (S du RCC-M ou du B31.3, f de l'EN 13480-3 ou du CODETI). Les valeurs
 par défaut de la bibliothèque, établies pour le RCC-M, sont indicatives et à
 remplacer par celles du code.
 
+**Une fiche par code.** Chaque matériau porte une fiche de valeurs (T, E, α, S,
+résistances) par code ; le calcul utilise celle du code du projet. Changer de
+code range la fiche quittée et reprend celle du nouveau code, ou la crée avec
+E, α et les résistances, mais sans S.
+
+**Valeur de S**, dans cet ordre ([`src/core/allowables.js`](../src/core/allowables.js)) :
+
+1. S saisie : reprise telle quelle ;
+2. colonne S vide : calculée à chaque température de la fiche par la règle du
+   code, à partir des résistances saisies ;
+3. donnée manquante, code sans règle ou température au-delà de la limite
+   ci-dessous : pas de valeur. Les tubes concernés ne sont pas vérifiés, un
+   avertissement dit pourquoi, et la conclusion est « Vérification incomplète ».
+
+| Code | Règle, hors fluage |
+|---|---|
+| CODETI, tableau GA4.6.1-1 | f₁ = min(R_p0,2ᵗ/1,5 ; R_m/2,4), f₂ = min(R_p0,2ᵗ/1,6 ; R_m/2,7) ; inox austénitique à A > 30 % : R_p1,0ᵗ/1,5 et R_p1,0ᵗ/1,6 ; nickel : f₁ seulement |
+| EN 13480-3 §5.2 | min(R_p0,2ᵗ/1,5 ; R_m/2,4) ; inox austénitique : R_p1,0ᵗ/1,5 si A ≥ 35 %, min(R_p1,0ᵗ/1,5 ; R_m/2,4) si 30 ≤ A < 35 % ; f_c plafonnée à R_m/3 |
+| ASME B31.3 §302.3.2(d) | min(R_m/3 ; R_mᵗ/3 ; 2/3·R_p0,2 ; 2/3·R_p0,2ᵗ), 0,9 au lieu du dernier 2/3 pour les inox austénitiques ; un matériau du tableau A-1 prend la valeur du tableau |
+| RCC-M | Pas de règle reprise (annexe Z III) : S est à saisir |
+
+L'exposant t désigne la valeur à la température T ; R_m et R_p0,2 sans exposant
+sont prises à l'ambiante (ligne de la fiche à 40 °C au plus). Les règles ne
+couvrent pas le fluage : S n'est pas calculée au-delà de 370 °C (425 °C pour les
+inox austénitiques et le nickel). Entre deux températures de la fiche, S est
+interpolée ; calculée, elle n'est jamais prolongée au-delà de la dernière.
+
 Les valeurs du code se chargent depuis un catalogue privé (fichiers CSV de
 l'utilisateur, format et règles de saisie dans
 [catalogue/README.md](catalogue/README.md)). Chaque nuance du catalogue indique
 les codes pour lesquels sa colonne S est valable ; ajoutée au projet, elle garde
-cette origine, citée dans la note de calcul, et le calcul avertit si le code du
-projet n'en fait pas partie. Une cellule vide d'une table de matériau est
+cette origine, citée dans la note de calcul ; ses valeurs vont dans la fiche de
+chacun de ces codes. Une cellule vide d'une table de matériau est
 ignorée : la valeur est interpolée entre les températures où elle est donnée.
 S_y peut manquer entièrement ; elle ne sert qu'au RCC-M (éq. (11) de la
 situation d'essai, non vérifiée avec un avertissement si S_y manque).

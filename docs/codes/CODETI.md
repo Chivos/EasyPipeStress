@@ -99,8 +99,14 @@ quel), **hypothèse** (appliqué avec un choix à connaître), **non traité**
 Brides aux extrémités des coudes (note 3), coudes à sections, piquages forgés,
 extrudés et à selle insérée (lignes 8 à 10, 12, 13 et tableau C3.2.6-2), fluage
 σ₅ (C3.3.4-3), mouvement d'ancrage unique non répété σ₆ (C3.3.5), épaisseur
-minimale (section C2, hors de la section C3 fournie).
+minimale (section C2, hors de la section C3 fournie). Contrainte nominale de
+calcul (tableau GA4.6.1-1, lu ; [THEORIE § 4.1](../THEORIE.md)) : option de la
+note 1 pour les austénitiques (R_p1,0ᵗ/1,2 et R_mᵗ/3), cas où seule R_mᵗ est
+connue, aluminium, cuivre et pièces moulées. Situation d'essai (tableau
+GA5.6.1-3, lu) : pas de vérification d'essai avec ce code.
 
 | À relire | Ce qu'il doit confirmer |
 |---|---|
+| Texte de GA4.6.1 | Ce qui conduit à retenir f₁ ou f₂ (f₂ par défaut dans l'application) |
+| Tableau GA5.6.1-1 | Contrainte nominale des tuyauteries soumises à une réglementation |
 | Section C2 | Épaisseur minimale, pour l'ajouter comme pour les autres codes |

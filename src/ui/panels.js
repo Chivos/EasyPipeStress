@@ -10,7 +10,7 @@ import { SUPPORT_FAMILIES, hasAdvanced } from '../components/support.js';
 import { loadTypes } from '../loads/index.js';
 import { codes } from '../codes/index.js';
 import { codeLevels } from '../codes/common.js';
-import { newId } from '../core/model.js';
+import { newId, changeCode } from '../core/model.js';
 import { DEFAULT_SPECTRUM } from '../core/model.js';
 import { seismicAxes, seismicLevels, defaultLevels, LEVELS } from '../loads/seismic.js';
 import { parseRecords, recordsFromFile } from '../core/records.js';
@@ -21,10 +21,9 @@ import { splitPipe, proposeLabels, SPLIT_TOL, convertPipe, conversionBlockers, d
 import { showModal } from './results.js';
 import { mathNode, mathTextNode } from './math.js';
 import { TRANSIENT, accelerogramCount, lowCountWarning } from '../transient.js';
-import { openCatalogDialog } from './catalog.js';
+import { materialEditor, codeChangeMessage } from './materials.js';
 import { missingTees } from './junctions.js';
 import { t, decimals } from '../i18n.js';
-import { materialFitsCode, sourceText, CODE_LABELS } from '../core/catalog.js';
 
 const section = (title, ...content) => h('section', { class: 'card' }, h('h3', {}, title), ...content);
 // Texte d'aide : masqué par défaut, affiché par le bouton (i) du titre qui le précède (tuckHelp).
@@ -282,82 +281,13 @@ function catalogPicker(app) {
   );
 }
 
-/** Origine d'un matériau tiré du catalogue, et avertissement s'il n'est pas établi pour le code du projet. */
-function originNote(mat, m) {
-  if (!mat.origin) return null;
-  const fits = materialFitsCode(mat, m.code?.id);
-  const valid = (mat.origin.codes ?? []).map((c) => CODE_LABELS[c] ?? c).join(', ');
-  return h(
-    'p',
-    { class: fits === false ? 'warn-text' : 'muted', dataset: { keep: '' } },
-    t('Source : {source} (catalogue) — colonne S valable pour {codes}.', { source: sourceText(mat.origin), codes: valid }),
-    fits === false ? ` ${t('Le code du projet est {code} : contrainte admissible à vérifier.', { code: codes.get(m.code.id)?.short ?? m.code.id })}` : '',
-  );
-}
-
+/** Matériaux du projet : valeurs de la fiche du code du projet (ui/materials.js). */
 function renderMaterials(app) {
-  const m = app.state.model;
-  const st = app.state;
-  if (!m.materials.find((x) => x.id === st.matSel)) st.matSel = m.materials[0]?.id ?? null;
-  const mat = m.materials.find((x) => x.id === st.matSel);
-  const mi = m.materials.indexOf(mat);
+  const code = codes.has(app.state.model.code?.id) ? codes.get(app.state.model.code.id) : null;
   return section(
     t('Matériaux'),
-    help(codes.has(m.code?.id) && codes.get(m.code.id).materialHelp ? codes.get(m.code.id).materialHelp : t('Valeurs par défaut indicatives : à remplacer par celles de l’édition du code applicable.'), ' ', t('α est le coefficient moyen de dilatation entre 20 °C et T.')),
-    h(
-      'div',
-      { class: 'toolbar' },
-      h(
-        'select',
-        { onchange: (e) => app.setUi(() => (st.matSel = e.target.value)) },
-        m.materials.map((x) => h('option', { value: x.id, selected: x.id === st.matSel }, x.id)),
-      ),
-      h('button', { class: 'small', onclick: () => app.update((mm) => { const c = structuredClone(mat ?? mm.materials[0]); c.id = `${c.id}-copie`; mm.materials.push(c); st.matSel = c.id; }) }, t('Dupliquer')),
-      h('button', { class: 'small', title: t('Catalogue privé de matériaux chargé depuis vos fichiers CSV'), onclick: () => openCatalogDialog(app) }, t('Catalogue…')),
-      mat && m.materials.length > 1 ? h('button', { class: 'small danger', onclick: () => app.update((mm) => mm.materials.splice(mi, 1)) }, t('Supprimer')) : null,
-    ),
-    mat
-      ? h(
-          'div',
-          {},
-          originNote(mat, m),
-          fieldForm(
-            [
-              { key: 'id', label: t('Repère'), type: 'text' },
-              { key: 'name', label: t('Désignation'), type: 'text' },
-              { key: 'density', label: t('Masse volumique'), unit: 'kg/m³', type: 'number' },
-              { key: 'nu', label: t('Coefficient de Poisson'), type: 'number' },
-            ],
-            mat,
-            (k, v) =>
-              app.update((mm) => {
-                const old = mm.materials[mi].id;
-                mm.materials[mi][k] = v;
-                if (k === 'id') {
-                  for (const c of mm.components) if (c.material === old) c.material = v;
-                  st.matSel = v;
-                }
-              }),
-            { focusPrefix: `mat${mi}` },
-          ),
-          editableTable({
-            columns: [
-              { key: 'T', label: t('T'), unit: '°C', type: 'number' },
-              { key: 'E', label: t('E'), unit: 'MPa', type: 'number' },
-              { key: 'alpha', label: t('α moy.'), unit: '10⁻⁶/°C', type: 'number' },
-              { key: 'S', label: t('S'), unit: 'MPa', type: 'number' },
-              { key: 'Sy', label: t('Sy'), unit: 'MPa', type: 'number' },
-            ],
-            rows: mat.table,
-            model: m,
-            focusPrefix: `mattab${mi}`,
-            onEdit: (i, k, v) => app.update((mm) => (mm.materials[mi].table[i][k] = v)),
-            onDelete: (i) => app.update((mm) => mm.materials[mi].table.splice(i, 1)),
-            onAdd: () => app.update((mm) => { const t = mm.materials[mi].table; t.push({ ...(t[t.length - 1] ?? { T: 20, E: 200000, alpha: 12, S: 100, Sy: 200 }), T: (t[t.length - 1]?.T ?? 0) + 50 }); }),
-            addLabel: t('Ajouter une température'),
-          }),
-        )
-      : null,
+    help(code?.materialHelp ?? t('Valeurs par défaut indicatives : à remplacer par celles de l’édition du code applicable.'), ' ', t('α est le coefficient moyen de dilatation entre 20 °C et T.')),
+    materialEditor(app, code),
   );
 }
 
@@ -1171,8 +1101,15 @@ function codePanel(app) {
       t('Code de vérification'),
       h(
         'select',
-        // changement de code : paramètres du nouveau code remis à leurs valeurs par défaut
-        { style: { maxWidth: '100%' }, onchange: (e) => app.update((mm) => (mm.code = { id: e.target.value, params: { ...(codes.get(e.target.value).defaults ?? {}) } })) },
+        // changement de code : paramètres par défaut du nouveau code, et sa fiche pour chaque matériau
+        {
+          style: { maxWidth: '100%' },
+          onchange: (e) => {
+            app.update((mm) => changeCode(mm, e.target.value));
+            const message = codeChangeMessage(app.state.model);
+            if (message) app.toast(message);
+          },
+        },
         codes.list().map((c) => h('option', { value: c.id, selected: c.id === m.code.id }, t(c.label))),
       ),
       code ? h('p', { class: 'help', dataset: { keep: '' } }, t(code.reference)) : null,

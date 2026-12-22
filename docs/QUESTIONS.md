@@ -38,7 +38,7 @@ catégories, sous le même numéro.
 | 8 | RCC-M : type « piquage » | C |
 | 8 bis | Piquage : minimum de la dérivation, autres codes | B |
 | 9 | ASME B31.3 : facteur f et contrainte occasionnelle | A – à décider |
-| 10 | Admissibles par code | A – à décider |
+| 10 | Admissibles par code | A (textes à fournir) et B (choix faits) |
 | 11 | Vérifications non reprises | A – évolution |
 | 12 | Supports non linéaires | B |
 | 12 bis | Poids en configuration de service : équations concernées | A – à décider |
@@ -218,12 +218,20 @@ rien changer pour l'instant :
 - Le §302.3.6 ne donne pas la formule de la contrainte occasionnelle : elle est
   calculée comme S_L avec les efforts du séisme, puis ajoutée à S_L.
 
-### 10. Admissibles par code — à décider
+### 10. Admissibles par code : règles de calcul de S — textes à fournir
 
-Une seule colonne S par matériau : en changeant de code, les valeurs de la
-bibliothèque (établies pour le RCC-M) doivent être ressaisies, sans quoi elles
-sont utilisées telles quelles. Pistes : une colonne par code, ou un calcul de f
-à partir de Rp0,2 et R_m.
+Une fiche de valeurs par code, et S calculée quand elle n'est pas saisie : fait
+([THEORIE § 4.1](THEORIE.md), choix au § 10 (B)). Il reste à fournir :
+
+- **RCC-M, annexe Z III (Z III 300)** : règle de détermination de S en classes
+  2 et 3. Sans ce texte, S reste à saisir avec le RCC-M.
+- **CODETI, texte de GA4.6.1** : ce qui conduit à retenir f₁ ou f₂ ; et tableau
+  **GA5.6.1-1** pour les tuyauteries soumises à une réglementation.
+- **EN 13480-3 §5.2** : règle reprise d'une documentation de logiciel, à
+  confirmer sur le texte.
+- **Bibliothèque** : la valeur S indicative du P265GH dépasse 2/3 de sa propre
+  limite d'élasticité à partir de 250 °C (118 pour 114 MPa ; 116 pour 94 MPa à
+  350 °C). À comparer aux tableaux de l'annexe Z I ; rien n'a été changé.
 
 ### 11. Vérifications non reprises — évolution
 
@@ -470,6 +478,19 @@ de calcul quand la méthode alternative est choisie.
   piquage est calculé comme un té de fabrication non renforcé, avec un
   avertissement. C'est majorant (DN80 sur DN200 : i = 4,95 au lieu de 1,5 et
   3,27). Alternative : refuser le type hors RCC-M.
+
+### 10 (B). Admissibles par code — choix faits
+
+| Choix | Alternative |
+|---|---|
+| S saisie toujours prioritaire ; S calculée seulement si toute la colonne est vide | Compléter les seules cellules vides (mélange de deux origines) |
+| Au changement de code, la fiche du nouveau code est créée **sans S** ; la reprise des valeurs d'une autre fiche est proposée par un bouton et signalée jusqu'à vérification | Garder les valeurs S du code quitté, avec un avertissement |
+| Sans S, les tubes concernés ne sont pas vérifiés et la conclusion est « Vérification incomplète » ; efforts et déplacements sont calculés | Refuser le calcul |
+| CODETI : colonne **f₂** par défaut (la plus basse), au choix dans l'onglet Code | f₁ par défaut |
+| S n'est pas calculée au-delà de **370 °C** (425 °C pour les inox austénitiques et le nickel), les règles reprises ne couvrant pas le fluage | Limite saisie par l'utilisateur, ou critères de fluage |
+| Une donnée manquante (famille, A, R_m, R_p…) arrête le calcul de S | Appliquer les seuls termes connus (non prudent) |
+| EN 13480-3 : f_c plafonnée à R_m/3 quand S est calculée | Plafond laissé à la saisie, comme pour une S saisie |
+| Projets existants d'un autre code avec les valeurs S de la bibliothèque : mêmes résultats, avertissement ajouté | Les passer en « non vérifiés » |
 
 ### 12. Supports non linéaires — choix alignés sur PIPESTRESS
 
