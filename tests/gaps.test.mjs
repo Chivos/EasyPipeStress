@@ -240,7 +240,7 @@ test('jeux de données de comparaison : cartes d’analyse dans l’ordre impos�
   const { checkAnalysisOrder } = await import('../docs/validation/valeurs-attendues-collecteur.mjs');
   const dir = new URL('../docs/validation/', import.meta.url);
   const decks = fs.readdirSync(dir).filter((f) => f.endsWith('.fre'));
-  assert.equal(decks.length, 6);
+  assert.equal(decks.length, 8);
   for (const f of decks) assert.ok(checkAnalysisOrder(fs.readFileSync(new URL(f, dir), 'utf8')), f);
   // les deux écritures qui ont arrêté le calcul : RCAS avant un cas statique, SPEC avant un cas
   assert.throws(() => checkAnalysisOrder('FREQ RF=1\nRCAS CA=30\nLCAS CA=1\n'), /LCAS après une carte RCAS/);

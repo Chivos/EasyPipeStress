@@ -1619,6 +1619,13 @@ Tests automatiques (`tests/transient.test.mjs`) :
 - Un problème à chocs est sensible aux détails du calcul : deux calculs
   également légitimes (bases différentes, pas différents) s'écartent de
   quelques pour-cent sur les maxima. C'est la raison d'être des jeux multiples.
+- Amortissement : le taux saisi s'applique aux modes de la configuration de
+  départ, même quand les contacts changent d'état. Par rapport à un
+  amortissement des modes de la configuration du moment (méthode ADAMOS), les
+  chocs sur des butées ouvertes au départ sont majorés, mais le soulèvement et
+  la retombée d'appuis simples sont **minorés** : de 30 % environ sur le
+  soulèvement et de 30 à 50 % sur l'effort de retombée d'un cas à fort séisme
+  vertical (QUESTIONS § 3 bis, point 9).
 - L'effort de choc dépend de la raideur du contact et de la finesse du
   maillage près du contact ; aucun amortissement propre au choc n'est ajouté.
 - Le spectre du cas est supposé donné à l'amortissement du cas, sauf si un
