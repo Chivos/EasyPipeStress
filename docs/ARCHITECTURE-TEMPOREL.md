@@ -38,6 +38,8 @@ au temporel ne sont affichés et lus qu'avec ce solveur.
 | `src/ui/results.js`, `src/ui/report.js` | Carte du calcul temporel et note de calcul |
 | `src/ui/panels.js` | Champs du cas sismique, tableau des accélérogrammes importés |
 | `tests/transient.test.mjs`, `tests/integration.test.mjs`, `tests/records.test.mjs`, `tests/wavelet.test.mjs` | Tests du solveur, du schéma d'intégration, des signaux et des ondelettes |
+| `tests/transient-reactions.test.mjs` | Réactions de chaque exemple livré : base réduite comparée à tous les modes |
+| `tests/adamos.test.mjs` | Cas « NL-ADAMOS » : fichiers PIPESTRESS et recoupement par une méthode indépendante |
 | `tests/aster.test.mjs`, `tests/contact-references.test.mjs` | Comparaisons du solveur à des cas publiés |
 
 Dépendances entre les modules des signaux, sans cycle : `signal.js` ←
@@ -95,7 +97,7 @@ clic « Calculer »         ▼
 | 1. Signaux | `signalPlan` | plan (bande, pas, durée, jeux) |
 | 2. Supports | `splitSupports` | ressorts linéaires, auto-bloquants ; contacts et leur loi sous séisme |
 | 3. États de départ | `startingGroups` | états statiques regroupés par configuration des contacts |
-| 4. Modèle réduit | `reduceConfiguration` | par configuration : système de base, modes, base réduite, réponses unitaires compressées |
+| 4. Modèle réduit | `reduceConfiguration` | par configuration : système de base, modes, base réduite, réponses unitaires compressées (`unitRows` : efforts tirés de l'équilibre, jamais de K·u) |
 | 5. Pas de temps | `timeSteps` | pas d'intégration, pas fins des chocs |
 | 6. Données d'un jeu | `sharedData` | `shared`, envoyé aux tâches de fond |
 | Dépouillement | `finishTimeHistory` → `directionSummary`, `signedExtremes`, `recordedHistory`, `timeHistoryInfo` | réponse du cas et `info` |
@@ -168,7 +170,7 @@ réutilisés.
 
 ## Vérifier une modification
 
-1. `npm test` : 254 tests, dont les critères du SRP 3.7.1 et l'aller-retour
+1. `npm test`, dont les critères du SRP 3.7.1 et l'aller-retour
    export puis import.
 2. Résultats temporels : empreinte de chaque exemple, avant et après.
    ```

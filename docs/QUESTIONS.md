@@ -123,6 +123,22 @@ les choix faits sont au § 3 bis de la partie B.
 8. **Lignes à très nombreux contacts qui se soulèvent ensemble** — évolution :
    sur un cas extrême (23 appuis décollant en même temps), un jeu demande deux
    fois plus de temps qu'avant la révision de décembre 2026.
+9. **Amortissement quand les contacts changent d'état** — à décider, après la
+   comparaison avec ADAMOS (§ 3 quater, point 1). Le taux saisi s'applique aux
+   modes de la configuration de départ. La méthode ADAMOS l'applique aux modes
+   de la configuration du moment. Effet mesuré avec une émulation de cette
+   méthode, sur la ligne « NL-ADAMOS » à 5 % :
+   - butées ouvertes au départ : l'application **majore** les efforts de choc
+     (15 à 19 %), car le contact n'est pas amorti ;
+   - appuis simples qui décollent : l'application **minore** le soulèvement
+     (3,3 mm au lieu de 4,6 mm) et la variation d'effort à la retombée (6,1 kN
+     au lieu de 8,6 à 11,7 kN), car la ligne en l'air garde l'amortissement des
+     modes « appuis fermés », plus rapides.
+
+   Sans amortissement, les deux méthodes concordent
+   (`tests/adamos.test.mjs`) : l'écart vient bien de cette convention.
+   Alternative : amortir selon la configuration du moment, au prix d'un calcul
+   de modes par configuration rencontrée.
 
 ### 3 quater. Comparaisons à faire avec PIPESTRESS — à faire
 
@@ -131,9 +147,11 @@ adapté est disponible :
 
 1. **Solveur temporel** (méthode ADAMOS de PIPESTRESS) : une tuyauterie avec
    jeux et supports à contact, les mêmes accélérogrammes des deux côtés.
-   L'import d'accélérogrammes, préalable côté application, est fait : il reste
-   à exporter les signaux d'un cas (bouton de la carte du calcul temporel), à
-   les donner à PIPESTRESS et à comparer.
+   Les fichiers sont prêts, à exécuter : cas « NL-ADAMOS »
+   (`validation/nl-adamos*`), marche à suivre et valeurs attendues dans
+   [validation/nl-adamos-valeurs-attendues.md](validation/nl-adamos-valeurs-attendues.md).
+   Deux passages : butées à jeu, puis appuis simples qui décollent. Question
+   principale : l'amortissement pendant les contacts (§ 3 bis, point 9).
 2. **Jeu de données groupé `validation/nl-essais.fre`** : exécuté en deux
    passages (collecteur, puis ligne des réductions seule : les deux structures
    séparées arrêtaient le logiciel). Résultats dans

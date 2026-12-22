@@ -501,20 +501,55 @@ function reduceConfiguration({ mesh, dynMesh, shear, dirs, lc, cutoff, maxModes,
       return sum;
     });
   });
-  // réponses unitaires : de chaque vecteur de la base (déplacements, efforts d'éléments, efforts
-  // sur supports, repères locaux), puis de l'écart d'effort de chaque contact sur son support
-  const zeros = sysB.responses(new Float64Array(n));
-  const rows = basis.vectors.map((v) => pack({ u: v, ...sysB.responses(v) }, sysB));
-  for (const c of contacts) {
-    const supportLoads = new Float64Array(zeros.supportLoads.length);
-    for (let a = 0; a < 3; a++) supportLoads[c.support * 6 + a] = c.dir[a];
-    rows.push(pack({ u: new Float64Array(n), elemForces: zeros.elemForces, supportLoads }, sysB));
-  }
+  const rows = unitRows({ sys: sysB, basis, contacts, k0: g.k0, loads, participation: [...dirs.map((d) => gamma[DIRS.indexOf(d)]), ...psi] });
   const L = rows[0].length;
   const resp = compressResponses(rows, L);
   const total = modalB.totalMass;
   const captured = Object.fromEntries(dirs.map((d) => [d, total[DIRS.indexOf(d)] > 0 ? used.reduce((sum, md) => sum + md.effMass[DIRS.indexOf(d)], 0) / total[DIRS.indexOf(d)] : 0]));
   return { sys: sysB, L, modes: used.length, computed: modalB.modes.length, corrections: m - used.length, f1: used[0]?.freq ?? cutoff, captured, periods, depths, completeness, omega: basis.omega, xi, gamma, psi, resp, vectors: basis.vectors, modal: modalB };
+}
+
+/**
+ * Réponses unitaires (déplacements, efforts d'éléments, efforts sur supports, repères locaux) de
+ * chaque coordonnée suivie : vecteurs de la base, écart d'effort de chaque contact, accélération du
+ * sol dans chaque direction excitée.
+ *
+ * Les déplacements sont ceux de la base. Les efforts viennent de l'équilibre : la tuyauterie est
+ * chargée par le sol, les contacts et ses propres forces d'inertie et d'amortissement,
+ *     K·u = P − Σᵢ M·vᵢ·(pᵢ − ωᵢ²·qᵢ),   pᵢ = vᵢᵀ·P
+ * soit la solution statique sous ωᵢ²·M·vᵢ pour chaque coordonnée qᵢ, et sous b − M·Σᵢ vᵢ·(vᵢᵀ·b) pour
+ * chaque charge b de P. Pour un mode propre c'est la même chose ; pour un vecteur de correction, qui
+ * n'est qu'une approximation, un écart de 10⁻⁶ mm sur un support rigide (10¹⁰ N/mm) ferait 10 kN.
+ * @param loads          charges : M·r par direction excitée, puis force unité par contact
+ * @param participation  vᵢᵀ·b de chacune de ces charges
+ */
+function unitRows({ sys, basis, contacts, k0, loads, participation }) {
+  const n = sys.n, { mass, vectors, omega } = basis;
+  const nd = loads.length - contacts.length;
+  /** Réponse de déplacements u et d'efforts tirés de w ; l'effort des contacts reste celui de leur loi. */
+  const row = (u, w, direct = null) => {
+    const { elemForces, supportLoads } = sys.responses(w);
+    contacts.forEach((c, k) => {
+      const f = k0[k] * (along(c, u) - along(c, w)) + (direct === k ? 1 : 0);
+      for (let a = 0; a < 3; a++) supportLoads[c.support * 6 + a] += f * c.dir[a];
+    });
+    return pack({ u, elemForces, supportLoads }, sys);
+  };
+  const still = new Float64Array(n);
+  /** Part d'une charge que la base ne met pas en mouvement, appliquée en statique (sens de −b). */
+  const residual = (j) => {
+    const b = Float64Array.from(loads[j], (x) => -x);
+    vectors.forEach((v, i) => {
+      const p = participation[j][i];
+      for (let a = 0; a < n; a++) b[a] += p * mass[a] * v[a];
+    });
+    return sys.chol.solve(b);
+  };
+  return [
+    ...vectors.map((v, i) => row(v, sys.chol.solve(Float64Array.from(v, (x, a) => omega[i] * omega[i] * mass[a] * x)))),
+    ...contacts.map((c, k) => row(still, residual(nd + k), k)),
+    ...loads.slice(0, nd).map((b, j) => row(still, residual(j))),
+  ];
 }
 
 /**
@@ -818,7 +853,7 @@ export function runSet(shared, s) {
   if (recording) out.history = [];
   bases.forEach((base, j) => {
     const { omega, xi, gamma, contacts, data, unique, map, sign } = base;
-    const m = omega.length, nr = m + nc;
+    const m = omega.length, nr = m + nc + gamma.filter(Boolean).length;
     const search = extremesSearch(data, nr, unique);
     base.starts.forEach((d0, i) => {
       const film = recording ? frameRecorder(m, nc, 0.9 * shared.frameStride * dt) : null;

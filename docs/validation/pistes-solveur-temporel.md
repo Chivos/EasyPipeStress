@@ -194,9 +194,12 @@ indépendants) relèvent du point 3 de QUESTIONS.
 ### 3.6 Logiciel de comparaison
 
 Sa méthode temporelle à contacts (modes réévalués à chaque changement d'état)
-permettrait une comparaison sur le collecteur de ce dossier, dont les jeux de
-données existent déjà. Demande le préalable du § 2 et les mêmes
-accélérogrammes des deux côtés.
+est ADAMOS (carte `PACC`). **Fichiers prêts, à exécuter** : cas « NL-ADAMOS »,
+une ligne plus simple que le collecteur, pour isoler les butées à jeu puis les
+appuis simples (`nl-adamos-valeurs-attendues.md`). En attendant,
+`emulation-adamos.mjs` reproduit la méthode avec les masses et raideurs de
+l'application : même réponse sans amortissement (1 à 3 %), écart net avec
+amortissement (QUESTIONS § 3 bis, point 9). Le collecteur pourra suivre.
 
 ### 3.7 Manuels de vérification d'autres logiciels
 

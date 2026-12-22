@@ -13,14 +13,15 @@ const ROUNDING = 1e-12;
 
 /**
  * Minimum et maximum, sur tous les états enregistrés, de Σᵢ hᵢ(t)·Rᵢ pour chaque grandeur suivie
- * (hᵢ : coordonnées de la base et écarts d'effort des contacts, Rᵢ : réponses unitaires).
+ * (hᵢ : coordonnées de la base, écarts d'effort des contacts, accélérations du sol ; Rᵢ : réponses
+ * unitaires).
  * Presque toutes les grandeurs peuvent être écartées sans calcul : sur un bloc d'états voisins,
  * chaque hᵢ reste dans un intervalle cᵢ ± rᵢ, donc la grandeur reste dans Σ cᵢ·Rᵢ ± Σ rᵢ·|Rᵢ| ; si
  * cet intervalle ne dépasse pas les extrêmes déjà trouvés, aucun instant du bloc ne peut les changer.
  * Le même test est refait sur chaque partie du bloc pour les grandeurs restantes, et seules celles
  * qui restent encore sont calculées. Les extrêmes rendus sont ceux du calcul complet.
  * @param data matrice des réponses unitaires (nr × unique)
- * @returns {{ start(), add(q, dF), end() }} end() → { lo, hi, records } ; partant de zéro, les
+ * @returns {{ start(), add(q, dF, ground), end() }} end() → { lo, hi, records } ; partant de zéro, les
  *          extrêmes comptent l'état de départ (variation nulle)
  */
 export function extremesSearch(data, nr, unique) {
@@ -132,9 +133,10 @@ export function extremesSearch(data, nr, unique) {
       hi = new Float64Array(unique);
       fill = records = 0;
     },
-    add(q, dF) {
+    add(q, dF, ground = []) {
       buf.set(q, fill * nr);
       if (dF.length) buf.set(dF, fill * nr + q.length);
+      if (ground.length) buf.set(ground, fill * nr + q.length + dF.length);
       if (++fill === chunk) flush();
     },
     end() {
