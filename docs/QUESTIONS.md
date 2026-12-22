@@ -230,7 +230,7 @@ Une fiche de valeurs par code, et S calculée quand elle n'est pas saisie : fait
 - **EN 13480-3 §5.2** : règle reprise d'une documentation de logiciel, à
   confirmer sur le texte.
 - **RCC-M, annexe Z I** : S_y et S_u à chaud, E et α des deux matériaux
-  `Z2CN18-10-M3304` et `P265GH-M1143` (E et α indicatifs, S_y à chaud absente), et
+  `Z2CN18-10-RCCM` et `P265GH-RCCM` (E et α indicatifs, S_y à chaud absente), et
   la note (2) du tableau des aciers austénitiques, qui s'applique aux tubes.
 
 À décider : **anciennes valeurs indicatives de la bibliothèque**. Celles du P265GH
@@ -497,11 +497,11 @@ de calcul quand la méthode alternative est choisie.
 | S saisie toujours prioritaire ; S calculée seulement si toute la colonne est vide | Compléter les seules cellules vides (mélange de deux origines) |
 | Au changement de code, la fiche du nouveau code est créée **sans S** ; la reprise des valeurs d'une autre fiche est proposée par un bouton et signalée jusqu'à vérification | Garder les valeurs S du code quitté, avec un avertissement |
 | Sans S, les tubes concernés ne sont pas vérifiés et la conclusion est « Vérification incomplète » ; efforts et déplacements sont calculés | Refuser le calcul |
-| CODETI : colonne **f₂** par défaut (la plus basse), au choix dans l'onglet Code | f₁ par défaut |
+| CODETI : colonne **f₁** par défaut, f₂ au choix dans l'onglet Code (demande de l'utilisateur) | f₂ par défaut, plus basse de 6 % (R_p) ou 11 % (R_m) |
 | S n'est pas calculée au-delà de **370 °C** (425 °C pour les inox austénitiques et le nickel hors RCC-M), les règles reprises ne couvrant pas le fluage | Limite saisie par l'utilisateur, ou critères de fluage |
 | Une donnée manquante (famille, A, R_m, R_p…) arrête le calcul de S | Appliquer les seuls termes connus (non prudent) |
 | RCC-M : S_u(T) et S_y(T) demandées à chaque température | Les supposer égales aux valeurs à 20 °C (non prudent) |
-| Bibliothèque : matériaux `Z2CN18-10-M3304` et `P265GH-M1143` ajoutés à la suite ; le matériau par défaut des nouveaux tubes reste le premier, `Z2CN18-10` indicatif | Les placer en tête, ou à la place des valeurs indicatives |
+| Bibliothèque : matériaux `Z2CN18-10-RCCM` et `P265GH-RCCM` ajoutés à la suite ; le matériau par défaut des nouveaux tubes reste le premier, `Z2CN18-10` indicatif | Les placer en tête, ou à la place des valeurs indicatives |
 | EN 13480-3 : f_c plafonnée à R_m/3 quand S est calculée | Plafond laissé à la saisie, comme pour une S saisie |
 | Projets existants d'un autre code avec les valeurs S de la bibliothèque : mêmes résultats, avertissement ajouté | Les passer en « non vérifiés » |
 

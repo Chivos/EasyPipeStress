@@ -384,10 +384,10 @@ facteurs de flexibilité k des coudes, fournis par le code. Seuls changent les
 La colonne S des matériaux est la contrainte admissible de base **du code
 retenu** (S du RCC-M ou du B31.3, f de l'EN 13480-3 ou du CODETI). Les valeurs
 par défaut de la bibliothèque, établies pour le RCC-M, sont indicatives et à
-remplacer par celles du code, sauf deux matériaux : `Z2CN18-10-M3304` et
-`P265GH-M1143` portent les valeurs S de l'annexe Z I du RCC-M 2012 (tubes M 3304
+remplacer par celles du code, sauf deux matériaux : `Z2CN18-10-RCCM` et
+`P265GH-RCCM` portent les valeurs S de l'annexe Z I du RCC-M 2012 (tubes M 3304
 et M 1143), leurs R_e et R_m minimales et S_y à 20 °C. Leurs E et α restent
-indicatifs, et S_y à chaud n'est pas renseignée. Le P265GH-M1143 s'arrête à
+indicatifs, et S_y à chaud n'est pas renseignée. Le P265GH-RCCM s'arrête à
 300 °C, comme le tableau.
 
 **Une fiche par code.** Chaque matériau porte une fiche de valeurs (T, E, α, S,
@@ -406,7 +406,7 @@ E, α et les résistances, mais sans S.
 
 | Code | Règle, hors fluage |
 |---|---|
-| CODETI, tableau GA4.6.1-1 | f₁ = min(R_p0,2ᵗ/1,5 ; R_m/2,4), f₂ = min(R_p0,2ᵗ/1,6 ; R_m/2,7) ; inox austénitique à A > 30 % : R_p1,0ᵗ/1,5 et R_p1,0ᵗ/1,6 ; nickel : f₁ seulement |
+| CODETI, tableau GA4.6.1-1 | f₁ = min(R_p0,2ᵗ/1,5 ; R_m/2,4), f₂ = min(R_p0,2ᵗ/1,6 ; R_m/2,7) ; inox austénitique à A > 30 % : R_p1,0ᵗ/1,5 et R_p1,0ᵗ/1,6 ; nickel : f₁ seulement. f₁ par défaut, f₂ au choix (onglet Code) |
 | EN 13480-3 §5.2 | min(R_p0,2ᵗ/1,5 ; R_m/2,4) ; inox austénitique : R_p1,0ᵗ/1,5 si A ≥ 35 %, min(R_p1,0ᵗ/1,5 ; R_m/2,4) si 30 ≤ A < 35 % ; f_c plafonnée à R_m/3 |
 | ASME B31.3 §302.3.2(d) | min(R_m/3 ; R_mᵗ/3 ; 2/3·R_e ; 2/3·R_p0,2ᵗ), 0,9 au lieu du dernier 2/3 pour les inox austénitiques ; un matériau du tableau A-1 prend la valeur du tableau |
 | RCC-M, annexe Z III, Z III 310 | aciers ferritiques : min(R_m/3,5 ; S_u(T)/3,5 ; 2/3·R_e ; 2/3·S_y(T)) ; aciers austénitiques : 0,9·S_y(T) au lieu de 2/3·S_y(T) ; autres familles : S est à saisir |

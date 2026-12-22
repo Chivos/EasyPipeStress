@@ -122,6 +122,6 @@ Ce que disent GA4.6.1 et GA4.6.2 (texte lu) :
 
 | À relire | Ce qu'il doit confirmer |
 |---|---|
-| GA4.4 (catégories de construction), dont le tableau GA4.4-2 | Ce qui conduit à retenir f₁ ou f₂ (f₂ par défaut dans l'application) : GA4.6.1, lu, ne le dit pas ; le lien avec la catégorie de construction est une supposition |
+| GA4.4 (catégories de construction), dont le tableau GA4.4-2 | Ce qui conduit à retenir f₁ ou f₂ (f₁ par défaut dans l'application, f₂ au choix) : GA4.6.1, lu, ne le dit pas ; le lien avec la catégorie de construction est une supposition |
 | Tableau GA5.6.1-1 | Contrainte nominale des tuyauteries soumises à une réglementation |
 | Section C2 | Épaisseur minimale, pour l'ajouter comme pour les autres codes |

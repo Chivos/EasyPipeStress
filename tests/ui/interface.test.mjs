@@ -224,7 +224,7 @@ test('Interface : changement de code, S calculée, reprise d’une autre fiche, 
     await fill(card.locator('label', { hasText: 'Allongement' }).locator('input'), 45);
     const rows = await card.locator('tbody tr').count();
     for (let i = 0; i < rows; i++) await fill(cell(i, 5), 208 - 10 * i);
-    assert.equal(await cell(0, 3).getAttribute('placeholder'), fmt(208 / 1.6, 1));
+    assert.equal(await cell(0, 3).getAttribute('placeholder'), fmt(208 / 1.5, 1)); // f₁, par défaut
     assert.equal(await cell(0, 3).inputValue(), '');
     assert.match(await conclusion(), /taux maximal/);
     assert.doesNotMatch(await page.locator('.verdict').innerText(), /incomplète/);

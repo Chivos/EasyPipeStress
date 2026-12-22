@@ -35,8 +35,10 @@ test('S calculée : CODETI, tableau GA4.6.1-1, colonnes f₁ et f₂', () => {
   // nickel : f₁ seulement
   assert.deepEqual(S({ ...carbon, family: 'nickel' }, 'codeti', { nominal: 'f2' }), [null, null, null, null]);
   near(S({ ...carbon, family: 'nickel' }, 'codeti', { nominal: 'f1' })[3], 100);
-  // la plus prudente par défaut
-  assert.equal(codes.get('codeti').defaults.nominal, 'f2');
+  // f₁ par défaut, f₂ au choix dans l'onglet Code
+  assert.equal(codes.get('codeti').defaults.nominal, 'f1');
+  assert.deepEqual(S(carbon, 'codeti'), S(carbon, 'codeti', { nominal: 'f1' }));
+  assert.ok(codes.get('codeti').params.find((p) => p.key === 'nominal').options().includes('f2'));
 });
 
 test('S calculée : EN 13480-3 §5.2, selon la famille et l’allongement', () => {
@@ -82,13 +84,13 @@ test('S calculée : valeurs minimales spécifiées à l’ambiante, distinctes d
   assert.ok(S(late, 'codeti', { nominal: 'f2' }).every((v) => v > 0));
 });
 
-test('Bibliothèque : P265GH M 1143 et Z2CN18-10 M 3304, valeurs S du RCC-M conformes au Z III 310', () => {
+test('Bibliothèque : P265GH-RCCM (tube M 1143) et Z2CN18-10-RCCM (tube M 3304), valeurs S du RCC-M conformes au Z III 310', () => {
   const lib = (id) => DEFAULT_MATERIALS.find((x) => x.id === id);
   const at = (id, T) => materialAt(lib(id), T).S;
-  assert.deepEqual([20, 50, 100, 150, 200, 250, 300].map((T) => at('P265GH-M1143', T)), [117, 117, 117, 117, 117, 113, 99]);
-  assert.equal(lib('P265GH-M1143').table.at(-1).T, 300, 'le tableau s’arrête à 300 °C');
-  assert.deepEqual([20, 50, 100, 150, 200, 250, 300, 340, 350, 360, 370].map((T) => at('Z2CN18-10-M3304', T)), [117, 117, 117, 117, 109, 102, 97, 94, 94, 93, 92]);
-  for (const id of ['P265GH-M1143', 'Z2CN18-10-M3304']) {
+  assert.deepEqual([20, 50, 100, 150, 200, 250, 300].map((T) => at('P265GH-RCCM', T)), [117, 117, 117, 117, 117, 113, 99]);
+  assert.equal(lib('P265GH-RCCM').table.at(-1).T, 300, 'le tableau s’arrête à 300 °C');
+  assert.deepEqual([20, 50, 100, 150, 200, 250, 300, 340, 350, 360, 370].map((T) => at('Z2CN18-10-RCCM', T)), [117, 117, 117, 117, 109, 102, 97, 94, 94, 93, 92]);
+  for (const id of ['P265GH-RCCM', 'Z2CN18-10-RCCM']) {
     const mat = lib(id);
     assert.deepEqual(mat.origin.codes, ['rccm-c']);
     // à 20 °C, la règle redonne la valeur du tableau, arrondie au MPa
@@ -98,7 +100,7 @@ test('Bibliothèque : P265GH M 1143 et Z2CN18-10 M 3304, valeurs S du RCC-M conf
     assert.ok(S({ ...mat, table: mat.table.map((r) => ({ ...r, S: '' })) }, 'rccm-c').slice(1).every((v) => v === null));
   }
   // de 100 à 350 °C, 0,9·S_y indicative du Z2CN18-10 et 2/3·R_e redonnent le tableau à 1 MPa près
-  for (const r of lib('Z2CN18-10').table.slice(1)) near(Math.min((2 / 3) * 175, 0.9 * r.Sy), at('Z2CN18-10-M3304', r.T), 1 / 90);
+  for (const r of lib('Z2CN18-10').table.slice(1)) near(Math.min((2 / 3) * 175, 0.9 * r.Sy), at('Z2CN18-10-RCCM', r.T), 1 / 90);
 });
 
 test('S calculée : données manquantes, fluage et familles hors règle — jamais de valeur devinée', () => {
@@ -120,10 +122,10 @@ test('S calculée : données manquantes, fluage et familles hors règle — jama
   assert.match(why({ ...carbon, table: carbon.table.slice(1) }, 'codeti'), /R_m minimale à l’ambiante/);
   // fluage : 370 °C, 425 °C pour les inox austénitiques et le nickel
   const hot = (mat, T) => ({ ...mat, table: [...mat.table, row(T, 120, 340, 150)] });
-  assert.equal(S(hot(carbon, 370), 'codeti').at(-1), 75);
+  assert.equal(S(hot(carbon, 370), 'codeti').at(-1), 80); // 120/1,5
   assert.equal(S(hot(carbon, 371), 'codeti').at(-1), null);
   assert.match(why(hot(carbon, 371), 'codeti'), /au-delà de 370 °C \(fluage\)/);
-  assert.equal(S(hot(austenitic(45), 425), 'codeti').at(-1), 150 / 1.6);
+  assert.equal(S(hot(austenitic(45), 425), 'codeti').at(-1), 150 / 1.5);
   assert.equal(S(hot(austenitic(45), 426), 'codeti').at(-1), null);
 });
 
@@ -134,9 +136,9 @@ test('S saisie : reprise telle quelle, modèle rendu sans copie ; S calculée ja
   m.materials = [structuredClone(carbon)];
   const mat = withAllowables(m, codes.get('codeti')).materials[0];
   assert.equal(m.materials[0].table[0].S, '', 'le modèle du projet n’est pas modifié');
-  near(materialAt(mat, 100).S, 131.25);
-  near(materialAt(mat, 150).S, (131.25 + 112.5) / 2);
-  near(materialAt(mat, 5).S, 150);
+  near(materialAt(mat, 100).S, 140);
+  near(materialAt(mat, 150).S, (140 + 120) / 2);
+  near(materialAt(mat, 5).S, 160);
   assert.ok(Number.isNaN(materialAt(mat, 301).S), 'au-delà de la dernière température');
   // saisie : prolongée, comme avant
   const typed = { ...carbon, table: carbon.table.map((r) => ({ ...r, S: 100 })) };
@@ -281,7 +283,7 @@ test('Catalogue : résistances sans S, et une fiche par code pour un même repè
   const m = emptyModel();
   changeCode(m, 'codeti');
   const mat = addCatalogMaterial(m, e);
-  near(computedS(mat, codes.get('codeti'), m.code.params).rows[1].S, 120);
+  near(computedS(mat, codes.get('codeti'), m.code.params).rows[1].S, 128); // 192/1,5
   assert.deepEqual(Object.keys(mat.sheets), ['en13480-3']);
   // aller-retour par l'export
   const back = parseCatalog(catalogToCsv([e]), 'x.csv');

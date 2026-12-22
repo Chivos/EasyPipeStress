@@ -123,9 +123,9 @@ export const DEFAULT_MATERIALS = [
   // E et α n'en viennent pas : valeurs indicatives des nuances ci-dessus, interpolées à 50 et 340 °C
   // et prolongées linéairement de 350 à 370 °C.
   {
-    id: 'Z2CN18-10-M3304',
+    id: 'Z2CN18-10-RCCM',
     family: 'inox-austenitique',
-    name: t('Z2CN18-10 (X2CrNi18-9, ~304L), tube M 3304 – S du RCC-M 2012, E et α indicatifs'),
+    name: t('Z2CN18-10 (X2CrNi18-9, ~304L) – S du RCC-M 2012, E et α indicatifs'),
     density: 7900,
     nu: 0.3,
     Re: 175,
@@ -146,9 +146,9 @@ export const DEFAULT_MATERIALS = [
     ],
   },
   {
-    id: 'P265GH-M1143',
+    id: 'P265GH-RCCM',
     family: 'carbone',
-    name: t('P265GH (acier au carbone), tube M 1143 – S du RCC-M 2012, E et α indicatifs'),
+    name: t('P265GH (acier au carbone) – S du RCC-M 2012, E et α indicatifs'),
     density: 7850,
     nu: 0.3,
     Re: 265,

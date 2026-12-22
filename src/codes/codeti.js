@@ -59,7 +59,7 @@ export const DEFAULT_PARAMS = {
   kB: 1.2,
   kC: 1.5,
   kD: 1.8,
-  nominal: 'f2',
+  nominal: 'f1',
 };
 
 export const K_OPTIONS = [1, 1.15, 1.2, 1.3, 1.4, 1.5, 1.8];
@@ -157,14 +157,15 @@ const NOMINAL_LABELS = { f1: t('f₁ (R_p/1,5 et R_m/2,4)'), f2: t('f₂ (R_p/1,
 const allowable = {
   ref: t('CODETI 2006, tableau GA4.6.1-1'),
   compute({ family, A, params, Rm, Rp02, Rp1 }) {
-    const { y, m, austenitic, other } = NOMINAL[params.nominal] ?? NOMINAL.f2;
+    const nominal = NOMINAL[params.nominal] ? params.nominal : DEFAULT_PARAMS.nominal;
+    const { y, m, austenitic, other } = NOMINAL[nominal];
     if (family === 'inox-austenitique') {
       if (!Number.isFinite(A)) return lowest([['A', A], ['Rp1', Rp1]]);
       if (A <= 30) return { why: t('A ≤ 30 % : cas non prévu par le tableau GA4.6.1-1 pour un inox austénitique') };
       return { ...lowest([['Rp1', Rp1 / y]]), formula: t(austenitic) };
     }
     if (family === 'autre') return { why: t('famille « autre » : pas de règle, S est à saisir') };
-    if (family === 'nickel' && params.nominal !== 'f1') return { why: t('f₂ n’est pas définie pour les alliages de nickel : choisir f₁ dans l’onglet Code') };
+    if (family === 'nickel' && nominal !== 'f1') return { why: t('f₂ n’est pas définie pour les alliages de nickel : choisir f₁ dans l’onglet Code') };
     return { ...lowest([['Rp02', Rp02 / y], ['Rm', Rm / m]]), formula: t(other) };
   },
 };
