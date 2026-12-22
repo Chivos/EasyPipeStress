@@ -114,10 +114,14 @@ les choix faits sont au § 3 bis de la partie B.
      départ par la formule de Vanmarcke, modulation calée sur la durée de phase
      forte, contenu en fréquence évolutif, choix de l'itération sur trois
      critères, signaux différents par ancrage.
-7. **Base réduite et appui très raide** — évolution : le moment au point de
-   choc est surestimé de 10 % sur un appui vingt fois plus raide qu'un support
-   rigide (cas de Salmon, THEORIE § 8.7) ; une meilleure suite de vecteurs est
-   à chercher.
+7. **Efforts de haute fréquence propagés par un choc** — évolution : avec la
+   base réduite, les efforts normaux et tranchants secondaires gardent un écart
+   de 2 % et 1 % en moyenne (11 % au plus) avec un calcul à tous les modes
+   (THEORIE § 8.2). Les moments, qui gouvernent les vérifications, sont à 0,1 %
+   en moyenne et 1 % au plus.
+8. **Lignes à très nombreux contacts qui se soulèvent ensemble** — évolution :
+   sur un cas extrême (23 appuis décollant en même temps), un jeu demande deux
+   fois plus de temps qu'avant la révision de décembre 2026.
 
 ### 3 quater. Comparaisons à faire avec PIPESTRESS — à faire
 
@@ -397,6 +401,10 @@ linéaire ne sont pas modifiés.
 | Amortissement de l'ajustement | champ « spectres saisis donnés à un autre amortissement » : signaux ajustés à cette valeur, modes à l'amortissement du cas ; par défaut, spectre supposé donné à l'amortissement du cas | — |
 | Ajustement des signaux | itérations sur les amplitudes de Fourier, puis ondelettes dans le temps (Al Atik et Abrahamson) sur une bande admise de 1,04 à 1,2 fois la cible ; dérive corrigée en fin de génération | une seule valeur visée : plus serré, mais creusait la densité (ligne BM3) et a été abandonnée |
 | Spectre que les signaux ne peuvent pas suivre | avertissement dès la saisie, d'après les jeux préparés en fond (dépassement de plus de 30 % sur la bande utile), et de nouveau au calcul ; l'import de l'accélération de plancher est conseillé | critère a priori sur la forme du spectre (rapport pic / accélération à période nulle de Levy) : écarté, il se trompait sur les exemples |
+| Intégration dans le temps | partie linéaire exacte (Nigam et Jennings, analyse modale rapide de Wilson), sans amortissement numérique ; effort de contact appliqué à sa valeur moyenne sur le pas, ce qui conserve l'énergie (THEORIE § 8.3) | schéma HHT-α (α = −0,05), utilisé jusqu'en décembre 2026 : amortissait et ralentissait les modes élevés |
+| Pas de temps | vingtième de la période de coupure ; quarante pas par période de contact tant qu'un contact est hors de son état de départ | pas plus fins : écart de 0,1 % en moyenne sur le collecteur |
+| Vecteurs de la base réduite par contact | suite allongée jusqu'à six fois la fréquence de contact, 32 au plus | 97 % de la masse du nœud, 12 au plus (jusqu'en décembre 2026) : efforts de choc surestimés jusqu'à 49 % et efforts normaux secondaires sous-estimés jusqu'à 55 % sur le collecteur |
+| Bilan d'énergie des chocs | affiché avec les résultats, avertissement au-delà de 2 % (choix EasyPipeStress) | — |
 | Signaux importés | fichiers texte ou CSV, un ou plusieurs jeux, contrôlés comme les signaux générés ; export des signaux générés au même format | — |
 
 Temps de calcul : de quelques secondes à une minute sur les exemples, les jeux

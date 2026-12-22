@@ -21,7 +21,7 @@
 // son spectre est resserrée sur la cible. Les itérations s'arrêtent quand chaque rapport ajusté est
 // dans la tolérance, ou quand l'écart ne diminue plus ; le meilleur signal rencontré est gardé.
 
-import { exactStep, logFrequencies } from './signal.js';
+import { exactStep, logFrequencies, oscillatorPeaks } from './signal.js';
 
 /**
  * Réglages de l'ajustement par ondelettes (choix EasyPipeStress, d'après Al Atik et Abrahamson 2010) :
@@ -38,32 +38,6 @@ import { exactStep, logFrequencies } from './signal.js';
  *    fréquences par décade, les ondelettes voisines sont presque identiques et C est mal conditionnée).
  */
 export const WAVELET = { perDecade: 50, aim: 1.04, upper: 1.2, tolerance: 0.03, iterations: 20, width: 4, ridge: 0.02 };
-
-/**
- * Réponse maximale de chaque oscillateur : pseudo-accélération signée ω²u au maximum de |u|, et
- * instant de ce maximum (indice du pas). Même intégration exacte que responseSpectrum.
- */
-export function oscillatorPeaks(acc, dt, freqs, xiOf) {
-  const n = acc.length;
-  const value = new Float64Array(freqs.length);
-  const index = new Int32Array(freqs.length);
-  for (let j = 0; j < freqs.length; j++) {
-    const w = 2 * Math.PI * freqs[j];
-    const { A, B, C, D, A1, B1, C1, D1 } = exactStep(w, xiOf(freqs[j]), dt);
-    let u = 0, v = 0, umax = 0, at = 0, sign = 1;
-    for (let i = 0; i < n - 1; i++) {
-      const p0 = -acc[i], p1 = -acc[i + 1];
-      const un = A * u + B * v + C * p0 + D * p1;
-      v = A1 * u + B1 * v + C1 * p0 + D1 * p1;
-      u = un;
-      const a = u < 0 ? -u : u;
-      if (a > umax) (umax = a), (at = i + 1), (sign = u < 0 ? -1 : 1);
-    }
-    value[j] = sign * w * w * umax;
-    index[j] = at;
-  }
-  return { value, index };
-}
 
 /**
  * Retard de la réponse maximale de l'oscillateur (f, ξ) sur le centre de son ondelette : la réponse
@@ -115,24 +89,45 @@ function responseMatrix(waves, peaks, freqs, xiOf, steps, dt) {
   const C = Array.from({ length: N }, () => new Float64Array(N));
   for (let j = 0; j < N; j++) {
     const { s0, s1, shape } = waves[j];
-    for (let i = 0; i < N; i++) {
-      const ti = peaks.index[i];
-      if (ti <= s0) continue;
-      const w = 2 * Math.PI * freqs[i];
+    // l'ondelette s'arrête en s1, la réponse est lue en t_i : au-delà de s1, oscillations libres
+    const last = (i) => Math.min(peaks.index[i], s1) - s0;
+    const store = (i, u, v) => {
+      const w = 2 * Math.PI * freqs[i], ti = peaks.index[i];
+      if (ti > s1) {
+        const free = exactStep(w, xiOf(freqs[i]), (ti - s1) * dt);
+        u = free.A * u + free.B * v;
+      }
+      C[i][j] = w * w * u;
+    };
+    // oscillateurs concernés (maximum après le début de l'ondelette), menés deux par deux
+    const live = [];
+    for (let i = 0; i < N; i++) if (last(i) > 0) live.push(i);
+    for (let q = 0; q < live.length; q += 2) {
+      let i = live[q], l = live[Math.min(q + 1, live.length - 1)];
+      if (last(i) < last(l)) [i, l] = [l, i]; // i : celui qui va le plus loin
       const { A, B, C: Cc, D, A1, B1, C1, D1 } = steps[i];
-      const end = Math.min(ti, s1);
-      let u = 0, v = 0;
-      for (let k = s0; k < end; k++) {
-        const p0 = -shape[k - s0], p1 = -shape[k + 1 - s0];
+      const { A: E, B: F, C: G, D: H, A1: E1, B1: F1, C1: G1, D1: H1 } = steps[l];
+      const both = last(l), end = last(i);
+      let u = 0, v = 0, x = 0, y = 0, p0 = -shape[0];
+      for (let k = 1; k <= both; k++) {
+        const p1 = -shape[k];
         const un = A * u + B * v + Cc * p0 + D * p1;
         v = A1 * u + B1 * v + C1 * p0 + D1 * p1;
         u = un;
+        const xn = E * x + F * y + G * p0 + H * p1;
+        y = E1 * x + F1 * y + G1 * p0 + H1 * p1;
+        x = xn;
+        p0 = p1;
       }
-      if (ti > end) {
-        const fr = exactStep(w, xiOf(freqs[i]), (ti - end) * dt); // oscillations libres jusqu'à t_i
-        u = fr.A * u + fr.B * v;
+      for (let k = both + 1; k <= end; k++) {
+        const p1 = -shape[k];
+        const un = A * u + B * v + Cc * p0 + D * p1;
+        v = A1 * u + B1 * v + C1 * p0 + D1 * p1;
+        u = un;
+        p0 = p1;
       }
-      C[i][j] = w * w * u;
+      store(l, x, y);
+      store(i, u, v);
     }
   }
   return C;

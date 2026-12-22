@@ -103,8 +103,8 @@ combined spectrally:
 - each contact support keeps its real behaviour during the earthquake
   (lift-off, impacts on gaps, travel stops), starting from each static state;
 - reduced model: modes, static correction and Ritz vectors per contact;
-  HHT-α integration with adaptive sub-steps during contact changes; run in
-  background workers;
+  exact modal integration, with adaptive sub-steps and an energy balance check
+  during contact changes; run in background workers;
 - the earthquake can be replayed in slow motion on the 3D view, with contact
   states and forces.
 
@@ -142,7 +142,7 @@ Hovgaard problem (Code_Aster SSLL101 and SDLX02), NUREG/CR-1677 problems 1, 2,
 3, 5 and 7, NUREG/CR-6645 BM3 line, ASME B31.3 Appendix S example 2, thin elbow
 modes (SDLL14).
 
-`npm test` runs 239 automated tests:
+`npm test` runs 246 automated tests:
 
 - **Linear solver** against analytical solutions (cantilever, restrained
   thermal force, free expansion, natural frequencies, flat-spectrum
@@ -322,8 +322,8 @@ d'être cumulée spectralement :
   (décollement, chocs sur les jeux, fins de course), depuis chaque état
   statique ;
 - modèle réduit : modes, correction statique et vecteurs de Ritz par contact ;
-  intégration HHT-α avec sous-pas adaptatifs aux changements d'état des
-  contacts ; calcul en tâches de fond ;
+  intégration modale exacte, avec sous-pas adaptatifs et bilan d'énergie
+  pendant les changements d'état des contacts ; calcul en tâches de fond ;
 - le séisme peut être rejoué au ralenti sur la vue 3D, avec l'état et l'effort
   des contacts.
 
@@ -363,7 +363,7 @@ auto-bloquants) et cas de validation publiés : problème de Hovgaard
 BM3 du NUREG/CR-6645, exemple 2 de l'annexe S de l'ASME B31.3, modes d'un coude
 mince (SDLL14).
 
-`npm test` exécute 239 tests automatiques :
+`npm test` exécute 246 tests automatiques :
 
 - **Solveur linéaire** : solutions analytiques (console, effort thermique
   bridé, dilatation libre, fréquences propres, oscillateur sous spectre plat,

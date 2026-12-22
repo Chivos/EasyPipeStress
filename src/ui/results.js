@@ -662,7 +662,7 @@ export function timeHistorySummary(r, c) {
     t('. C’est la variation maximale autour de l’état de départ, sans signe : elle se cumule au poids comme une réponse spectrale. Sans frottement.');
   const base =
     t('Base de calcul : {modes} mode(s) sous {cutoff} Hz de la tuyauterie dans son état de départ (contacts dans leur état statique) et {corr} vecteur(s) de correction (réponse statique des modes non retenus, réponse locale aux chocs) ; amortissement modal du cas ; pas de temps {dt} ms', { modes: i.modesUsed, cutoff: fmt(i.cutoff, 0), corr: i.corrections, dt: fmt(1000 * i.dt, 2) }) +
-    (i.substeps > 1 ? t(', {n} fois plus fin pendant les changements d’état des contacts ({k} intervalle(s) repris).', { n: i.substeps, k: i.refined }) : '.') +
+    (i.substeps > 1 ? t(', {n} fois plus fin tant qu’un contact est hors de son état de départ ({k} intervalle(s) repris) ; énergie créée ou perdue par l’intégration des chocs : {e} % du maximum de la réponse.', { n: i.substeps, k: i.refined, e: fmt(100 * i.energy, 2) }) : '.') +
     (i.contacts.some((s) => s.rigid) ? ` ${t('Support à contact rigide (sans raideur saisie) : raideur de contact de {k} N/mm sous séisme.', { k: fmt(Math.max(...i.contacts.filter((s) => s.rigid).map((s) => s.stiffness)), 0) })}` : '');
   // rapport maximal : sa fréquence est donnée quand il dépasse la valeur visée
   const hz = (f) => `${fmt(f, f < 10 ? 1 : 0)} Hz`;

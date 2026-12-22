@@ -76,28 +76,54 @@ export function exactStep(omega, xi, dt) {
 }
 
 /**
+ * Réponse maximale de chaque oscillateur sous un accélérogramme : pseudo-accélération signée ω²·u au
+ * maximum de |u|, et instant de ce maximum (indice du pas). Intégration exacte (exactStep).
+ * Les oscillateurs sont menés deux par deux dans la même boucle : mêmes opérations, donc mêmes
+ * résultats au bit près, en deux fois moins de temps (le processeur les calcule de front).
+ * @param xi amortissement réduit : nombre, ou fonction de la fréquence
+ */
+export function oscillatorPeaks(acc, dt, freqs, xi) {
+  const n = acc.length, count = freqs.length;
+  const value = new Float64Array(count), index = new Int32Array(count);
+  const step = (j) => exactStep(2 * Math.PI * freqs[j], typeof xi === 'function' ? xi(freqs[j]) : xi, dt);
+  const store = (j, u, at) => {
+    const w = 2 * Math.PI * freqs[j];
+    value[j] = w * w * u;
+    index[j] = at;
+  };
+  for (let j = 0; j < count; j += 2) {
+    const l = Math.min(j + 1, count - 1); // nombre impair : le dernier est mené deux fois
+    const { A, B, C, D, A1, B1, C1, D1 } = step(j);
+    const { A: E, B: F, C: G, D: H, A1: E1, B1: F1, C1: G1, D1: H1 } = step(l);
+    let u = 0, v = 0, top = 0, uTop = 0, at = 0;
+    let x = 0, y = 0, max = 0, xMax = 0, when = 0;
+    let p0 = -acc[0];
+    for (let i = 1; i < n; i++) {
+      const p1 = -acc[i];
+      const un = A * u + B * v + C * p0 + D * p1;
+      v = A1 * u + B1 * v + C1 * p0 + D1 * p1;
+      u = un;
+      const xn = E * x + F * y + G * p0 + H * p1;
+      y = E1 * x + F1 * y + G1 * p0 + H1 * p1;
+      x = xn;
+      const a = Math.abs(u), b = Math.abs(x);
+      if (a > top) (top = a), (uTop = u), (at = i);
+      if (b > max) (max = b), (xMax = x), (when = i);
+      p0 = p1;
+    }
+    store(j, uTop, at);
+    store(l, xMax, when);
+  }
+  return { value, index };
+}
+
+/**
  * Spectre de réponse d'un accélérogramme : pseudo-accélération ω²·max|u| de l'oscillateur
  * d'amortissement réduit ξ (nombre, ou fonction de la fréquence), pour chaque fréquence (Hz).
  * Même unité que l'accélérogramme.
  */
 export function responseSpectrum(acc, dt, freqs, xi = 0.05) {
-  const out = new Float64Array(freqs.length);
-  const n = acc.length;
-  for (let j = 0; j < freqs.length; j++) {
-    const w = 2 * Math.PI * freqs[j];
-    const { A, B, C, D, A1, B1, C1, D1 } = exactStep(w, typeof xi === 'function' ? xi(freqs[j]) : xi, dt);
-    let u = 0, v = 0, umax = 0;
-    for (let i = 0; i < n - 1; i++) {
-      const p0 = -acc[i], p1 = -acc[i + 1];
-      const un = A * u + B * v + C * p0 + D * p1;
-      v = A1 * u + B1 * v + C1 * p0 + D1 * p1;
-      u = un;
-      const a = u < 0 ? -u : u;
-      if (a > umax) umax = a;
-    }
-    out[j] = w * w * umax;
-  }
-  return out;
+  return oscillatorPeaks(acc, dt, freqs, xi).value.map(Math.abs);
 }
 
 /** Fréquences réparties en progression géométrique, `perDecade` par décade, bornes comprises. */

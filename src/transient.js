@@ -35,6 +35,7 @@
 import { FeSystem } from './fem/system.js';
 import { buildContacts, branch, contactForce, contactStatus, zoneOf } from './fem/contact.js';
 import { reducedBasis, integrate } from './fem/transient.js';
+import { extremesSearch } from './fem/extremes.js';
 import { accelerogramSets, usefulBandStart, rigidRangeStart } from './fem/accelerogram.js';
 import { correlation } from './fem/signal.js';
 import { recordCheck, groundMotion, averageCheck, SRP } from './fem/motion-checks.js';
@@ -56,14 +57,16 @@ export const TRANSIENT = {
   meanFrom: 7, // à partir de ce nombre de jeux : moyenne des maxima
   duration: 20, // durée d'un accélérogramme (s), dont la moitié de phase forte
   tail: 3, // accélérogrammes importés : secondes de sol immobile ajoutées après le plus long signal
-  stepsPerPeriod: 10, // pas de temps = période de coupure / 10
-  contactSteps: 20, // pas fin pendant les chocs = période de contact / 20…
+  signalSteps: 10, // pas des accélérogrammes = période de coupure / 10
+  stepsPerPeriod: 20, // pas de temps = période de coupure / 20 : un pic lu entre deux pas est manqué de 1,2 % au plus
+  contactSteps: 40, // pas fin pendant les chocs = période de contact / 40…
   maxSubsteps: 256, // … sans dépasser ce nombre de pas fins par pas courant
-  completeness: 0.97, // part de la masse du nœud de contact que la base doit restituer…
-  maxContactVectors: 12, // … avec au plus ce nombre de vecteurs de Ritz par contact
+  energyDefect: 0.02, // énergie créée ou perdue par l'intégration des chocs (part du maximum de la réponse) au-delà de laquelle elle est signalée
+  shockBand: 6, // la base représente les fréquences jusqu'à ce multiple de la fréquence de contact (choc)…
+  maxContactVectors: 32, // … avec au plus ce nombre de vecteurs de Ritz par contact
   contactStiffness: 1.75e6, // raideur de contact d'un support rigide sous séisme (N/mm) : 10⁷ lb/in
   frameStep: 0.002, // enregistrement du mouvement : pas des images hors chocs (s)
-  softFrames: 60000, // … et nombre d'images au-delà duquel les chocs ne sont plus détaillés
+  frameValues: 5e6, // … et taille (nombres enregistrés, 4 octets chacun) au-delà de laquelle les chocs ne sont plus détaillés
 };
 
 /** Nombre de jeux d'accélérogrammes demandé par le projet. */
@@ -156,39 +159,6 @@ export function compressResponses(rows, L) {
 }
 
 /**
- * Minimum et maximum, sur tous les pas, de Σᵢ hᵢ(t)·Rᵢ pour chaque grandeur suivie.
- * @param hist    historique (steps × nr) des coordonnées et des variations d'effort des contacts
- * @param data    matrice des réponses unitaires (nr × unique)
- * @param lo, hi  extrêmes, mis à jour en place ; partant de zéro, ils comptent l'état de départ (variation nulle)
- */
-export function responseExtremes(hist, steps, nr, data, unique, lo, hi) {
-  const tmp = new Float64Array(unique);
-  for (let t = 0; t < steps; t++) {
-    const o = t * nr;
-    let i = 0;
-    tmp.fill(0);
-    // quatre lignes à la fois : même somme, deux fois moins d'accès mémoire
-    for (; i + 4 <= nr; i += 4) {
-      const q0 = hist[o + i], q1 = hist[o + i + 1], q2 = hist[o + i + 2], q3 = hist[o + i + 3];
-      if (q0 === 0 && q1 === 0 && q2 === 0 && q3 === 0) continue;
-      const a0 = i * unique, a1 = a0 + unique, a2 = a1 + unique, a3 = a2 + unique;
-      for (let k = 0; k < unique; k++) tmp[k] += q0 * data[a0 + k] + q1 * data[a1 + k] + q2 * data[a2 + k] + q3 * data[a3 + k];
-    }
-    for (; i < nr; i++) {
-      const qi = hist[o + i];
-      if (qi === 0) continue;
-      const a = i * unique;
-      for (let k = 0; k < unique; k++) tmp[k] += qi * data[a + k];
-    }
-    for (let k = 0; k < unique; k++) {
-      const v = tmp[k];
-      if (v < lo[k]) lo[k] = v;
-      else if (v > hi[k]) hi[k] = v;
-    }
-  }
-}
-
-/**
  * Densité spectrale des signaux d'une direction, tous jeux : moyenne des profils (critère) et pire signal.
  * @returns {{ psdMean, psdMeanAt, psdMin, psdAt, psdSets }} rapports à la densité cible ; null si non contrôlée
  */
@@ -266,7 +236,7 @@ export function signalPlan(lc, { vertical = 'Z', settings = {}, count = null } =
   // durée du calcul : celle des signaux générés, ou du plus long signal importé suivi de quelques
   // secondes de sol immobile (oscillations libres)
   const duration = records ? Math.max(...records.map(recordLength)) + TRANSIENT.tail : TRANSIENT.duration;
-  const dtGen = duration / Math.ceil(duration * TRANSIENT.stepsPerPeriod * fMax);
+  const dtGen = duration / Math.ceil(duration * TRANSIENT.signalSteps * fMax);
   const damping = { dampingLaw: lc.dampingLaw, damping: lc.damping, dampLow: lc.dampLow, dampHigh: lc.dampHigh, fLow: lc.fLow, fHigh: lc.fHigh };
   // amortissement auquel les spectres sont donnés, s'il diffère de celui de la tuyauterie (SRP 3.7.1 :
   // signaux ajustés au spectre à 5 %, structure calculée avec son propre amortissement)
@@ -343,6 +313,9 @@ function recordSet(plan, s, targets, xi, psd) {
   return set;
 }
 
+/** Clé d'un calcul temporel dans un modèle : cas sismique et coefficient du niveau. */
+const historyKey = (lc, factor) => `${lc.id}|${factor}`;
+
 /**
  * Modèle réduit d'un cas sismique temporel, en cinq étapes :
  *  1. accélérogrammes (signalPlan) : ne dépendent que du cas sismique ;
@@ -356,7 +329,8 @@ function recordSet(plan, s, targets, xi, psd) {
  * @param lc        cas de charge sismique (spectres, coupure, amortissement)
  * @param nonlinear résultat de runNonlinearStatics : contacts et états statiques de départ
  * @param factor    coefficient du niveau de critère, appliqué aux accélérogrammes
- * @param options   réglages d'essai : { count, stepsPerPeriod (pas d'intégration plus fin), substeps, alpha, depth, basisCutoff, basisModes }
+ * @param options   réglages d'essai : { count, stepsPerPeriod (pas d'intégration), substeps, depth
+ *   (vecteurs par contact), reach (remplace TRANSIENT.shockBand), basisCutoff, basisModes }
  * @param record    vrai : le mouvement du premier jeu est enregistré, pour être rejoué (`history`)
  * @returns {{ key, count, shared, finish }} shared : données d'un jeu pour runSet ;
  *          finish(résultats des jeux, ou null si le calcul est en attente) → réponse du cas
@@ -391,9 +365,9 @@ export function prepareTimeHistory(ctx, lc, { nonlinear = null, factor = 1, opti
   const L = bases[bases.length - 1].L;
   // 5. pas de temps, puis données d'un jeu
   const time = timeSteps(plan, options, bases, sup.contacts);
-  const shared = sharedData({ plan, time, bases, groups, laws: sup.laws, factor, alpha: options.alpha, record, L });
+  const shared = sharedData({ plan, time, bases, groups, laws: sup.laws, factor, record, L });
   const finish = (results) => finishTimeHistory({ results, plan, sup, groups, bases, time, sysRef, L, nonlinear, factor, cutoff });
-  return { key: `${lc.id}|${factor}`, count: plan.count, shared, finish };
+  return { key: historyKey(lc, factor), count: plan.count, shared, finish };
 }
 
 /**
@@ -488,27 +462,34 @@ function reduceConfiguration({ mesh, dynMesh, shear, dirs, lc, cutoff, maxModes,
     for (let a = 0; a < 3; a++) b[c.node * 6 + a] = c.dir[a];
     loads.push(b);
   }
-  // suite de Ritz de chaque contact, allongée tant que la période de contact reste sous la coupure,
-  // que la masse du nœud n'est pas restituée et que le nombre maximal de vecteurs n'est pas atteint
+  // suite de Ritz de chaque contact plus raide que la coupure : allongée jusqu'à ce que ses vecteurs
+  // couvrent `shockBand` fois la fréquence de contact, ou jusqu'au nombre maximal de vecteurs ;
+  // s2 : inverse de la masse que chaque contact met en jeu dans la base
   const nodeMass = contacts.map((c) => c.dir.reduce((sum, x, a) => sum + x * x * mass[c.node * 6 + a], 0));
-  const depths = contacts.map(() => options.depth ?? 1);
-  let basis, psi, periods, completeness;
-  for (;;) {
-    basis = reducedBasis(sysB, used, loads, (k) => (k < dirs.length ? 1 : depths[k - dirs.length]));
-    psi = contacts.map((c) => Float64Array.from(basis.vectors, (v) => along(c, v)));
-    // période de contact : raideur du contact sur la masse qu'il met en jeu dans la base
-    const s2 = psi.map((p) => p.reduce((sum, x) => sum + x * x, 0));
-    periods = laws.map((c, k) => (Math.max(...c.k) > 0 && s2[k] > 0 ? (2 * Math.PI) / Math.sqrt(Math.max(...c.k) * s2[k]) : Infinity));
-    completeness = contacts.map((c, k) => (nodeMass[k] > 0 ? nodeMass[k] * s2[k] : 1));
-    if (options.depth) break;
-    let grown = false;
-    contacts.forEach((c, k) => {
-      if (depths[k] >= TRANSIENT.maxContactVectors || completeness[k] >= TRANSIENT.completeness || 1 / periods[k] <= basisCutoff) return;
+  const stiffest = laws.map((c) => Math.max(...c.k));
+  const s2 = contacts.map((c) => used.reduce((sum, md) => sum + along(c, md.phi) ** 2, 0));
+  const period = (k) => (stiffest[k] > 0 && s2[k] > 0 ? (2 * Math.PI) / Math.sqrt(stiffest[k] * s2[k]) : Infinity);
+  const restored = (k) => (nodeMass[k] > 0 ? nodeMass[k] * s2[k] : 1);
+  const depths = contacts.map(() => 0);
+  const reach = contacts.map(() => 0); // plus haute fréquence représentée par la suite de chaque contact
+  const basis = reducedBasis(sysB, used, loads, {
+    added(w, load, pulsation) {
+      contacts.forEach((c, k) => (s2[k] += along(c, w) ** 2));
+      const k = load - dirs.length;
+      if (k < 0) return;
+      reach[k] = Math.max(reach[k], pulsation / (2 * Math.PI));
       depths[k]++;
-      grown = true;
-    });
-    if (!grown) break;
-  }
+    },
+    more(load, depth) {
+      const k = load - dirs.length;
+      if (k < 0) return false;
+      if (options.depth) return depth < options.depth;
+      return depth < TRANSIENT.maxContactVectors && 1 / period(k) > basisCutoff && reach[k] < (options.reach ?? TRANSIENT.shockBand) / period(k);
+    },
+  });
+  const psi = contacts.map((c) => Float64Array.from(basis.vectors, (v) => along(c, v)));
+  const periods = contacts.map((c, k) => period(k));
+  const completeness = contacts.map((c, k) => restored(k));
   const m = basis.vectors.length;
   const xi = Float64Array.from(basis.omega, (w) => dampingOf(lc, w / (2 * Math.PI)));
   // facteurs de participation de chaque vecteur, par direction excitée
@@ -537,13 +518,13 @@ function reduceConfiguration({ mesh, dynMesh, shear, dirs, lc, cutoff, maxModes,
 }
 
 /**
- * Pas de temps : celui des accélérogrammes (un dixième de la période de coupure), ou plus fin
- * (options.stepsPerPeriod, étude de convergence) ; pas fin des chocs : vingt pas par période de
- * contact, dans la limite de TRANSIENT.maxSubsteps.
+ * Pas de temps : un vingtième de la période de coupure (options.stepsPerPeriod : étude de
+ * convergence), sous-multiple du pas des accélérogrammes, que l'intégration lit ainsi exactement ;
+ * pas fin des chocs : quarante pas par période de contact, dans la limite de TRANSIENT.maxSubsteps.
  * @returns {{ steps, dt, periods, wanted, substeps }} wanted : pas fins nécessaires (> substeps : chocs mal résolus)
  */
 function timeSteps(plan, options, bases, contacts) {
-  const steps = Math.round(plan.duration / plan.dtGen) * Math.max(1, Math.round((options.stepsPerPeriod ?? TRANSIENT.stepsPerPeriod) / TRANSIENT.stepsPerPeriod));
+  const steps = Math.round(plan.duration / plan.dtGen) * Math.max(1, Math.round((options.stepsPerPeriod ?? TRANSIENT.stepsPerPeriod) / TRANSIENT.signalSteps));
   const dt = plan.duration / steps;
   const periods = contacts.map((c, k) => Math.min(...bases.map((b) => b.periods[k])));
   const wanted = Math.max(1, ...periods.map((T) => Math.ceil((TRANSIENT.contactSteps * dt) / T)));
@@ -556,7 +537,7 @@ function timeSteps(plan, options, bases, contacts) {
  * tâche de fond. Elles portent le plan des accélérogrammes (pour les générer ou les lire) et, par
  * configuration de départ, le modèle réduit et les états qui en partent.
  */
-function sharedData({ plan, time, bases, groups, laws, factor, alpha, record, L }) {
+function sharedData({ plan, time, bases, groups, laws, factor, record, L }) {
   const { dt, steps, substeps } = time;
   return {
     spectra: plan.spectra,
@@ -577,7 +558,6 @@ function sharedData({ plan, time, bases, groups, laws, factor, alpha, record, L 
     steps,
     scale: factor * G_STD,
     substeps,
-    alpha,
     responses: L,
     // enregistrement du mouvement du premier jeu : une image toutes les 2 ms environ, plus serrées pendant les chocs
     record,
@@ -773,6 +753,8 @@ function timeHistoryInfo({ pending, list, plan, sup, groups, bases, time, direct
     fineSteps: sum((r) => r.fineSteps),
     records: sum((r) => r.records),
     unconverged: sum((r) => r.unconverged),
+    // énergie créée ou perdue par le calcul des chocs, rapportée à la plus grande énergie de la réponse (pire jeu)
+    energy: Math.max(0, ...list.map((r) => r.energy)),
     iterations: sum((r) => r.iterations),
     // temps de calcul cumulé des jeux (ms) ; menés de front, l'attente réelle est moindre
     timing: { signals: sum((r) => r.ms?.signals ?? 0), integration: sum((r) => r.ms?.integration ?? 0) },
@@ -782,8 +764,8 @@ function timeHistoryInfo({ pending, list, plan, sup, groups, bases, time, direct
 
 /**
  * Enregistreur d'images du mouvement : par image, l'instant, les m coordonnées de la base et
- * l'effort total des nc contacts (simple précision). Au-delà de `softFrames` images, seules les
- * images espacées d'au moins `gap` secondes sont gardées (les chocs ne sont plus détaillés).
+ * l'effort total des nc contacts (simple précision). Au-delà de `TRANSIENT.frameValues` nombres,
+ * seules les images espacées d'au moins `gap` secondes sont gardées (les chocs ne sont plus détaillés).
  */
 function frameRecorder(m, nc, gap) {
   const stride = 1 + m + nc;
@@ -792,7 +774,7 @@ function frameRecorder(m, nc, gap) {
   let cur = null, fill = BLOCK, frames = 0, last = -Infinity;
   return {
     add(q, total, t) {
-      if (frames >= TRANSIENT.softFrames && (t - last < gap || frames >= 2 * TRANSIENT.softFrames)) return;
+      if (frames * stride >= TRANSIENT.frameValues && t - last < gap) return;
       if (fill === BLOCK) {
         cur = new Float32Array(BLOCK * stride);
         blocks.push(cur);
@@ -822,7 +804,7 @@ function frameRecorder(m, nc, gap) {
  * @param s      numéro du jeu (0, 1, 2…)
  */
 export function runSet(shared, s) {
-  const { spectra, dt, steps, scale, substeps, alpha, responses, bases } = shared;
+  const { spectra, dt, steps, scale, substeps, responses, bases } = shared;
   const recording = shared.record && s === 0;
   const clock = () => globalThis.performance?.now() ?? Date.now();
   const t0 = clock();
@@ -832,22 +814,15 @@ export function runSet(shared, s) {
   const nc = bases[0].contacts.length;
   // worst : plus grande variation en valeur absolue, tous états de départ confondus ;
   // extremes : variations minimale et maximale (signées) depuis chaque état de départ
-  const out = { worst: new Float64Array(responses), extremes: [], changes: new Array(nc).fill(0), maxForce: new Array(nc).fill(0), unconverged: 0, iterations: 0, fineSteps: 0, refined: 0, records: 0 };
-  const CHUNK = 1024;
+  const out = { worst: new Float64Array(responses), extremes: [], changes: new Array(nc).fill(0), maxForce: new Array(nc).fill(0), unconverged: 0, iterations: 0, fineSteps: 0, refined: 0, records: 0, energy: 0 };
   if (recording) out.history = [];
   bases.forEach((base, j) => {
     const { omega, xi, gamma, contacts, data, unique, map, sign } = base;
     const m = omega.length, nr = m + nc;
-    const buf = new Float64Array(CHUNK * nr);
+    const search = extremesSearch(data, nr, unique);
     base.starts.forEach((d0, i) => {
       const film = recording ? frameRecorder(m, nc, 0.9 * shared.frameStride * dt) : null;
-      const lo = new Float64Array(unique), hi = new Float64Array(unique);
-      let fill = 0;
-      const flush = () => {
-        if (fill) responseExtremes(buf, fill, nr, data, unique, lo, hi);
-        out.records += fill;
-        fill = 0;
-      };
+      search.start();
       const run = integrate({
         omega,
         xi,
@@ -857,21 +832,17 @@ export function runSet(shared, s) {
         dt,
         steps,
         substeps,
-        alpha,
-        onStep(q, dP) {
-          const o = fill * nr;
-          buf.set(q, o);
-          if (nc) buf.set(dP, o + m);
-          if (++fill === CHUNK) flush();
-        },
+        onStep: search.add,
         onFrame: film?.add,
         frameStride: shared.frameStride,
       });
-      flush();
+      const { lo, hi, records } = search.end();
+      out.records += records;
       if (film) out.history.push({ base: j, start: i, ...film.close() });
       run.changes.forEach((v, c) => (out.changes[c] += v));
       run.maxForce.forEach((v, c) => (out.maxForce[c] = Math.max(out.maxForce[c], v)));
       for (const key of ['unconverged', 'iterations', 'fineSteps', 'refined']) out[key] += run[key];
+      if (run.energy.peak > 0) out.energy = Math.max(out.energy, run.energy.defect / run.energy.peak);
       // retour à toutes les grandeurs : une grandeur opposée à la colonne suivie échange minimum et maximum
       const ext = { base: j, start: i, lo: new Float64Array(responses), hi: new Float64Array(responses) };
       for (let k = 0; k < responses; k++) {
@@ -904,15 +875,20 @@ export function runSet(shared, s) {
 /**
  * Réponse sismique temporelle d'un cas de séisme (paramètres : voir prepareTimeHistory).
  * @param collector  { pending: [], results: Map, record } : calcul en deux temps de l'application.
- *                   Les jeux déjà calculés (results, par clé) sont dépouillés ; sinon le cas est
- *                   inscrit dans pending et une réponse nulle, marquée `info.pending`, est rendue.
+ *                   Les jeux déjà calculés (results, par clé) sont dépouillés, avec le modèle réduit
+ *                   du premier passage (jobs) ; sinon le cas est inscrit dans pending et une réponse
+ *                   nulle, marquée `info.pending`, est rendue. Un collecteur ne sert qu'à un modèle.
  * @param record     vrai : mouvement du premier jeu enregistré (`history` de la réponse)
  */
 export function runTimeHistory(ctx, lc, { nonlinear = null, factor = 1, options = {}, collector = null, record = collector?.record ?? false } = {}) {
+  const jobs = collector ? (collector.jobs ??= new Map()) : null;
+  const key = historyKey(lc, factor);
+  const done = collector?.results.get(key);
+  if (done && jobs.has(key)) return jobs.get(key).finish(done);
   const job = prepareTimeHistory(ctx, lc, { nonlinear, factor, options, record });
   if (collector) {
-    const done = collector.results.get(job.key);
     if (done) return job.finish(done);
+    jobs.set(key, job);
     collector.pending.push({ key: job.key, count: job.count, shared: job.shared });
     return job.finish(null);
   }

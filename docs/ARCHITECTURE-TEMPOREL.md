@@ -26,17 +26,19 @@ au temporel ne sont affichés et lus qu'avec ce solveur.
 | `src/fem/motion-checks.js` | Contrôles d'un signal ou d'un jeu, générés ou importés : critères `MATCH` et `SRP`, prolongement jusqu'à 50 Hz (`extendCheck`), caractéristiques (`groundMotion`), signal importé (`recordCheck`), spectre moyen des jeux (`averageCheck`) |
 | `src/fem/psd.js` | Densité spectrale : densité cible d'un spectre (`targetPsd`), densité d'un signal et contrôle (`psdProfile`, `psdCheck`), réglages `PSD` |
 | `src/fem/signal.js` | Outils de base, sans dépendance : tirage pseudo-aléatoire, FFT, intégration exacte de l'oscillateur, spectre de réponse, correction de ligne de base, corrélation |
-| `src/fem/transient.js` | Base réduite (modes, vecteurs de correction, vecteurs de Ritz des contacts) et intégration pas à pas avec chocs |
+| `src/fem/transient.js` | Base réduite (`reducedBasis` : modes, vecteurs de correction, vecteurs de Ritz des contacts) et intégration (`integrate` : partie linéaire exacte, état des contacts, bilan d'énergie) |
+| `src/fem/extremes.js` | Recherche des extrêmes des grandeurs suivies (`extremesSearch`), en écartant sans calcul celles qui ne peuvent pas changer ; réglages `SEARCH`, sans effet sur les résultats |
 | `src/fem/contact.js` | Lois des contacts (zones, branches, effort) : communes au solveur non linéaire |
 | `src/core/records.js` | Lecture et écriture des fichiers d'accélérogrammes (import, export CSV) |
 | `src/transient-worker.js` | Tâche de fond : calcule un jeu, ou génère et garde en mémoire les signaux d'un jeu |
 | `src/ui/pool.js` | Répartition des jeux sur les tâches de fond (une par cœur, 8 au plus) ; préparation en fond ; export |
 | `src/analysis.js` | `timeHistoryRuns` : un calcul par coefficient de niveau (avec contacts), ou un seul mis à l'échelle (sans contact) |
 | `src/main.js` | Calcul en deux passes, préparation dès la saisie du séisme, export des signaux |
-| `src/diagnostics.js` | Avertissements propres au temporel (contrôles des signaux, contacts, résolution des chocs) |
+| `src/diagnostics.js` | Avertissements propres au temporel (contrôles des signaux, contacts, résolution des chocs, bilan d'énergie) |
 | `src/ui/results.js`, `src/ui/report.js` | Carte du calcul temporel et note de calcul |
 | `src/ui/panels.js` | Champs du cas sismique, tableau des accélérogrammes importés |
-| `tests/transient.test.mjs`, `tests/records.test.mjs`, `tests/wavelet.test.mjs` | Tests du solveur, des signaux et des ondelettes |
+| `tests/transient.test.mjs`, `tests/integration.test.mjs`, `tests/records.test.mjs`, `tests/wavelet.test.mjs` | Tests du solveur, du schéma d'intégration, des signaux et des ondelettes |
+| `tests/aster.test.mjs`, `tests/contact-references.test.mjs` | Comparaisons du solveur à des cas publiés |
 
 Dépendances entre les modules des signaux, sans cycle : `signal.js` ←
 `psd.js` ← `motion-checks.js` ← `accelerogram.js` ; `wavelet.js` ne dépend que
@@ -79,7 +81,9 @@ clic « Calculer »         ▼
    signés, contrôles des signaux et caractéristiques.
 5. **Passe 2** : `runAnalysis` est relancé ; `runTimeHistory` trouve les
    sorties des jeux dans `collector.results` (clé `id du cas|coefficient`) et
-   `finish` les dépouille.
+   `finish` les dépouille. Le modèle réduit construit en passe 1 est repris
+   (`collector.jobs`) : le poids et la dilatation y sont recalculés à
+   l'identique.
 6. **Sans tâches de fond** (navigateur ancien, page ouverte hors serveur) : un
    seul `runAnalysis(model, { record: true })`, les jeux s'enchaînent sur la
    page. Les tests suivent ce chemin.
@@ -95,6 +99,16 @@ clic « Calculer »         ▼
 | 5. Pas de temps | `timeSteps` | pas d'intégration, pas fins des chocs |
 | 6. Données d'un jeu | `sharedData` | `shared`, envoyé aux tâches de fond |
 | Dépouillement | `finishTimeHistory` → `directionSummary`, `signedExtremes`, `recordedHistory`, `timeHistoryInfo` | réponse du cas et `info` |
+
+## Étapes d'un intervalle de `integrate`
+
+| Étape | Fonction |
+|---|---|
+| 1. Coefficients | `unitResponses`, `stepScheme` : réponse exacte de chaque coordonnée sur le pas ; un jeu pour le pas de base, un pour le pas fin |
+| 2. Pas de base | `advance` : tous les contacts dans leur état de départ et au repos depuis `SETTLE` intervalles ; le résultat est exact |
+| 3. Contrôle | si un contact quitte son état de départ, l'intervalle est repris depuis son début, en pas fins |
+| 4. Pas fin | `contactSolver` : zones supposées, petit système en efforts de contact, zones contrôlées et corrigées (toutes ensemble, puis une à la fois) ; systèmes factorisés gardés par combinaison de zones |
+| 5. Bilan | travail des contacts comparé à l'énergie de leurs ressorts (`energy.defect`, `energy.peak`) |
 
 ## Étapes d'un tirage (`drawAccelerogram`)
 
@@ -146,11 +160,15 @@ réutilisés.
   (nombres, tableaux, tableaux typés) : elles passent entre la page et les
   tâches de fond.
 - Tant qu'aucun contact ne change d'état, le calcul est exactement linéaire
-  (§ 8.2 de la théorie).
+  (§ 8.2 de la théorie), et son résultat ne dépend pas du pas de temps.
+- Les vecteurs de la base réduite sont orthonormés par rapport à la masse, modes
+  compris : sans cela, l'intégration avec contacts diverge.
+- `extremesSearch` rend les extrêmes du calcul complet : ses réglages ne jouent
+  que sur le temps de calcul.
 
 ## Vérifier une modification
 
-1. `npm test` : 219 tests, dont les critères du SRP 3.7.1 et l'aller-retour
+1. `npm test` : 246 tests, dont les critères du SRP 3.7.1 et l'aller-retour
    export puis import.
 2. Résultats temporels : empreinte de chaque exemple, avant et après.
    ```
