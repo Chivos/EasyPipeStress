@@ -182,6 +182,14 @@ export function dampingOf(lc, f) {
   return (x1 + ((x2 - x1) * (f - f1)) / (f2 - f1)) / 100;
 }
 
+/** Fréquences (Hz) où le taux d'amortissement change de pente : aucune pour un taux constant. */
+export function dampingBends(lc) {
+  if (lc.dampingLaw !== 'variable') return [];
+  const at = (v, d) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
+  const f1 = at(lc.fLow, 10);
+  return [f1, Math.max(f1, at(lc.fHigh, 20))].filter((f) => f > 0);
+}
+
 function runSpectral(sys, lc) {
   const maxModes = Math.max(1, +lc.maxModes || 60);
   const cutoff = +lc.cutoff > 0 ? +lc.cutoff : 33;

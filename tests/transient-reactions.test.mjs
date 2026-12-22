@@ -21,7 +21,7 @@ const record = (k = 1, kz = 1) => ({
   ...Object.fromEntries(['X', 'Y', 'Z'].map((d) => [d, signal[d].slice(0, SECONDS / signal.dt + 1).map((x) => x * k * (d === 'Z' ? kz : 1))])),
 });
 
-/** Plus grand écart sur les réactions, rapporté à la plus grande : { force, moment, changes }. */
+/** Plus grand écart sur les réactions, rapporté à la plus grande, et réaction (N) par support et axe : { force, moment, changes, reaction }. */
 function reactionError(model) {
   const lc = model.loadCases.find((c) => c.type === 'seismic');
   model.loadCases = model.loadCases.filter((c) => c.type !== 'seismic' || c === lc);
@@ -45,7 +45,8 @@ function reactionError(model) {
     }
     return top ? gap / top : 0;
   };
-  return { force: error(true), moment: error(false), changes: Array.from(full.changes) };
+  const reaction = (label, axis) => reduced.worst[first + r.mesh.supports.findIndex((s) => s.label === label) * 6 + axis];
+  return { force: error(true), moment: error(false), changes: Array.from(full.changes), reaction };
 }
 
 const check = (name, { force, moment }, limit = 0.01) => {
@@ -56,6 +57,10 @@ const check = (name, { force, moment }, limit = 0.01) => {
 // facteur sur le séisme : le cas « nonlinear » ne touche ses butées qu'avec des accélérations plus fortes
 const FACTORS = { nonlinear: 4 };
 const WITH_CONTACTS = ['nonlinear', 'nl-collecteur'];
+// réactions figées (N) d'une ligne complexe, relevées en décembre 2026 : jeu, guide, amortisseur et ancrages.
+// Une modification voulue du solveur peut les changer ; les relever alors de nouveau, écart expliqué.
+// Tolérance : 1,5 %, pour 0,8 % de variation quand le séisme change de 0,1 %.
+const FROZEN = { 'nl-collecteur': [['PF1', 0, 9467], ['PF1', 1, 5263], ['PF2', 0, 5142], ['PF2', 2, 3768], ['PF3', 1, 4891], ['G2', 1, 40676], ['G1', 0, 3225], ['SN3', 1, 10266]] };
 for (const example of EXAMPLES) {
   const model = normalizeModel(JSON.parse(JSON.stringify(example.build())));
   const lc = model.loadCases.find((c) => c.type === 'seismic' && c.active !== false);
@@ -66,6 +71,10 @@ for (const example of EXAMPLES) {
     const e = reactionError(model);
     if (WITH_CONTACTS.includes(example.id)) assert.ok(e.changes.some((n) => n > 4), `des contacts doivent changer d’état (${e.changes})`);
     check(example.id, e);
+    for (const [label, axis, value] of FROZEN[example.id] ?? []) {
+      const got = e.reaction(label, axis);
+      assert.ok(Math.abs(got / value - 1) < 0.015, `${label} F${'XYZ'[axis]} : ${got.toFixed(0)} N au lieu de ${value}`);
+    }
   });
 }
 

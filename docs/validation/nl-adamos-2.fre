@@ -1,17 +1,24 @@
-IDEN JB=2 CD=8 IU=0 OU=0 GR=-Z VA=0 PL=/NL-ADAMOS-2/
+IDEN JB=1 CD=8 IU=0 OU=0 GR=-Z VA=0 PL=/NL-ADAMOS-2/
 TITL CV=10 MD=1 HS=1 PR=0 BL=3
 * ====================================================================
 * NL-ADAMOS, PASSAGE 2 : APPUIS SIMPLES QUI DECOLLENT, SANS BUTEE
-*  CAS 100 : POIDS (NCAS) : DONNE LES REACTIONS REPRISES EN L2
-*  CAS 50  : PACC, METHODE ADAMOS, SEISME VERTICAL X 4
+*  CAS 1   : CAS DE REFERENCE DE LA CARTE FREQ, SANS AUTRE USAGE (GAPR DE
+*            RAIDEUR NULLE : LIGNE TENUE PAR SES SEULS ANCRAGES)
+*  CAS 100 : POIDS (NCAS) : CONTROLE DU MODELE
+*  CAS 50  : PACC, METHODE ADAMOS : POIDS PAR 1 G VERTICAL, PUIS SEISME
+*            VERTICAL X 4 A PARTIR DE 2.5 S
 * FICHIER D ACCELERATIONS : MOT-CLE THACC DU FICHIER DE COMMANDES
 * VALEURS ATTENDUES : NL-ADAMOS-VALEURS-ATTENDUES.MD
 * ====================================================================
 * ORDRE IMPOSE : FREQ, LCAS, NCAS, RACC, PACC
 * (la carte FREQ ignore les GAPR : raideur nulle en dynamique lineaire)
-FREQ FR=100 MP=400 RP=0 TI=/MODES SANS APPUI VERTICAL/
+* RF=1 : module du cas 1 (20 C), obligatoire avec MD=1 (erreur 173 sinon)
+FREQ RF=1 FR=300 MP=400 RP=0 TI=/MODES SANS APPUI VERTICAL/
+LCAS CA=1 TY=3 EQ=2 TI=/REFERENCE SANS APPUI/
 NCAS CA=100 TY=3 EQ=2 TI=/POIDS + PRESSION/
-PACC CA=50 EV=1 TY=1 DP=5. AR=0 FR=100. TI=/ADAMOS APPUIS SIMPLES/
+PACC CA=50 EV=1 TY=1 DP=5. AR=0 FR=300.
+     IT=999 E1=0.001 E2=1. E3=.00001 E4=10000.
+     TI=/ADAMOS APPUIS SIMPLES/
 
 *----------------------------MATERIAL
 MATH CD=100 EX=2 TY=4 TX=350.00 TA=20.00 AL=/P265GH/
@@ -25,26 +32,27 @@ CROS CD=1 OD=219.1 WT=8.18 MA=42.549 SO=1
 *----------------------------DESIGN AND OPERATING DATA
 MATL CD=100
 DESN TE=20. PR=3
+OPER CA=1 TE=20. PR=3
 OPER CA=100 TE=20. PR=3
 *----------------------------ANCHOR COORDINATES
 COOR PT=10 AX=0. AY=0. AZ=0.
 *----------------------------PIPING GEOMETRY
 CROS CD=1
 
-* appuis A1 A2 A3 : l etat de depart est le contact sous le poids.
-* vers le bas, raideur K1. vers le haut, raideur K2 jusqu a L2 = reaction
-* de poids (kN) : au-dela l appui est decharge, son effort ne varie plus
+* appuis A1 A2 A3 : 50 kN par mm vers le bas (K1), libres vers le haut
+* (course de 200 mm, jamais atteinte)
+* jeu de 0.001 mm au lieu de 0 : sans lui, le calcul ne converge pas a t = 0
 ANCH PT=10
 TANG PT=20 DX=4.
-GAPR PT=20 DZ=1 D1=0. D2=0. K1=50. K2=50. L2=4.653
+GAPR PT=20 DZ=1 D1=-0.001 D2=200. K1=50. K2=50.
 TANG PT=30 DX=4.
 BRAD PT=31 RA=0.305
 TANG PT=40 DY=3.5
-GAPR PT=40 DZ=1 D1=0. D2=0. K1=50. K2=50. L2=6.023
+GAPR PT=40 DZ=1 D1=-0.001 D2=200. K1=50. K2=50.
 TANG PT=50 DY=3.5
 BRAD PT=51 RA=0.305
 TANG PT=60 DX=4.
-GAPR PT=60 DZ=1 D1=0. D2=0. K1=50. K2=50. L2=4.653
+GAPR PT=60 DZ=1 D1=-0.001 D2=200. K1=50. K2=50.
 TANG PT=70 DX=4.
 ANCH PT=70
 

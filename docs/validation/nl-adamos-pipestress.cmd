@@ -1,12 +1,19 @@
-* A ADAPTER : DOSSIER C:\ADAMOS\ (SANS ESPACE) ET NUMERO DE CALCUL
+* A LANCER DEPUIS LE DOSSIER DES FICHIERS
+* SELON LA VERSION, LE PREMIER MOT-CLE EST CONTROL AU LIEU DE PIPESTRESS
 PIPESTRESS   1
-USER_PATH    C:\ADAMOS\
+USER_PATH    .\
+DATA         nl-adamos-0.fre
+THACC        nl-adamos.tac
+END
+*
+PIPESTRESS   1
+USER_PATH    .\
 DATA         nl-adamos.fre
 THACC        nl-adamos.tac
 END
 *
-PIPESTRESS   2
-USER_PATH    C:\ADAMOS\
+PIPESTRESS   1
+USER_PATH    .\
 DATA         nl-adamos-2.fre
 THACC        nl-adamos-2.tac
 END
