@@ -559,6 +559,10 @@ linéaire est contrôlé sur la solution exacte d'une console plaquée sur un
 support rigide par son poids, avec 120 butées à jeu (Bosten et al. 2023,
 `tests/contact-references.test.mjs`).
 
+L'interface a ses propres tests (`tests/ui`, lancés par `npm run test:ui`) :
+l'application est ouverte et utilisée dans un navigateur, et les résultats
+affichés sont comparés à ceux du calcul lancé hors du navigateur.
+
 ### 5.4 Avertissements de validité
 
 Le calcul signale les situations où ses hypothèses conduisent à un résultat à
@@ -575,7 +579,37 @@ interpréter avec prudence (`src/diagnostics.js`), sans modifier les résultats 
   recommandée (USNRC RG 1.92) ;
 - **maillage trop lâche pour la coupure** : moins de deux éléments par demi-onde
   de flexion λ/2 = √(π/(2f))·(EI/m)^¼ (masses concentrées) ;
-- **modes omis** : écart au contrôle de Sturm non corrigé.
+- **modes omis** : écart au contrôle de Sturm non corrigé ;
+- **réactions qui n'équilibrent pas les charges** (§ 5.5).
+
+### 5.5 Équilibre des charges et des réactions
+
+À chaque calcul, et pour chaque cas statique (poids, dilatation, forces nodales,
+poids en configuration de service), la somme des charges appliquées à la
+tuyauterie et des efforts des supports sur elle doit être nulle, en force et en
+moment (`src/equilibrium.js`) :
+
+    Σ F + Σ R = 0        Σ (x − c) × F + Σ [(x − c) × R + M_R] = 0
+
+c étant le centre de l'encombrement de la ligne. Les charges sont recalculées à
+partir des masses (tubes, fluide, calorifuge, masses ponctuelles) et des forces
+saisies, sans passer par le système d'équations. La dilatation et les
+déplacements imposés n'appliquent aucune charge : leurs réactions s'équilibrent
+entre elles. Le contrôle porte donc sur l'assemblage des charges, la résolution
+et les réactions (contacts et frottement compris), mais pas sur les données
+saisies, ni sur la raideur de la ligne.
+
+L'écart est rapporté à la somme des intensités des charges ou, si elle est plus
+grande, des réactions (au moins 1 000 N) ; pour les moments, à cette somme
+multipliée par la demi-diagonale de l'encombrement (au moins 1 000 N·m). Un
+avertissement est donné au-delà de 0,1 %. Sur les exemples, l'écart ne dépasse pas
+3·10⁻¹⁰. Sur 3 000 lignes tirées au hasard, il reste sous 4·10⁻⁶ tant que la
+flèche est inférieure à 1 m ; il ne dépasse la limite que pour des lignes
+irréalistes, dont la flèche calculée se compte en kilomètres (perte de précision
+de la résolution).
+
+Les cas sismiques n'en relèvent pas : leurs réactions sont des enveloppes, sans
+signe. Le solveur temporel a son bilan d'énergie (§ 8).
 
 ## 6. Limites actuelles et évolutions
 

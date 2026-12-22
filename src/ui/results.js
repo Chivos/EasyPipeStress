@@ -7,6 +7,7 @@ import { missingTees } from './junctions.js';
 import { fmt } from '../core/units.js';
 import { combineSigned } from '../analysis.js';
 import { SUPPORT_KINDS } from '../components/support.js';
+import { EQUILIBRIUM, balanceText } from '../equilibrium.js';
 import { t } from '../i18n.js';
 import { MATCH } from '../fem/motion-checks.js';
 import { PSD } from '../fem/psd.js';
@@ -264,6 +265,7 @@ export function renderResultsPanel(app) {
       st.runError ? h('div', { class: 'alert error' }, h('b', {}, t('Calcul impossible')), h('pre', {}, st.runError)) : null,
       r ? h('p', { class: 'muted' }, t('{nodes} nœuds, {elems} éléments, {dof} DDL — {ms} ms', { nodes: r.mesh.nodes.length, elems: r.mesh.elements.length, dof: r.sys.n, ms: r.elapsed })) : h('p', { class: 'muted' }, t('Aucun résultat : modifiez le modèle puis lancez le calcul.')),
       r && timingText(r) ? h('p', { class: 'muted' }, timingText(r)) : null,
+      r?.equilibrium.length ? equilibriumLine(r) : null,
       r?.warnings?.length ? h('div', { class: 'alert warn' }, h('ul', {}, r.warnings.map((w) => h('li', {}, w)))) : null,
       r ? missingTees(app) : null,
     ),
@@ -915,6 +917,40 @@ export function openRowDetail(row) {
     ],
     { label: t('Détail du calcul') },
   );
+}
+
+/** Contrôle d'équilibre { title, verdict, ok, head, rows, note }, commun à l'écran et à la note de calcul. */
+export function equilibriumSummary(r) {
+  const worst = r.equilibrium.reduce((a, b) => (b.ratio > a.ratio ? b : a));
+  const forces = (v) => v.slice(0, 3).map((x) => fmt(x, 0));
+  return {
+    title: t('Équilibre des charges et des réactions'),
+    ok: worst.ok,
+    verdict: worst.ok ? t('vérifié, écart {pct} %', { pct: balanceText(worst.ratio) }) : t('non vérifié, écart {pct} %', { pct: balanceText(worst.ratio) }),
+    head: [t('Cas'), ...['X', 'Y', 'Z'].map((d) => t('Charges {d} (N)', { d })), ...['X', 'Y', 'Z'].map((d) => t('Réactions {d} (N)', { d })), t('Écart (N)'), t('Écart (N·m)'), t('Écart (%)')],
+    rows: r.equilibrium.map((x) => [x.id, ...forces(x.applied), ...forces(x.reactions), fmt(Math.hypot(...x.gap.slice(0, 3)), 2), fmt(Math.hypot(...x.gap.slice(3)) / 1000, 2), balanceText(x.ratio)]),
+    note: t('Sommes sur toute la ligne : charges appliquées à la tuyauterie, recalculées à partir des masses et des forces saisies, et efforts des supports sur la tuyauterie. L’écart en % est rapporté à la somme des intensités ; au-delà de {limit} %, un avertissement est donné. La dilatation n’applique aucune charge : ses réactions s’équilibrent entre elles. Les cas sismiques ne sont pas concernés : leurs réactions sont des enveloppes, sans signe.', { limit: EQUILIBRIUM.limit * 100 }),
+  };
+}
+
+/** Résultat du contrôle d'équilibre sur une ligne ; un clic ouvre le tableau par cas. */
+function equilibriumLine(r) {
+  const e = equilibriumSummary(r);
+  const open = () =>
+    showModal(
+      e.title,
+      [
+        h(
+          'table',
+          { class: 'grid compact' },
+          h('thead', {}, h('tr', {}, e.head.map((x, k) => th(x, k > 0)))),
+          h('tbody', {}, e.rows.map((row) => h('tr', {}, row.map((x, k) => h('td', { class: k ? 'num' : '' }, x))))),
+        ),
+        h('p', { class: 'help' }, e.note),
+      ],
+      { wide: true },
+    );
+  return h('p', { class: 'muted' }, `${e.title} : `, h('button', { class: `link ${e.ok ? 'ok' : 'err'}`, title: 'Voir le détail par cas', onclick: open }, e.verdict));
 }
 
 /** Fenêtre modale (fermeture : bouton, Échap ou clic hors de la fenêtre). */

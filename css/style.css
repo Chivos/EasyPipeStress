@@ -129,11 +129,12 @@ button, .button {
   border-radius: 6px; padding: 5px 10px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
 }
 button:hover, .button:hover { border-color: var(--accent); }
+button:disabled { opacity: 0.4; cursor: default; border-color: var(--border); }
 button.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
 button.ghost, .button.ghost { background: transparent; }
 /* calcul en cours : la flèche des boutons de calcul devient une roue (rotation gérée hors de la page, donc fluide pendant le calcul) */
 .run-icon { display: inline-block; width: 1em; height: 1em; line-height: 1em; text-align: center; box-sizing: border-box; }
-.calculating .run-button { cursor: progress; }
+.calculating .run-button { cursor: progress; opacity: 1; }
 .calculating .run-icon { font-size: 0; width: 13px; height: 13px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; will-change: transform; animation: run-spin 0.8s linear infinite; }
 @keyframes run-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .calculating .run-icon { animation-duration: 4s; } }
@@ -277,6 +278,9 @@ tr.total td { font-weight: 600; border-top: 2px solid var(--border); }
 .modal table.kv td:last-child { width: 56px; white-space: nowrap; }
 
 /* Barre d'état : erreurs et avertissements cliquables (liste complète en fenêtre) */
+button.link { background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline dotted; }
+button.link.ok { color: var(--ok); }
+button.link.err { color: var(--danger); }
 footer#status .status-link { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; text-decoration: underline dotted; overflow: hidden; text-overflow: ellipsis; }
 footer#status .status-link.err { color: var(--danger, #c0392b); }
 footer#status .status-link.warn { color: var(--warn, #b7791f); }
