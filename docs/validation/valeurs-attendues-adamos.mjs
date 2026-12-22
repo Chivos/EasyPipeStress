@@ -314,7 +314,7 @@ function sheet(c, record) {
   const changes = (x) => x.changes.join(' / ');
   const ownChanges = (run) => run.seismic.info.contacts.map((k) => k.changes ?? 0).join(' / ');
   p('# Cas « NL-ADAMOS » — valeurs attendues', '');
-  p('Comparaison du solveur temporel de l’application avec la méthode ADAMOS de PIPESTRESS (carte `PACC`), sur les mêmes accélérations. Fiche et fichiers écrits par `valeurs-attendues-adamos.mjs`. Un premier essai a validé les fichiers d’accélérations, les fréquences et le poids (§ 4) ; **les calculs dynamiques n’ont pas encore abouti**.', '');
+  p('Comparaison du solveur temporel de l’application avec la méthode ADAMOS de PIPESTRESS (carte `PACC`), sur les mêmes accélérations. Fiche et fichiers écrits par `valeurs-attendues-adamos.mjs`. Les essais ont validé les fichiers d’accélérations, les fréquences et le poids (§ 4). **Les passages 0 et 1 aboutissent ; le passage 2 ne converge pas encore.**', '');
   p('## 1. `THACC` ou `THAFF` ?', '');
   p('`THACC` : accélérations imposées aux supports, donc un séisme (cartes `RACC` et `PACC`). `THAFF` : forces appliquées en des points de la ligne, par exemple un coup de bélier (cartes `GCAS` et `PCAS`). Ici, `THACC`.', '');
   p('## 2. Lancer les calculs', '');
@@ -322,12 +322,12 @@ function sheet(c, record) {
   p('| Étape | Fichiers | Résultat |', '|---|---|---|');
   p('| 1. Copier les fichiers dans un dossier sans espace dans son chemin, et y ouvrir une invite de commandes | tous | — |');
   p('| 2. Lancer FHFILE ; répondre `Y`, puis `nl-adamos-fhfile.cmd` | `nl-adamos-fhfile.cmd`, `nl-adamos.comp`, `nl-adamos-2.comp`, `nl-adamos.load` | `nl-adamos.tac`, `nl-adamos-2.tac` (fichiers THACC, binaires) |');
-  p('| 3. Lancer PIPESTRESS ; donner `nl-adamos-pipestress.cmd` | `nl-adamos-pipestress.cmd`, `nl-adamos-0.fre`, `nl-adamos.fre`, `nl-adamos-2.fre` | `.log`, `.err` et `.prr` des trois passages |', '');
+  p('| 3. Lancer PIPESTRESS ; donner `nl-adamos-pipestress.cmd` | `nl-adamos-pipestress.cmd`, `nl-adamos-0.fre`, `nl-adamos.fre`, `nl-adamos-2.fre` | `.log`, `.err` et `.prx` des trois passages |', '');
   p('Les fichiers `.cmd` sont des fichiers de commandes de FHFILE et de PIPESTRESS, pas des scripts Windows : ne pas les ouvrir par un double-clic. Leurs noms de fichiers sont sans dossier : FHFILE coupe chaque ligne à 80 caractères (constaté, alors que l’aide en annonce 200), ce qui tronque un chemin long. Selon la version du logiciel, le premier mot-clé du fichier de commandes de PIPESTRESS est `CONTROL` au lieu de `PIPESTRESS`. Si PIPESTRESS est lancé depuis son interface, y indiquer le fichier `.tac` comme fichier THACC.', '');
   p('Il faut trois passages, car PIPESTRESS n’accepte qu’une carte `RACC` ou `PACC` par exécution. Une erreur dans un passage arrête aussi les suivants : dans ce cas, les lancer avec leur propre fichier de commandes. Sorties utiles : fréquences, poids, et rapports R-1, R-1.1, R-3 et R-6 des cas 40 et 50 (`.prr`).', '');
-  p('**Constaté au premier essai**', '');
+  p('**Constaté aux essais**', '');
   p('- `RACC` et `PACC` dans la même exécution : refusé (erreur 81, « more than 1 ADAMOS cases »), d’où le passage 0.');
-  p(`- \`GAPR\` avec des jeux nuls (passage 2) : pas de convergence à t = 0,15 ms. Le jeu est maintenant de ${fr(REST_GAP, 3)} mm de chaque côté, à comparer aux ${fr(1000 * c.weight.A1 / (REST_STIFFNESS * 1000), 3)} mm d’écrasement de l’appui A1 sous le poids.`, '');
+  p(`- \`GAPR\` avec des jeux nuls (passage 2) : pas de convergence à t = 0,15 ms. Avec un jeu de ${fr(REST_GAP, 3)} mm de chaque côté, l’arrêt n’est repoussé qu’à t = 7 ms (\`FR=100.\`), 80 ms (\`FR=300.\`) ou 0,39 s (tolérances \`E1\` et \`E2\` élargies). Ce jeu est à comparer aux ${fr(1000 * c.weight.A1 / (REST_STIFFNESS * 1000), 3)} mm d’écrasement de l’appui A1 sous le poids.`, '');
   p('**Points à surveiller**', '');
   p('- `GAPR` avec l’effort limite `L2` (passage 2) : c’est la représentation choisie ici pour un appui simple chargé par le poids, puisqu’ADAMOS part du repos sans le poids. Elle suppose que l’appui se recharge par le même chemin (courbe sans hystérésis), comme le montre la figure de l’aide.');
   p('- Durée du calcul : toute la durée du signal. Le champ `AT` de `PACC` permet de la réduire.', '');
