@@ -10,6 +10,10 @@
 //     efforts et contraintes par extrémité d'élément (R-3…).
 //
 // Usage : node docs/validation/lire-listing.mjs sortie.txt > docs/validation/listings/cas.json
+//
+// Calculs temporels (cartes RACC et PACC) : la sortie réunit plusieurs calculs, chacun précédé d'une ligne
+// « ######## nom : titre », avec les fréquences puis le fichier .prx. Relevé par readRuns :
+//         node docs/validation/lire-listing.mjs --temporel sortie.txt > docs/validation/listings/nl-adamos.json
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -138,13 +142,17 @@ function elementRows(lines, columns) {
   return out.filter((e) => e.b);
 }
 
-/** Rapports d'un fichier de résultats, rangés par cas. */
-function results(lines, cases) {
+/**
+ * Rapports d'un fichier de résultats, rangés par cas.
+ * @param only  numéro du cas des pages qui ne le donnent pas (rapport R-1.1 des calculs PACC)
+ */
+function results(lines, cases, only = null) {
   for (const page of pages(lines)) {
+    page.kase ??= only;
     if (page.kase == null) continue;
     const c = (cases[page.kase] ??= {});
     const title = page.lines.find((l) => /LOADING CASE NO\./.test(l));
-    c.title ??= title.replace(/.*LOADING CASE NO\.\s*\d+\s*/, '').replace(/\s{3,}.*$/, '').trim();
+    if (title) c.title ??= title.replace(/.*LOADING CASE NO\.\s*\d+\s*/, '').replace(/\s{3,}.*$/, '').trim();
     const rep = page.report;
     if (rep === 'R-1.2') {
       const it = /CONVERGED AFTER\s+(\d+)/.exec(page.lines.join(' '));
@@ -156,10 +164,15 @@ function results(lines, cases) {
         const rest = tok.slice(5).map(num);
         c.nonlinear.push({ point: tok[0], dir: tok.slice(1, 4).map(Number), zone: +tok[4], k: rest[0], force: rest[1], kOrth: rest[2], friction: rest.length >= 7 ? rest.slice(3, 6) : null, frictionRes: rest.length >= 7 ? rest[6] : null, muCalc: rest.length >= 9 ? rest[7] : null, mu: rest.at(-1) });
       }
-    } else if (rep === 'R-1') {
+    } else if (rep === 'R-1' || rep === 'R-1.1') {
       c.disp ??= {};
       for (const line of page.lines) {
         const tok = line.trim().split(/\s+/);
+        // supports à jeu d'un calcul PACC : rang, point, ligne, efforts (N) et déplacements (mm) extrêmes, sens + et −
+        if (tok.length === 7 && tok.slice(0, 3).every((t) => /^\w+$/.test(t)) && tok.slice(3).every(isNumber)) {
+          (c.gapped ??= {})[tok[1]] = tok.slice(3).map(Number);
+          continue;
+        }
         if (tok.length < 7 || !/^[A-Z0-9]{1,4}$/.test(tok[0]) || !tok.slice(1, 7).every(isNumber)) continue;
         c.disp[tok[0]] = tok.slice(1, 7).map(Number);
         if (tok.length >= 10 && tok.slice(7, 10).every(isNumber)) (c.accel ??= {})[tok[0]] = tok.slice(7, 10).map(Number);
@@ -170,7 +183,7 @@ function results(lines, cases) {
     } else if (rep === 'R-6a') {
       c.supports ??= [];
       for (const line of page.lines) {
-        const m = /^\s{1,4}(ANCHOR|SUPPORT|NON-LINEAR|VAR SUPORT|CON SUPORT|SNUBBER|RESTRAINT|NOZZLE|HANGER)\s+(\w+)\s+(.*)$/.exec(line);
+        const m = /^\s{1,4}(ANCHOR|SUPPORT|NON-LINEAR|GAP-RSTNT\.|VAR SUPORT|CON SUPORT|SNUBBER|RESTRAINT|NOZZLE|HANGER)\s+(\w+)\s+(.*)$/.exec(line);
         if (!m) continue;
         const v = m[3].trim().split(/\s+/).filter(isNumber).map(Number);
         c.supports.push({ type: m[1], point: m[2], F: v.slice(0, 3), M: m[1] === 'ANCHOR' ? v.slice(3, 6) : null });
@@ -205,11 +218,43 @@ export function readListing(text) {
   return out;
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(process.argv[1])) {
-  const data = readListing(fs.readFileSync(process.argv[2], 'latin1'));
-  // une ligne par point, par élément et par extrémité : fichier lisible et différences courtes
-  const compact = JSON.stringify(data, (k, v) => (Array.isArray(v) && v.every((x) => typeof x === 'number' || x === null) ? `@@${JSON.stringify(v)}@@` : v), 1)
+/** Calculs temporels enchaînés : par calcul, fréquences, cas relevé, ou instant de l'arrêt sans convergence. */
+export function readRuns(text) {
+  const runs = {};
+  let run = null, report = null;
+  for (const line of text.split(/\r?\n/)) {
+    const h = /^#{8} (\S+) : /.exec(line);
+    if (h) {
+      run = runs[h[1]] = { frequencies: [] };
+      report = null;
+    } else if (!run) continue;
+    else if (/^==== OK/.test(line)) run.lines = report = [];
+    else if (report) report.push(line);
+    else {
+      const f = /MODE=\s*(\d+)\s+FREQ=\s*([\d.]+)/.exec(line), stop = /no convergence at time t =\s*(\S+)/.exec(line);
+      if (f) run.frequencies[+f[1] - 1] = +f[2];
+      if (stop) run.stopped = +stop[1];
+    }
+  }
+  for (const r of Object.values(runs)) {
+    if (!r.lines) continue;
+    const cases = {};
+    results(r.lines, cases, pages(r.lines).find((q) => q.kase != null)?.kase);
+    delete r.lines;
+    [r.result] = Object.values(cases);
+  }
+  return runs;
+}
+
+/** JSON compact : une ligne par point, par élément et par extrémité (fichier lisible et différences courtes). */
+export function compact(data) {
+  return `${JSON.stringify(data, (k, v) => (Array.isArray(v) && v.every((x) => typeof x === 'number' || x === null) ? `@@${JSON.stringify(v)}@@` : v), 1)
     .replace(/"@@(.*?)@@"/g, '$1')
-    .replace(/\{\n\s+("type": [^{}[\]]*?(?:\[[^\]]*\][^{}[\]]*?)*)\n\s+\}/g, (m) => m.replace(/\n\s+/g, ' '));
-  process.stdout.write(`${compact}\n`);
+    .replace(/\{\n\s+("type": [^{}[\]]*?(?:\[[^\]]*\][^{}[\]]*?)*)\n\s+\}/g, (m) => m.replace(/\n\s+/g, ' '))}\n`;
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(process.argv[1])) {
+  const runs = process.argv[2] === '--temporel';
+  const data = (runs ? readRuns : readListing)(fs.readFileSync(process.argv[runs ? 3 : 2], 'latin1'));
+  process.stdout.write(compact(data));
 }

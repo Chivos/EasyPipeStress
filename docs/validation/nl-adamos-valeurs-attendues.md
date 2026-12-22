@@ -1,6 +1,6 @@
 # Cas « NL-ADAMOS » — valeurs attendues
 
-Comparaison du solveur temporel de l’application avec la méthode ADAMOS de PIPESTRESS (carte `PACC`), sur les mêmes accélérations. Fiche et fichiers écrits par `valeurs-attendues-adamos.mjs`. Les essais ont validé les fichiers d’accélérations, les fréquences et le poids (§ 4). **Les passages 0 et 1 aboutissent ; le passage 2 ne converge pas encore.**
+Comparaison du solveur temporel de l’application avec la méthode ADAMOS de PIPESTRESS (carte `PACC`), sur les mêmes accélérations. Fiche et fichiers écrits par `valeurs-attendues-adamos.mjs`. **Calculs exécutés : résultats et conclusions dans [comparaison-adamos.md](comparaison-adamos.md).**
 
 ## 1. `THACC` ou `THAFF` ?
 
@@ -13,7 +13,7 @@ ADAMOS est la méthode de calcul de la carte `PACC`, pas un programme à install
 | Étape | Fichiers | Résultat |
 |---|---|---|
 | 1. Copier les fichiers dans un dossier sans espace dans son chemin, et y ouvrir une invite de commandes | tous | — |
-| 2. Lancer FHFILE ; répondre `Y`, puis `nl-adamos-fhfile.cmd` | `nl-adamos-fhfile.cmd`, `nl-adamos.comp`, `nl-adamos-2.comp`, `nl-adamos.load` | `nl-adamos.tac`, `nl-adamos-2.tac` (fichiers THACC, binaires) |
+| 2. Lancer FHFILE ; répondre `Y`, puis `nl-adamos-fhfile.cmd` | `nl-adamos-fhfile.cmd`, `nl-adamos.comp`, `nl-adamos-2.comp`, `nl-adamos.load`, `nl-adamos-2.load` | `nl-adamos.tac`, `nl-adamos-2.tac` (fichiers THACC, binaires) |
 | 3. Lancer PIPESTRESS ; donner `nl-adamos-pipestress.cmd` | `nl-adamos-pipestress.cmd`, `nl-adamos-0.fre`, `nl-adamos.fre`, `nl-adamos-2.fre` | `.log`, `.err` et `.prx` des trois passages |
 
 Les fichiers `.cmd` sont des fichiers de commandes de FHFILE et de PIPESTRESS, pas des scripts Windows : ne pas les ouvrir par un double-clic. Leurs noms de fichiers sont sans dossier : FHFILE coupe chaque ligne à 80 caractères (constaté, alors que l’aide en annonce 200), ce qui tronque un chemin long. Selon la version du logiciel, le premier mot-clé du fichier de commandes de PIPESTRESS est `CONTROL` au lieu de `PIPESTRESS`. Si PIPESTRESS est lancé depuis son interface, y indiquer le fichier `.tac` comme fichier THACC.
@@ -23,12 +23,8 @@ Il faut trois passages, car PIPESTRESS n’accepte qu’une carte `RACC` ou `PAC
 **Constaté aux essais**
 
 - `RACC` et `PACC` dans la même exécution : refusé (erreur 81, « more than 1 ADAMOS cases »), d’où le passage 0.
-- `GAPR` avec des jeux nuls (passage 2) : pas de convergence à t = 0,15 ms. Avec un jeu de 0,001 mm de chaque côté, l’arrêt n’est repoussé qu’à t = 7 ms (`FR=100.`), 80 ms (`FR=300.`) ou 0,39 s (tolérances `E1` et `E2` élargies). Ce jeu est à comparer aux 0,093 mm d’écrasement de l’appui A1 sous le poids.
-
-**Points à surveiller**
-
-- `GAPR` avec l’effort limite `L2` (passage 2) : c’est la représentation choisie ici pour un appui simple chargé par le poids, puisqu’ADAMOS part du repos sans le poids. Elle suppose que l’appui se recharge par le même chemin (courbe sans hystérésis), comme le montre la figure de l’aide.
-- Durée du calcul : toute la durée du signal. Le champ `AT` de `PACC` permet de la réduire.
+- `GAPR` avec des jeux nuls (passage 2) : pas de convergence. Appuis simples représentés par l’effort limite `L2` (réaction de poids) : pas de convergence non plus, même avec un jeu de 0,001 mm. Le poids est donc appliqué par une accélération verticale de 1 g établie en 2 s, avant le séisme, et les appuis sont à sens unique.
+- Appuis simples : seule la coupure à 300 Hz avec des tolérances élargies converge ([comparaison-adamos.md](comparaison-adamos.md) § 5). Les mêmes réglages servent au passage 1.
 
 ## 3. Modèle
 
@@ -44,7 +40,7 @@ Il faut trois passages, car PIPESTRESS n’accepte qu’une carte `RACC` ou `PAC
 
 - Passage 2 : A1, A2, A3 deviennent des appuis simples, sans butée ; accélération verticale × 4 pour les faire décoller.
 - Accélérations : 10 s au pas de 5 ms, maximum 0,312 g (X), 0,312 g (Y), 0,210 g (Z) ; 0,839 g en Z au passage 2.
-- Amortissement 5 % ; coupure 100 Hz.
+- Amortissement 5 % ; coupure 100 Hz dans l’application et au passage 0, 300 Hz aux passages 1 et 2.
 - Modèles jumeaux : `nl-adamos.json` et `nl-adamos-2.json` (bouton Ouvrir de l’application).
 
 ## 4. Contrôles avant de comparer les chocs
@@ -90,7 +86,7 @@ Cas 40 (`RACC`), calcul temporel linéaire sans butée (passage 0) :
 ## 5. Lire les tableaux
 
 - **Application** : ce que donne le solveur temporel.
-- **Émulation** : ce que devrait donner ADAMOS d’après sa description, avec les mêmes masses et raideurs (`emulation-adamos.mjs`). C’est une estimation, pas un résultat de PIPESTRESS. La première colonne garde les modes jusqu’à 100 Hz et traite les autres en statique, comme le champ `FR` ; la seconde garde tous les modes.
+- **Émulation** : ce que devrait donner ADAMOS d’après sa description, avec les mêmes masses et raideurs (`emulation-adamos.mjs`). C’est une estimation, pas un résultat de PIPESTRESS ; les résultats sont dans [comparaison-adamos.md](comparaison-adamos.md). La première colonne garde les modes jusqu’à 100 Hz et traite les autres en statique, comme le champ `FR` ; la seconde garde tous les modes.
 - **Sensibilité** : variation des valeurs de l’application pour ± 1 % sur les jeux (passage 1) ou sur le séisme vertical (passage 2). Un écart plus petit n’a pas de signification.
 - Déplacements et efforts : maximum en valeur absolue, variation due au seul séisme.
 
@@ -158,4 +154,4 @@ Changements d’état A1 / A2 / A3 : 8 / 18 / 8 pour l’application, 10 / 24 / 
 
 Les appuis sont fermés au départ, avec des modes verticaux plus rapides. Quand la ligne décolle, l’application garde l’amortissement de ces modes, trop fort pour la ligne en l’air. Le soulèvement et l’effort de retombée y sont plus faibles : l’application est ici **minorante**.
 
-C’est la question principale posée à PIPESTRESS : si ses résultats suivent l’émulation, la convention d’amortissement du solveur temporel est à revoir (QUESTIONS § 3 bis).
+Les calculs l’ont confirmé : PIPESTRESS suit l’émulation ([comparaison-adamos.md](comparaison-adamos.md)). La convention d’amortissement du solveur temporel est à revoir (QUESTIONS § 3 bis, point 9).

@@ -79,9 +79,9 @@ les choix faits sont au § 3 bis de la partie B.
    impact de deux poutres), et la base réduite à
    deux références publiées sur des poutres (choc sur appui élastique de
    Salmon, console à butées de la méthode des pseudo-forces). Sur une
-   tuyauterie, aucune comparaison avec un autre logiciel : à faire avec la
-   méthode ADAMOS de PIPESTRESS, sur les mêmes accélérogrammes (§ 3 quater,
-   point 1 ; l'import et l'export des signaux sont faits). Cas reproduits et
+   tuyauterie, comparaison faite avec la méthode ADAMOS de PIPESTRESS, sur les
+   mêmes accélérations (§ 3 quater, point 1) : concordance sans contact, écart
+   dû à l'amortissement avec contacts (point 9). Cas reproduits et
    pistes : `docs/validation/pistes-solveur-temporel.md`.
 2. **États de départ** — à décider. Le séisme part de chaque état statique
    (froid, service) et l'enveloppe est gardée. Ne partir que de l'état de
@@ -123,36 +123,35 @@ les choix faits sont au § 3 bis de la partie B.
 8. **Lignes à très nombreux contacts qui se soulèvent ensemble** — évolution :
    sur un cas extrême (23 appuis décollant en même temps), un jeu demande deux
    fois plus de temps qu'avant la révision de décembre 2026.
-9. **Amortissement quand les contacts changent d'état** — à décider, après la
-   comparaison avec ADAMOS (§ 3 quater, point 1). Le taux saisi s'applique aux
-   modes de la configuration de départ. La méthode ADAMOS l'applique aux modes
-   de la configuration du moment. Effet mesuré avec une émulation de cette
-   méthode, sur la ligne « NL-ADAMOS » à 5 % :
+9. **Amortissement quand les contacts changent d'état** — à décider. Le taux
+   saisi s'applique aux modes de la configuration de départ. La méthode ADAMOS
+   l'applique aux modes de la configuration du moment. Écarts mesurés sur la
+   ligne « NL-ADAMOS » à 5 %, par rapport à PIPESTRESS
+   ([validation/comparaison-adamos.md](validation/comparaison-adamos.md)) :
    - butées ouvertes au départ : l'application **majore** les efforts de choc
-     (15 à 19 %), car le contact n'est pas amorti ;
-   - appuis simples qui décollent : l'application **minore** le soulèvement
-     (3,3 mm au lieu de 4,6 mm) et la variation d'effort à la retombée (6,1 kN
-     au lieu de 8,6 à 11,7 kN), car la ligne en l'air garde l'amortissement des
-     modes « appuis fermés », plus rapides.
+     (14 à 19 %), car le contact n'est pas amorti ;
+   - appuis simples qui décollent : l'application **minore** l'effort total sur
+     les appuis (26 à 36 %) et le soulèvement (29 %), car la ligne en l'air
+     garde l'amortissement des modes « appuis fermés », plus rapides.
 
-   Sans amortissement, les deux méthodes concordent
-   (`tests/adamos.test.mjs`) : l'écart vient bien de cette convention.
-   Alternative : amortir selon la configuration du moment, au prix d'un calcul
-   de modes par configuration rencontrée.
+   La cause est établie : une émulation d'ADAMOS, avec les masses et raideurs
+   de l'application, retrouve PIPESTRESS (0,7 % d'écart médian), et les deux
+   méthodes concordent sans amortissement (`tests/adamos.test.mjs`).
+   Recommandation : amortir selon la configuration du moment, au prix d'un
+   calcul de modes par configuration rencontrée ; effets et durée à mesurer
+   sur tous les exemples avant de choisir.
 
 ### 3 quater. Comparaisons à faire avec PIPESTRESS — à faire
 
 Points à comparer avec le logiciel de référence dès qu'un jeu de données
 adapté est disponible :
 
-1. **Solveur temporel** (méthode ADAMOS de PIPESTRESS) : une tuyauterie avec
-   jeux et supports à contact, les mêmes accélérogrammes des deux côtés.
-   Un premier essai a validé les accélérations, les fréquences et le poids ;
-   les butées à jeu aboutissent, les appuis simples pas encore : cas « NL-ADAMOS »
-   (`validation/nl-adamos*`), marche à suivre et valeurs attendues dans
-   [validation/nl-adamos-valeurs-attendues.md](validation/nl-adamos-valeurs-attendues.md).
-   Contrôle linéaire, butées à jeu, puis appuis simples qui décollent. Question
-   principale : l'amortissement pendant les contacts (§ 3 bis, point 9).
+1. **Solveur temporel** (méthode ADAMOS de PIPESTRESS) — fait : cas
+   « NL-ADAMOS » (`validation/nl-adamos*`), mêmes accélérations des deux côtés.
+   Résultats dans
+   [validation/comparaison-adamos.md](validation/comparaison-adamos.md) :
+   0,2 % d'écart médian sans contact ; avec contacts, l'écart vient de la règle
+   d'amortissement, à décider (§ 3 bis, point 9).
 2. **Jeu de données groupé `validation/nl-essais.fre`** : exécuté en deux
    passages (collecteur, puis ligne des réductions seule : les deux structures
    séparées arrêtaient le logiciel). Résultats dans

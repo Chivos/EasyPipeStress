@@ -34,9 +34,10 @@ function oscillator(w, xi, h) {
  * @param picks          rangs des grandeurs voulues dans le vecteur des réponses suivies
  * @param cutoff         Hz : au-delà, les modes répondent en statique (champ FR de la carte PACC)
  * @param step           pas de temps (s) ; les changements d'état sont détectés à ce pas
- * @returns {{ worst: number[], changes: number[], maxForce: number[], configurations: number }}
+ * @param sampling       intervalle de relevé des grandeurs (s)
+ * @returns {{ worst: number[], range: number[][], changes: number[], maxForce: number[], configurations: number }}
  */
-export function emulateAdamos({ model, result, picks, cutoff = Infinity, step = 5e-5 }) {
+export function emulateAdamos({ model, result, picks, cutoff = Infinity, step = 5e-5, sampling = 5e-4 }) {
   const lc = model.loadCases.find((c) => c.type === 'seismic');
   const xi = lc.damping / 100;
   const { shared } = prepareTimeHistory({ model, mesh: result.mesh, sys: result.sys }, lc, { nonlinear: result.nonlinear, options: { basisCutoff: 1e9, basisModes: 5000 } });
@@ -99,9 +100,9 @@ export function emulateAdamos({ model, result, picks, cutoff = Infinity, step = 
   };
 
   const shaken = [0, 1, 2].filter((d) => gamma[d]);
-  const worst = picks.map(() => 0), changes = contacts.map(() => 0), maxForce = force0.map(Math.abs);
+  const range = picks.map(() => [0, 0]), changes = contacts.map(() => 0), maxForce = force0.map(Math.abs);
   const dF = new Float64Array(nc);
-  const every = Math.max(1, Math.round(5e-4 / step)); // grandeurs relevées toutes les 0,5 ms
+  const every = Math.max(1, Math.round(sampling / step));
   const count = Math.round(((samples - 1) * record.dt) / step);
   groundAt(0);
   load(p0);
@@ -134,7 +135,8 @@ export function emulateAdamos({ model, result, picks, cutoff = Infinity, step = 
         for (let i = 0; i < m; i++) r += data[i * unique + col] * q[i];
         for (let c = 0; c < nc; c++) r += data[(m + c) * unique + col] * dF[c];
         shaken.forEach((d, i) => (r += data[(m + nc + i) * unique + col] * ground[d]));
-        worst[n] = Math.max(worst[n], Math.abs(sign[k] * r));
+        range[n][0] = Math.min(range[n][0], sign[k] * r);
+        range[n][1] = Math.max(range[n][1], sign[k] * r);
       });
     }
     if (next) {
@@ -152,5 +154,5 @@ export function emulateAdamos({ model, result, picks, cutoff = Infinity, step = 
     }
     [p0, p1] = [p1, p0];
   }
-  return { worst, changes, maxForce, configurations: known.size };
+  return { worst: range.map(([a, b]) => Math.max(-a, b)), range, changes, maxForce, configurations: known.size };
 }

@@ -5,9 +5,9 @@ FILE_LOAD  nl-adamos.load
 FILE_TAC   nl-adamos.tac
 END
 *
-FHFILECOMMAND  NL-ADAMOS PASSAGE 2, VERTICAL X 4
+FHFILECOMMAND  NL-ADAMOS PASSAGE 2, 1 G PUIS SEISME
 FILE_COMP  nl-adamos-2.comp
-FILE_LOAD  nl-adamos.load
+FILE_LOAD  nl-adamos-2.load
 FILE_TAC   nl-adamos-2.tac
 END
 *

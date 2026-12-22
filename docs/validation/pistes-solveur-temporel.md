@@ -194,12 +194,12 @@ indépendants) relèvent du point 3 de QUESTIONS.
 ### 3.6 Logiciel de comparaison
 
 Sa méthode temporelle à contacts (modes réévalués à chaque changement d'état)
-est ADAMOS (carte `PACC`). **Fichiers prêts, à exécuter** : cas « NL-ADAMOS »,
-une ligne plus simple que le collecteur, pour isoler les butées à jeu puis les
-appuis simples (`nl-adamos-valeurs-attendues.md`). En attendant,
-`emulation-adamos.mjs` reproduit la méthode avec les masses et raideurs de
-l'application : même réponse sans amortissement (1 à 3 %), écart net avec
-amortissement (QUESTIONS § 3 bis, point 9). Le collecteur pourra suivre.
+est ADAMOS (carte `PACC`). **Comparaison faite** sur le cas « NL-ADAMOS », une
+ligne plus simple que le collecteur, qui isole les butées à jeu puis les appuis
+simples ([comparaison-adamos.md](comparaison-adamos.md)). `emulation-adamos.mjs`
+reproduit la méthode avec les masses et raideurs de l'application, et retrouve
+PIPESTRESS à 0,7 % près en médiane : l'écart de l'application vient de sa règle
+d'amortissement (QUESTIONS § 3 bis, point 9). Le collecteur pourra suivre.
 
 ### 3.7 Manuels de vérification d'autres logiciels
 

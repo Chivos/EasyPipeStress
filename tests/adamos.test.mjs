@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { runAnalysis } from '../src/analysis.js';
 import { prepareTimeHistory, runSet } from '../src/transient.js';
-import { deck, twin, readLoad, loadText, componentText, amplified, STOPS, LIFT_FACTOR } from '../docs/validation/valeurs-attendues-adamos.mjs';
+import { deck, twin, readLoad, loadText, withWeight, amplified, STOPS, LIFT_FACTOR } from '../docs/validation/valeurs-attendues-adamos.mjs';
 import { checkDeck } from '../docs/validation/valeurs-attendues-collecteur.mjs';
 import { emulateAdamos } from '../docs/validation/emulation-adamos.mjs';
 
@@ -18,17 +18,21 @@ test('NL-ADAMOS : fichiers PIPESTRESS à jour et cohérents avec les modèles ju
   assert.equal(record.dt, 0.005);
   assert.ok(['X', 'Y', 'Z'].every((d) => record[d].length === 2001));
   const first = JSON.parse(read('nl-adamos.json')), second = JSON.parse(read('nl-adamos-2.json'));
-  assert.equal(deck(), read('nl-adamos.fre'));
-  assert.equal(deck({ linear: true }), read('nl-adamos-0.fre'));
+  assert.equal(deck(0), read('nl-adamos-0.fre'));
+  assert.equal(deck(1), read('nl-adamos.fre'));
+  assert.equal(deck(2), read('nl-adamos-2.fre'));
   assert.equal(checkDeck(read('nl-adamos-0.fre'), first), 6);
   assert.equal(checkDeck(read('nl-adamos.fre'), first), 6);
   assert.equal(checkDeck(read('nl-adamos-2.fre'), second), 6);
-  // le second passage lit les mêmes séries, la verticale multipliée dans le fichier COMP
+  // second passage : 1 g vertical progressif, puis le même séisme, la verticale multipliée
   const seismic = (m) => m.loadCases.find((c) => c.type === 'seismic');
   assert.deepEqual(seismic(first).records[0].Z, record.Z);
   assert.deepEqual(seismic(second).records[0].Z, amplified(record, LIFT_FACTOR).Z);
-  assert.ok(componentText('X', LIFT_FACTOR).split('\n')[5].includes('ACCZ   0.0   4.0'));
-  assert.equal(read('nl-adamos-2.comp').split('\n')[5], componentText('X', LIFT_FACTOR).split('\n')[5]);
+  const loaded = readLoad(read('nl-adamos-2.load')), start = 500;
+  assert.deepEqual([loaded.X, loaded.Y, loaded.Z], ['X', 'Y', 'Z'].map((d) => withWeight(record)[d]));
+  assert.equal(loaded.Z[0], 0);
+  assert.ok(loaded.Z.slice(400, start).every((z) => z === 1) && loaded.X.slice(0, start).every((x) => x === 0));
+  seismic(second).records[0].Z.forEach((z, i) => near(loaded.Z[start + i], 1 + z, 2e-5, `Z[${i}]`));
 });
 
 /** Efforts sismiques sur un support (N) dans les résultats de l'application. */

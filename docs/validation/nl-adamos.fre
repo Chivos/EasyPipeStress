@@ -10,9 +10,11 @@ TITL CV=10 MD=1 HS=1 PR=0 BL=3
 * ORDRE IMPOSE : FREQ, LCAS, NCAS, RACC, PACC
 * (la carte FREQ ignore les GAPR : raideur nulle en dynamique lineaire)
 * RF=1 : module du cas 1 (20 C), obligatoire avec MD=1 (erreur 173 sinon)
-FREQ RF=1 FR=100 MP=400 RP=0 TI=/MODES SANS BUTEE/
+FREQ RF=1 FR=300 MP=400 RP=0 TI=/MODES SANS BUTEE/
 LCAS CA=1 TY=3 EQ=2 TI=/POIDS + PRESSION/
-PACC CA=50 EV=1 TY=1 DP=5. AR=0 FR=100. TI=/ADAMOS BUTEES/
+PACC CA=50 EV=1 TY=1 DP=5. AR=0 FR=300.
+     IT=999 E1=0.001 E2=1. E3=.00001 E4=10000.
+     TI=/ADAMOS BUTEES/
 
 *----------------------------MATERIAL
 MATH CD=100 EX=2 TY=4 TX=350.00 TA=20.00 AL=/P265GH/
