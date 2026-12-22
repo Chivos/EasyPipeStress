@@ -90,68 +90,62 @@ Cas 40 (`RACC`), calcul temporel linéaire sans butée (passage 0) :
 - **Sensibilité** : variation des valeurs de l’application pour ± 1 % sur les jeux (passage 1) ou sur le séisme vertical (passage 2). Un écart plus petit n’a pas de signification.
 - Déplacements et efforts : maximum en valeur absolue, variation due au seul séisme.
 
-**La différence attendue tient à l’amortissement.** ADAMOS applique les 5 % aux modes de la configuration du moment, contacts compris ; l’application, aux modes de la configuration de départ. Sans amortissement, l’application et l’émulation concordent (test automatique `tests/adamos.test.mjs`).
+Les deux méthodes appliquent les 5 % aux modes de la configuration du moment, contacts compris : ADAMOS et l’émulation en recalculant ces modes, l’application par une formule équivalente (THEORIE § 8.3).
 
 ## 6. Passage 1 — butées à jeu
 
 | Grandeur | Unité | Application | Émulation, modes ≤ 100 Hz | Émulation, tous les modes | Sensibilité (± 1 %) |
 |---|---|---|---|---|---|
-| 20 DY | mm | 3,836 | 3,702 | 3,704 | 0,9 % |
-| 40 DX | mm | 6,562 | 6,443 | 6,438 | 0,8 % |
-| 40 DY | mm | 25,47 | 25,11 | 25,11 | 0,9 % |
-| 60 DY | mm | 4,737 | 4,617 | 4,617 | 0,9 % |
-| PF1 FX | kN | 14,91 | 10,91 | 13,83 | 1,0 % |
-| PF1 FY | kN | 7,324 | 6,031 | 6,200 | 0,7 % |
+| 20 DY | mm | 3,708 | 3,702 | 3,704 | 1,1 % |
+| 40 DX | mm | 6,437 | 6,443 | 6,438 | 0,9 % |
+| 40 DY | mm | 25,08 | 25,11 | 25,11 | 0,8 % |
+| 60 DY | mm | 4,621 | 4,617 | 4,617 | 0,9 % |
+| PF1 FX | kN | 13,66 | 10,91 | 13,83 | 0,7 % |
+| PF1 FY | kN | 6,109 | 6,031 | 6,200 | 0,1 % |
 | PF1 FZ | kN | 0,401 | 0,401 | 0,401 | 0,0 % |
-| PF1 MX | kN·m | 0,261 | 0,261 | 0,261 | 0,0 % |
+| PF1 MX | kN·m | 0,262 | 0,261 | 0,261 | 0,0 % |
 | PF1 MY | kN·m | 0,387 | 0,387 | 0,387 | 0,0 % |
-| PF1 MZ | kN·m | 7,538 | 6,997 | 7,251 | 1,5 % |
-| PF2 FX | kN | 14,93 | 10,94 | 14,00 | 1,1 % |
-| PF2 FY | kN | 6,295 | 5,147 | 5,574 | 0,8 % |
+| PF1 MZ | kN·m | 7,140 | 6,997 | 7,251 | 0,8 % |
+| PF2 FX | kN | 13,68 | 10,94 | 14,00 | 0,7 % |
+| PF2 FY | kN | 5,215 | 5,147 | 5,574 | 0,8 % |
 | PF2 FZ | kN | 0,401 | 0,401 | 0,401 | 0,0 % |
-| PF2 MX | kN·m | 0,261 | 0,261 | 0,261 | 0,0 % |
+| PF2 MX | kN·m | 0,262 | 0,261 | 0,261 | 0,0 % |
 | PF2 MY | kN·m | 0,387 | 0,387 | 0,387 | 0,0 % |
-| PF2 MZ | kN·m | 8,639 | 8,349 | 8,594 | 1,2 % |
-| A1 FZ | kN | 1,680 | 1,681 | 1,681 | 0,0 % |
-| A2 FZ | kN | 2,478 | 2,477 | 2,477 | 0,0 % |
-| A3 FZ | kN | 1,680 | 1,681 | 1,681 | 0,0 % |
-| B1 FY | kN | 16,71 | 14,05 | 14,09 | 0,6 % |
-| B2 FX | kN | 18,95 | 16,50 | 16,44 | 0,5 % |
-| B3 FY | kN | 14,74 | 12,35 | 12,34 | 0,6 % |
+| PF2 MZ | kN·m | 8,452 | 8,349 | 8,594 | 0,9 % |
+| A1 FZ | kN | 1,681 | 1,681 | 1,681 | 0,0 % |
+| A2 FZ | kN | 2,479 | 2,477 | 2,477 | 0,0 % |
+| A3 FZ | kN | 1,681 | 1,681 | 1,681 | 0,0 % |
+| B1 FY | kN | 14,16 | 14,05 | 14,09 | 1,4 % |
+| B2 FX | kN | 16,54 | 16,50 | 16,44 | 0,2 % |
+| B3 FY | kN | 12,42 | 12,35 | 12,34 | 0,4 % |
 
-Changements d’état B1 / B2 / B3 : 172 / 96 / 164 pour l’application (calcul prolongé de 3 s après le signal), 146 / 84 / 130 pour l’émulation.
-
-Les butées sont ouvertes au départ. Pendant un choc, l’émulation amortit aussi le contact : ses efforts de choc sont plus faibles. L’application est ici **majorante**.
+Changements d’état B1 / B2 / B3 : 146 / 82 / 134 pour l’application (calcul prolongé de 3 s après le signal), 146 / 84 / 130 pour l’émulation.
 
 ## 7. Passage 2 — appuis simples
 
 | Grandeur | Unité | Application | Émulation, modes ≤ 100 Hz | Émulation, tous les modes | Sensibilité (± 1 %) |
 |---|---|---|---|---|---|
 | 20 DY | mm | 18,90 | 18,90 | 18,90 | 0,0 % |
-| 20 DZ | mm | 1,307 | 1,699 | 1,698 | 3,9 % |
-| 40 DX | mm | 8,044 | 8,044 | 8,044 | 0,0 % |
-| 40 DY | mm | 51,23 | 51,23 | 51,23 | 0,0 % |
-| 40 DZ | mm | 3,255 | 4,635 | 4,633 | 3,2 % |
+| 20 DZ | mm | 1,697 | 1,699 | 1,698 | 4,0 % |
+| 40 DX | mm | 8,047 | 8,044 | 8,044 | 0,0 % |
+| 40 DY | mm | 51,25 | 51,23 | 51,23 | 0,0 % |
+| 40 DZ | mm | 4,632 | 4,635 | 4,633 | 3,5 % |
 | 60 DY | mm | 18,90 | 18,90 | 18,90 | 0,0 % |
-| 60 DZ | mm | 1,307 | 1,699 | 1,698 | 3,9 % |
-| PF1 FX | kN | 3,016 | 3,004 | 3,016 | 0,0 % |
-| PF1 FY | kN | 4,192 | 4,192 | 4,192 | 0,0 % |
-| PF1 FZ | kN | 2,851 | 2,850 | 6,394 | 15,2 % |
-| PF1 MX | kN·m | 0,901 | 0,911 | 0,911 | 1,4 % |
-| PF1 MY | kN·m | 2,687 | 3,014 | 4,362 | 14,5 % |
+| 60 DZ | mm | 1,697 | 1,699 | 1,698 | 4,0 % |
+| PF1 FX | kN | 3,017 | 3,004 | 3,016 | 0,0 % |
+| PF1 FY | kN | 4,193 | 4,192 | 4,192 | 0,0 % |
+| PF1 FZ | kN | 6,419 | 2,850 | 6,394 | 10,6 % |
+| PF1 MX | kN·m | 0,911 | 0,911 | 0,911 | 1,4 % |
+| PF1 MY | kN·m | 4,359 | 3,014 | 4,362 | 9,4 % |
 | PF1 MZ | kN·m | 19,50 | 19,50 | 19,50 | 0,0 % |
 | PF2 FX | kN | 3,017 | 3,004 | 3,016 | 0,0 % |
-| PF2 FY | kN | 4,192 | 4,192 | 4,192 | 0,0 % |
-| PF2 FZ | kN | 2,851 | 2,850 | 6,394 | 15,2 % |
-| PF2 MX | kN·m | 0,901 | 0,911 | 0,911 | 1,4 % |
-| PF2 MY | kN·m | 2,687 | 3,014 | 4,362 | 14,5 % |
+| PF2 FY | kN | 4,193 | 4,192 | 4,192 | 0,0 % |
+| PF2 FZ | kN | 6,418 | 2,850 | 6,394 | 10,6 % |
+| PF2 MX | kN·m | 0,911 | 0,911 | 0,911 | 1,4 % |
+| PF2 MY | kN·m | 4,359 | 3,014 | 4,362 | 9,4 % |
 | PF2 MZ | kN·m | 19,50 | 19,50 | 19,50 | 0,0 % |
-| A1 FZ | kN | 6,085 | 8,550 | 11,71 | 1,6 % |
-| A2 FZ | kN | 9,320 | 13,08 | 14,31 | 1,9 % |
-| A3 FZ | kN | 6,085 | 8,550 | 11,71 | 1,6 % |
+| A1 FZ | kN | 11,74 | 8,550 | 11,71 | 8,4 % |
+| A2 FZ | kN | 14,33 | 13,08 | 14,31 | 4,4 % |
+| A3 FZ | kN | 11,74 | 8,550 | 11,71 | 8,4 % |
 
-Changements d’état A1 / A2 / A3 : 8 / 18 / 8 pour l’application, 10 / 24 / 10 pour l’émulation. Les efforts sur A1, A2 et A3 sont des variations : l’effort total sur l’appui s’obtient en ajoutant le poids.
-
-Les appuis sont fermés au départ, avec des modes verticaux plus rapides. Quand la ligne décolle, l’application garde l’amortissement de ces modes, trop fort pour la ligne en l’air. Le soulèvement et l’effort de retombée y sont plus faibles : l’application est ici **minorante**.
-
-Les calculs l’ont confirmé : PIPESTRESS suit l’émulation ([comparaison-adamos.md](comparaison-adamos.md)). La convention d’amortissement du solveur temporel est à revoir (QUESTIONS § 3 bis, point 9).
+Changements d’état A1 / A2 / A3 : 10 / 24 / 10 pour l’application, 10 / 24 / 10 pour l’émulation. Les efforts sur A1, A2 et A3 sont des variations : l’effort total sur l’appui s’obtient en ajoutant le poids.

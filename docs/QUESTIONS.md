@@ -80,9 +80,10 @@ les choix faits sont au § 3 bis de la partie B.
    deux références publiées sur des poutres (choc sur appui élastique de
    Salmon, console à butées de la méthode des pseudo-forces). Sur une
    tuyauterie, comparaison faite avec la méthode ADAMOS de PIPESTRESS, sur les
-   mêmes accélérations (§ 3 quater, point 1) : concordance sans contact, écart
-   dû à l'amortissement avec contacts (point 9). Cas reproduits et
-   pistes : `docs/validation/pistes-solveur-temporel.md`.
+   mêmes accélérations (§ 3 quater, point 1) : 0,2 % d'écart médian sans
+   contact, 0,8 % avec butées à jeu ou appuis qui décollent. Reste à comparer
+   une ligne plus complexe (le collecteur). Cas reproduits et pistes :
+   `docs/validation/pistes-solveur-temporel.md`.
 2. **États de départ** — à décider. Le séisme part de chaque état statique
    (froid, service) et l'enveloppe est gardée. Ne partir que de l'état de
    service diviserait le temps de calcul par deux.
@@ -93,8 +94,8 @@ les choix faits sont au § 3 bis de la partie B.
    jeu fermé par la dilatation se rouvre pendant le séisme, la variation
    d'effort qui en résulte est comptée dans la réponse sismique, donc dans
    l'éq. (10) : c'est majorant. La séparer demanderait de garder les signes.
-5. **Chocs parfaitement élastiques** — évolution : aucune énergie perdue à
-   l'impact. Un coefficient de restitution réduirait les efforts de choc ;
+5. **Énergie perdue à l'impact** — évolution : seulement celle que retire
+   l'amortissement du cas, appliqué aux modes contact fermé. Un coefficient de restitution réduirait les efforts de choc ;
    c'est un choix de modélisation à faire en connaissance de cause.
 6. **Accélérogrammes : sujets à traiter** — évolution (détail, état et
    méthode de chaque point : `docs/validation/pistes-solveur-temporel.md`,
@@ -121,25 +122,9 @@ les choix faits sont au § 3 bis de la partie B.
    (THEORIE § 8.2). Les moments, qui gouvernent les vérifications, sont à 0,1 %
    en moyenne et 1 % au plus.
 8. **Lignes à très nombreux contacts qui se soulèvent ensemble** — évolution :
-   sur un cas extrême (23 appuis décollant en même temps), un jeu demande deux
-   fois plus de temps qu'avant la révision de décembre 2026.
-9. **Amortissement quand les contacts changent d'état** — à décider. Le taux
-   saisi s'applique aux modes de la configuration de départ. La méthode ADAMOS
-   l'applique aux modes de la configuration du moment. Écarts mesurés sur la
-   ligne « NL-ADAMOS » à 5 %, par rapport à PIPESTRESS
-   ([validation/comparaison-adamos.md](validation/comparaison-adamos.md)) :
-   - butées ouvertes au départ : l'application **majore** les efforts de choc
-     (14 à 19 %), car le contact n'est pas amorti ;
-   - appuis simples qui décollent : l'application **minore** l'effort total sur
-     les appuis (26 à 36 %) et le soulèvement (29 %), car la ligne en l'air
-     garde l'amortissement des modes « appuis fermés », plus rapides.
-
-   La cause est établie : une émulation d'ADAMOS, avec les masses et raideurs
-   de l'application, retrouve PIPESTRESS (0,7 % d'écart médian), et les deux
-   méthodes concordent sans amortissement (`tests/adamos.test.mjs`).
-   Recommandation : amortir selon la configuration du moment, au prix d'un
-   calcul de modes par configuration rencontrée ; effets et durée à mesurer
-   sur tous les exemples avant de choisir.
+   sur un cas extrême (23 appuis décollant en même temps), un jeu demande 6 à
+   8 s, contre 2,5 à 3,5 s avant la nouvelle règle d'amortissement. Sur le
+   collecteur (5 contacts), l'intégration est environ 7 % plus longue.
 
 ### 3 quater. Comparaisons à faire avec PIPESTRESS — à faire
 
@@ -150,8 +135,9 @@ adapté est disponible :
    « NL-ADAMOS » (`validation/nl-adamos*`), mêmes accélérations des deux côtés.
    Résultats dans
    [validation/comparaison-adamos.md](validation/comparaison-adamos.md) :
-   0,2 % d'écart médian sans contact ; avec contacts, l'écart vient de la règle
-   d'amortissement, à décider (§ 3 bis, point 9).
+   0,2 % d'écart médian sans contact, 0,8 % avec contacts à 5 %
+   d'amortissement. La comparaison a fait changer la règle d'amortissement de
+   l'application (partie B, § 3 bis).
 2. **Jeu de données groupé `validation/nl-essais.fre`** : exécuté en deux
    passages (collecteur, puis ligne des réductions seule : les deux structures
    séparées arrêtaient le logiciel). Résultats dans
@@ -421,6 +407,7 @@ linéaire ne sont pas modifiés.
 | Ajustement des signaux | itérations sur les amplitudes de Fourier, puis ondelettes dans le temps (Al Atik et Abrahamson) sur une bande admise de 1,04 à 1,2 fois la cible ; dérive corrigée en fin de génération | une seule valeur visée : plus serré, mais creusait la densité (ligne BM3) et a été abandonnée |
 | Spectre que les signaux ne peuvent pas suivre | avertissement dès la saisie, d'après les jeux préparés en fond (dépassement de plus de 30 % sur la bande utile), et de nouveau au calcul ; l'import de l'accélération de plancher est conseillé | critère a priori sur la forme du spectre (rapport pic / accélération à période nulle de Levy) : écarté, il se trompait sur les exemples |
 | Intégration dans le temps | partie linéaire exacte (Nigam et Jennings, analyse modale rapide de Wilson), sans amortissement numérique ; effort de contact appliqué à sa valeur moyenne sur le pas, ce qui conserve l'énergie (THEORIE § 8.3) | schéma HHT-α (α = −0,05), utilisé jusqu'en décembre 2026 : amortissait et ralentissait les modes élevés |
+| Amortissement quand les contacts changent d'état | le taux s'applique aux modes de la configuration du moment, comme la méthode ADAMOS (THEORIE § 8.3) ; écart médian de 0,8 % avec PIPESTRESS à 5 %. Loi ajustée : 1,6 % du taux s'il est constant, 15 % localement s'il est variable | modes de la configuration de départ (jusqu'en décembre 2026) : chocs sur butées surestimés de 14 à 19 %, appuis qui décollent **sous-estimés** de 26 à 36 % ; ou modes recalculés à chaque configuration : mêmes résultats, durée prohibitive avec de nombreux contacts |
 | Pas de temps | vingtième de la période de coupure ; quarante pas par période de contact tant qu'un contact est hors de son état de départ | pas plus fins : écart de 0,1 % en moyenne sur le collecteur |
 | Vecteurs de la base réduite par contact | suite allongée jusqu'à six fois la fréquence de contact, 32 au plus | 97 % de la masse du nœud, 12 au plus (jusqu'en décembre 2026) : efforts de choc surestimés jusqu'à 49 % et efforts normaux secondaires sous-estimés jusqu'à 55 % sur le collecteur |
 | Bilan d'énergie des chocs | affiché avec les résultats, avertissement au-delà de 2 % (choix EasyPipeStress) | — |

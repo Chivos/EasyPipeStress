@@ -1343,7 +1343,8 @@ chacun, le système « de base » est la tuyauterie dans cet état : supports
 linéaires, dispositifs auto-bloquants, et contacts tels qu'ils sont — un appui
 en contact y est un ressort, un jeu ouvert n'y figure pas. C'est le système
 réel avant séisme : ses modes portent l'amortissement modal du cas, et tant
-qu'aucun contact ne change d'état le calcul est exactement linéaire. Deux états
+qu'aucun contact ne change d'état le calcul est exactement linéaire. Quand un
+contact change d'état, l'amortissement suit (§ 8.3). Deux états
 qui laissent les mêmes contacts actifs partagent le même système. Sa raideur prend le
 module choisi pour les analyses dynamiques (à froid par défaut, § 3.1), quel que
 soit l'état de départ.
@@ -1438,6 +1439,42 @@ Les zones sont corrigées toutes ensemble pendant huit itérations, puis une
 seule à la fois, la première incohérente (règle de Murty [27], qui exclut les
 cycles).
 
+**Amortissement : celui des modes du moment.** Quand un contact quitte son état
+de départ, les modes de la tuyauterie ne sont plus les mêmes, et le taux du cas
+doit s'appliquer aux nouveaux. C'est la règle de la méthode ADAMOS, qui les
+recalcule à chaque changement d'état. Sans les recalculer, elle s'écrit
+
+    C = f(K),   f(ω²) = 2·ξ(ω)·ω
+
+où K est la raideur réduite de la configuration du moment : f appliquée à une
+matrice donne à chacun de ses modes l'amortissement f(ω²). La fonction est
+ajustée une fois par cas, sur une somme de sept fractions,
+
+    f(x) ≈ Σₚ aₚ·x/(x + sₚ²)
+
+et chaque fraction se calcule exactement pour toute configuration (formule de
+Woodbury) avec un petit système, à autant d'inconnues que de contacts ayant
+changé d'état. Les systèmes sont gardés par configuration. L'amortissement
+C·q̇ est appliqué en effort constant sur le pas fin, à la vitesse moyenne prévue
+sur ce pas ; les autres termes restent exacts.
+
+- *Précision de la loi* : 1,6 % du taux de 0,2 à 2000 Hz pour un taux constant.
+  Pour le taux variable (§ 8.1.8), quatre fractions sont ajoutées autour des
+  changements de pente ; l'écart y atteint localement 15 % du taux.
+- *Précision sur une oscillation libre* (ligne en l'air, 0,5 à 2 Hz) : taux
+  obtenu entre 0,99 et 1,00 fois le taux saisi.
+- *Vérification* : à 5 % d'amortissement, 0,8 % d'écart médian avec la méthode
+  ADAMOS de PIPESTRESS sur des butées à jeu et sur des appuis simples qui
+  décollent (`validation/comparaison-adamos.md`).
+
+*Règle précédente.* Jusqu'en décembre 2026, l'amortissement restait celui des
+modes de la configuration de départ. Une ligne décollée de ses appuis gardait
+donc l'amortissement, trop fort pour elle, de la ligne posée : face à
+PIPESTRESS, l'effort total des appuis était sous-estimé de 26 à 36 % et le
+soulèvement de 29 %, sur un cas à fort séisme vertical. À l'inverse, un choc sur
+une butée ouverte au départ n'était pas amorti, et son effort surestimé de 14 à
+19 %.
+
 **Pas de temps.** Un vingtième de la période de coupure (1,5 ms à 33 Hz). Tant
 que tous les contacts sont dans leur état de départ, le résultat est exact à ces
 instants ; le pas ne joue que sur la lecture des pics (1,2 % au plus, pour une
@@ -1446,8 +1483,8 @@ contact quitte son état de départ, l'intervalle est repris avec un pas fin d'u
 quarantième de la période de contact (raideur du contact sur la masse qu'il met
 en jeu), gardé jusqu'à deux intervalles après son retour. Sur le collecteur,
 l'écart avec un calcul de référence (pas fins cinq fois plus courts) est de
-0,1 % en moyenne quadratique ; au plus, 0,14 % sur les efforts de choc, 0,6 % sur
-les efforts et 1,7 % sur un moment.
+0,1 % en moyenne quadratique ; au plus, 0,4 % sur les efforts, chocs compris, et
+0,2 % sur les moments (grandeurs d'au moins un dixième du maximum).
 
 **Bilan d'énergie.** Le seul écart possible vient des pas où un contact change de
 branche. Il est cumulé, rapporté à la plus grande énergie de la réponse, affiché
@@ -1621,16 +1658,15 @@ Tests automatiques (`tests/transient.test.mjs`) :
 - Un problème à chocs est sensible aux détails du calcul : deux calculs
   également légitimes (bases différentes, pas différents) s'écartent de
   quelques pour-cent sur les maxima. C'est la raison d'être des jeux multiples.
-- Amortissement : le taux saisi s'applique aux modes de la configuration de
-  départ, même quand les contacts changent d'état. Par rapport à un
-  amortissement des modes de la configuration du moment (méthode ADAMOS), les
-  chocs sur des butées ouvertes au départ sont majorés, mais le soulèvement et
-  la retombée d'appuis simples sont **minorés** : sur un cas à fort séisme
-  vertical comparé à PIPESTRESS, 29 % sur le soulèvement et 26 à 36 % sur
-  l'effort total des appuis (`validation/comparaison-adamos.md`,
-  QUESTIONS § 3 bis, point 9).
+  À très faible amortissement, des chocs répétés deviennent chaotiques : à
+  0,5 %, sur la ligne « NL-ADAMOS », multiplier le séisme par 1,0001 fait passer
+  un effort de choc de 25 à 34 kN. À 5 %, il varie de moins de 1 %.
+- Amortissement variable avec la fréquence : hors de l'état de départ des
+  contacts, le taux appliqué s'écarte de la loi saisie, de 15 % au plus autour
+  des changements de pente (§ 8.3).
 - L'effort de choc dépend de la raideur du contact et de la finesse du
-  maillage près du contact ; aucun amortissement propre au choc n'est ajouté.
+  maillage près du contact ; aucun amortissement propre au choc n'est ajouté à
+  celui des modes.
 - Le spectre du cas est supposé donné à l'amortissement du cas, sauf si un
   autre amortissement est indiqué pour les spectres (§ 8.1) ; avec la loi
   d'amortissement variable et sans cette indication, l'accélérogramme est

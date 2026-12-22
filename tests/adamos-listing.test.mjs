@@ -20,19 +20,19 @@ test('NL-ADAMOS, sans contact : l’application retrouve PIPESTRESS', () => {
   within(rows, rows.map((r) => r.id), 'app', -1.1, 1.1);
 });
 
-test('NL-ADAMOS, butées à jeu : l’émulation retrouve PIPESTRESS, l’application le majore', () => {
+test('NL-ADAMOS, butées à jeu : l’application et l’émulation retrouvent PIPESTRESS', () => {
   const rows = compare('stops', { listed });
-  within(rows, ['B1 FY', 'B2 FX', 'B3 FY', '20 DY', '40 DX', '40 DY', '60 DY'], 'emulated', -2, 2);
-  assert.ok(median(rows.map((r) => Math.abs(deviation(r, 'emulated')))) < 1.5);
-  // contact non amorti dans l'application : efforts de choc plus grands (QUESTIONS § 3 bis, point 9)
-  within(rows, ['B1 FY', 'B2 FX', 'B3 FY'], 'app', 0, 22);
-  within(rows, ['20 DY', '40 DX', '40 DY', '60 DY'], 'app', 0, 5);
+  for (const key of ['app', 'emulated']) {
+    within(rows, ['B1 FY', 'B2 FX', 'B3 FY', '20 DY', '40 DX', '40 DY', '60 DY'], key, -2, 2);
+    assert.ok(median(rows.map((r) => Math.abs(deviation(r, key)))) < 1.5);
+  }
 });
 
-test('NL-ADAMOS, appuis qui décollent : l’émulation retrouve PIPESTRESS, l’application le minore', () => {
+test('NL-ADAMOS, appuis qui décollent : l’application et l’émulation retrouvent PIPESTRESS', () => {
   const rows = compare('rests', { listed });
-  within(rows, ['A1 FZ', 'A2 FZ', 'A3 FZ', '20 DZ', '40 DZ'], 'emulated', -3, 3);
-  assert.ok(median(rows.map((r) => Math.abs(deviation(r, 'emulated')))) < 1.5);
-  // écart connu, dû à la règle d'amortissement (QUESTIONS § 3 bis, point 9) : à resserrer quand elle changera
-  within(rows, ['A1 FZ', 'A2 FZ', 'A3 FZ', '40 DZ'], 'app', -38, 3);
+  // l'amortissement des modes « appuis fermés », gardé en l'air, donnerait −26 à −36 % (THEORIE § 8.3)
+  for (const key of ['app', 'emulated']) {
+    within(rows, ['A1 FZ', 'A2 FZ', 'A3 FZ', '20 DZ', '40 DZ'], key, -3, 3);
+    assert.ok(median(rows.map((r) => Math.abs(deviation(r, key)))) < 1.5);
+  }
 });

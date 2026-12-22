@@ -19,6 +19,7 @@
 
 import { symmetricEigen, DenseLU, dotRange } from '../core/linalg.js';
 import { branch, zoneOf } from './contact.js';
+import { contactDamping } from './contact-damping.js';
 
 const dotM = (a, b, m) => {
   let s = 0;
@@ -187,6 +188,14 @@ export function unitResponses(omega, xi, h) {
  * ressort tant que le contact reste sur la même branche de sa loi : le schéma ne crée pas d'énergie
  * et reste stable pour toute raideur de contact.
  *
+ * Amortissement : ξᵢ est celui des modes de la configuration de départ, compris dans la partie exacte.
+ * Quand un contact en sort, les modes de la tuyauterie changent et le taux doit s'appliquer aux nouveaux
+ * (`damping`, contact-damping.js). La partie exacte est alors prise sans amortissement, et C·q̇ appliqué
+ * en effort constant sur le pas, à la vitesse moyenne (q₁ − q₀)/h prévue avec les efforts de contact du
+ * début du pas. Essais de vibration libre : stable dès 4 pas par période de contact jusqu'à 50 %
+ * d'amortissement ; l'application en prend 40. Garder les ξᵢ et n'appliquer que l'écart serait imprécis :
+ * l'amortissement d'une ligne en l'air serait la petite différence de deux grands termes.
+ *
  * Un pas se résout dans l'espace des contacts : x₁ = x_p − S·F̄, où x_p est le déplacement des
  * contacts sans écart d'effort et S = Ψ·diag(s)·Ψᵀ leur souplesse sur le pas ; la zone de chaque
  * contact est supposée, ΔF₁ en est déduit, et l'hypothèse est contrôlée jusqu'à cohérence.
@@ -204,6 +213,8 @@ export function unitResponses(omega, xi, h) {
  *                   raideur du contact déjà comptée dans le système de base (0 par défaut). Seul
  *                   l'écart à ce ressort linéaire est appliqué en effort : ΔF = F(d) − f0 − k0·(d − d0)
  * @param substeps   nombre de pas fins par pas courant quand un contact n'est pas dans son état de départ
+ * @param damping    loi d'amortissement (fitDamping) : le taux suit alors les modes de la configuration du
+ *                   moment ; absente, l'amortissement reste celui de la configuration de départ
  * @param onStep     (q, dF, ground) appelée à chaque état enregistré (coordonnées, écarts d'effort ΔF
  *                   des contacts, accélération du sol dans chaque direction excitée) : fin de chaque
  *                   pas courant, points réguliers des intervalles à pas fin, instant du pic d'effort
@@ -217,7 +228,7 @@ export function unitResponses(omega, xi, h) {
  *          energy : { defect, peak } : énergie créée ou perdue par le calcul aux changements de
  *          branche des contacts (somme des écarts), et plus grande énergie mécanique de la réponse
  */
-export function integrate({ omega, xi, gamma, acc, contacts, dt, steps, substeps = 1, onStep, onFrame = null, frameStride = 1, initial = null }) {
+export function integrate({ omega, xi, gamma, acc, contacts, dt, steps, substeps = 1, damping = null, onStep, onFrame = null, frameStride = 1, initial = null }) {
   const m = omega.length, nc = contacts.length;
   const n = nc ? Math.max(1, Math.round(substeps)) : 1;
   const laws = contacts.map(relativeLaw);
@@ -225,22 +236,34 @@ export function integrate({ omega, xi, gamma, acc, contacts, dt, steps, substeps
   contacts.forEach((c, k) => psi.set(c.psi, k * m));
   const coarse = stepScheme(omega, xi, psi, nc, dt);
   const fine = n > 1 ? stepScheme(omega, xi, psi, nc, dt / n) : coarse;
+  const damper = damping?.length && nc ? contactDamping({ omega, fit: damping, psi, nc, kappa: (c, z) => laws[c].kappa[z] }) : null;
+  if (damper) for (const S of new Set([coarse, fine])) S.free = stepScheme(omega, new Float64Array(m), psi, nc, S.h);
 
   // état courant et état à la fin du pas essayé : coordonnées, vitesses ; par contact, variation de
-  // déplacement x depuis l'état de départ, écart d'effort ΔF, branche de la loi
-  const state = () => ({ q: new Float64Array(m), v: new Float64Array(m), x: new Float64Array(nc), dF: new Float64Array(nc), zone: Int8Array.from(laws, (l) => l.zone0) });
+  // déplacement x depuis l'état de départ, écart d'effort ΔF, branche de la loi ; push : Ψᵀ·ΔF
+  const state = () => ({ q: new Float64Array(m), v: new Float64Array(m), x: new Float64Array(nc), dF: new Float64Array(nc), push: new Float64Array(m), zone: Int8Array.from(laws, (l) => l.zone0) });
   let now = state(), next = state();
   const total = Float64Array.from(contacts, (c) => c.f0); // effort total de chaque contact
   const free = new Float64Array(nc); // déplacement des contacts à la fin du pas, sans effort nouveau
-  const mean = new Float64Array(nc); // effort moyen F̄ de chaque contact sur le pas…
-  const modal = new Float64Array(m); // … et sa projection sur la base
+  const mean = new Float64Array(nc); // effort moyen F̄ de chaque contact sur le pas
+  const speed = new Float64Array(m), drag = new Float64Array(m); // amortissement hors de l'état de départ : vitesse moyenne du pas, effort
   const solver = contactSolver(laws);
   const changes = new Array(nc).fill(0);
   const maxForce = contacts.map((c) => Math.abs(c.f0));
   let fineSteps = 0, refined = 0, unconverged = 0, defect = 0, peakEnergy = 0;
 
+  /** Efforts des contacts projetés sur la base : Ψᵀ·ΔF. */
+  const project = (dF, out) => {
+    out.fill(0);
+    for (let c = 0; c < nc; c++) {
+      const f = dF[c];
+      if (f !== 0) for (let i = 0, o = c * m; i < m; i++) out[i] += psi[o + i] * f;
+    }
+  };
   /** Pas de `now` vers `next` sous un chargement modal allant linéairement de p0 à p1. */
-  const advance = (S, p0, p1) => {
+  const advance = (scheme, p0, p1) => {
+    const current = damper?.at(now.zone); // configuration des contacts, si ce n'est plus celle de départ
+    const S = current ? scheme.free : scheme;
     const { A, B, C, D, Av, Bv, Cv, Dv } = S;
     const { q, v, x, dF } = now, { q: q1, v: v1, x: x1, dF: dF1 } = next;
     for (let i = 0; i < m; i++) {
@@ -249,6 +272,15 @@ export function integrate({ omega, xi, gamma, acc, contacts, dt, steps, substeps
       v1[i] = Av[i] * u + Bv[i] * w + Cv[i] * a + Dv[i] * b;
     }
     if (!nc) return;
+    if (current) {
+      // vitesse moyenne du pas, prévue avec les efforts de contact du début du pas
+      for (let i = 0; i < m; i++) speed[i] = (q1[i] - S.s[i] * now.push[i] - q[i]) / S.h;
+      damper.apply(current, speed, drag);
+      for (let i = 0; i < m; i++) {
+        q1[i] -= S.s[i] * drag[i];
+        v1[i] -= S.g[i] * drag[i];
+      }
+    }
     for (let c = 0; c < nc; c++) {
       let s = dotRange(psi, c * m, q1, 0, m);
       for (let b = 0; b < nc; b++) if (dF[b] !== 0) s -= S.half[c * nc + b] * dF[b];
@@ -256,19 +288,17 @@ export function integrate({ omega, xi, gamma, acc, contacts, dt, steps, substeps
     }
     next.zone.set(now.zone);
     if (!solver.solve(S, free, next)) unconverged++;
+    project(dF1, next.push);
     let acting = false;
     for (let c = 0; c < nc; c++) {
-      const f = 0.5 * (dF[c] + dF1[c]);
-      mean[c] = f;
-      if (f === 0) continue;
-      if (!acting) modal.fill(0);
-      acting = true;
-      for (let i = 0, o = c * m; i < m; i++) modal[i] += psi[o + i] * f;
+      mean[c] = 0.5 * (dF[c] + dF1[c]);
+      if (dF[c] !== 0 || dF1[c] !== 0) acting = true;
     }
     if (!acting) return;
     for (let i = 0; i < m; i++) {
-      q1[i] -= S.s[i] * modal[i];
-      v1[i] -= S.g[i] * modal[i];
+      const f = 0.5 * (now.push[i] + next.push[i]);
+      q1[i] -= S.s[i] * f;
+      v1[i] -= S.g[i] * f;
     }
   };
   /** Le pas essayé est retenu : changements d'état, efforts maximaux, bilan d'énergie. */
@@ -320,6 +350,7 @@ export function integrate({ omega, xi, gamma, acc, contacts, dt, steps, substeps
       total[c] = l.force(z, x);
       maxForce[c] = Math.max(maxForce[c], Math.abs(total[c]));
     });
+    project(now.dF, now.push);
   }
   // état au pic d'effort de chaque contact dans l'intervalle en cours
   const peak = new Float64Array(nc), peakAt = new Int32Array(nc);
@@ -440,6 +471,7 @@ function stepScheme(omega, xi, psi, nc, h) {
     S.s[i] = s;
     S.g[i] = g;
   }
+  S.h = h;
   S.half = new Float64Array(nc * nc);
   for (let a = 0; a < nc; a++) {
     for (let b = 0; b <= a; b++) {

@@ -27,6 +27,7 @@ au temporel ne sont affichés et lus qu'avec ce solveur.
 | `src/fem/psd.js` | Densité spectrale : densité cible d'un spectre (`targetPsd`), densité d'un signal et contrôle (`psdProfile`, `psdCheck`), réglages `PSD` |
 | `src/fem/signal.js` | Outils de base, sans dépendance : tirage pseudo-aléatoire, FFT, intégration exacte de l'oscillateur, spectre de réponse, correction de ligne de base, corrélation |
 | `src/fem/transient.js` | Base réduite (`reducedBasis` : modes, vecteurs de correction, vecteurs de Ritz des contacts) et intégration (`integrate` : partie linéaire exacte, état des contacts, bilan d'énergie) |
+| `src/fem/contact-damping.js` | Amortissement des modes de la configuration du moment : loi ajustée une fois par cas (`fitDamping`), application par configuration (`contactDamping`) ; appelé par `integrate` |
 | `src/fem/extremes.js` | Recherche des extrêmes des grandeurs suivies (`extremesSearch`), en écartant sans calcul celles qui ne peuvent pas changer ; réglages `SEARCH`, sans effet sur les résultats |
 | `src/fem/contact.js` | Lois des contacts (zones, branches, effort) : communes au solveur non linéaire |
 | `src/core/records.js` | Lecture et écriture des fichiers d'accélérogrammes (import, export CSV) |
@@ -38,6 +39,7 @@ au temporel ne sont affichés et lus qu'avec ce solveur.
 | `src/ui/results.js`, `src/ui/report.js` | Carte du calcul temporel et note de calcul |
 | `src/ui/panels.js` | Champs du cas sismique, tableau des accélérogrammes importés |
 | `tests/transient.test.mjs`, `tests/integration.test.mjs`, `tests/records.test.mjs`, `tests/wavelet.test.mjs` | Tests du solveur, du schéma d'intégration, des signaux et des ondelettes |
+| `tests/contact-damping.test.mjs` | Loi d'amortissement ajustée, taux de chaque mode d'une configuration quelconque, oscillation d'une ligne décollée |
 | `tests/transient-reactions.test.mjs` | Réactions de chaque exemple livré : base réduite comparée à tous les modes |
 | `tests/adamos.test.mjs`, `tests/adamos-listing.test.mjs` | Cas « NL-ADAMOS » : fichiers PIPESTRESS, recoupement par une méthode indépendante, comparaison aux valeurs relevées |
 | `tests/aster.test.mjs`, `tests/contact-references.test.mjs` | Comparaisons du solveur à des cas publiés |
@@ -109,7 +111,7 @@ clic « Calculer »         ▼
 | 1. Coefficients | `unitResponses`, `stepScheme` : réponse exacte de chaque coordonnée sur le pas ; un jeu pour le pas de base, un pour le pas fin |
 | 2. Pas de base | `advance` : tous les contacts dans leur état de départ et au repos depuis `SETTLE` intervalles ; le résultat est exact |
 | 3. Contrôle | si un contact quitte son état de départ, l'intervalle est repris depuis son début, en pas fins |
-| 4. Pas fin | `contactSolver` : zones supposées, petit système en efforts de contact, zones contrôlées et corrigées (toutes ensemble, puis une à la fois) ; systèmes factorisés gardés par combinaison de zones |
+| 4. Pas fin | `contactSolver` : zones supposées, petit système en efforts de contact, zones contrôlées et corrigées (toutes ensemble, puis une à la fois) ; systèmes factorisés gardés par combinaison de zones. Hors de l'état de départ, l'amortissement vient de `contactDamping` et la partie exacte est prise sans amortissement (`scheme.free`) |
 | 5. Bilan | travail des contacts comparé à l'énergie de leurs ressorts (`energy.defect`, `energy.peak`) |
 
 ## Étapes d'un tirage (`drawAccelerogram`)
@@ -163,6 +165,9 @@ réutilisés.
   tâches de fond.
 - Tant qu'aucun contact ne change d'état, le calcul est exactement linéaire
   (§ 8.2 de la théorie), et son résultat ne dépend pas du pas de temps.
+- Le taux d'amortissement s'applique aux modes de la configuration du moment :
+  dans l'état de départ par les ξᵢ de la partie exacte, ailleurs par
+  `contactDamping`, jamais par les deux à la fois.
 - Les vecteurs de la base réduite sont orthonormés par rapport à la masse, modes
   compris : sans cela, l'intégration avec contacts diverge.
 - `extremesSearch` rend les extrêmes du calcul complet : ses réglages ne jouent

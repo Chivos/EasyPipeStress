@@ -369,16 +369,13 @@ function sheet(c, record) {
   p('- **Émulation** : ce que devrait donner ADAMOS d’après sa description, avec les mêmes masses et raideurs (`emulation-adamos.mjs`). C’est une estimation, pas un résultat de PIPESTRESS ; les résultats sont dans [comparaison-adamos.md](comparaison-adamos.md). La première colonne garde les modes jusqu’à 100 Hz et traite les autres en statique, comme le champ `FR` ; la seconde garde tous les modes.');
   p('- **Sensibilité** : variation des valeurs de l’application pour ± 1 % sur les jeux (passage 1) ou sur le séisme vertical (passage 2). Un écart plus petit n’a pas de signification.');
   p('- Déplacements et efforts : maximum en valeur absolue, variation due au seul séisme.', '');
-  p('**La différence attendue tient à l’amortissement.** ADAMOS applique les 5 % aux modes de la configuration du moment, contacts compris ; l’application, aux modes de la configuration de départ. Sans amortissement, l’application et l’émulation concordent (test automatique `tests/adamos.test.mjs`).', '');
+  p('Les deux méthodes appliquent les 5 % aux modes de la configuration du moment, contacts compris : ADAMOS et l’émulation en recalculant ces modes, l’application par une formule équivalente (THEORIE § 8.3).', '');
   p('## 6. Passage 1 — butées à jeu', '');
   table(c.stops, c.near.stops, c.emulated.stops, p);
   p(`Changements d’état B1 / B2 / B3 : ${ownChanges(c.stops)} pour l’application (calcul prolongé de 3 s après le signal), ${changes(c.emulated.stops[0])} pour l’émulation.`, '');
-  p('Les butées sont ouvertes au départ. Pendant un choc, l’émulation amortit aussi le contact : ses efforts de choc sont plus faibles. L’application est ici **majorante**.', '');
   p('## 7. Passage 2 — appuis simples', '');
   table(c.lift, c.near.lift, c.emulated.lift, p);
   p(`Changements d’état A1 / A2 / A3 : ${ownChanges(c.lift)} pour l’application, ${changes(c.emulated.lift[0])} pour l’émulation. Les efforts sur A1, A2 et A3 sont des variations : l’effort total sur l’appui s’obtient en ajoutant le poids.`, '');
-  p('Les appuis sont fermés au départ, avec des modes verticaux plus rapides. Quand la ligne décolle, l’application garde l’amortissement de ces modes, trop fort pour la ligne en l’air. Le soulèvement et l’effort de retombée y sont plus faibles : l’application est ici **minorante**.', '');
-  p('Les calculs l’ont confirmé : PIPESTRESS suit l’émulation ([comparaison-adamos.md](comparaison-adamos.md)). La convention d’amortissement du solveur temporel est à revoir (QUESTIONS § 3 bis, point 9).', '');
   return out.join('\n');
 }
 

@@ -43,21 +43,22 @@ const supportForce = (r, label, axis) => {
 
 test('NL-ADAMOS : valeurs de l’application dans la fiche', () => {
   const stops = runAnalysis(JSON.parse(read('nl-adamos.json')));
-  for (const [label, axis, value] of [['B1', 1, 16715], ['B2', 0, 18954], ['B3', 1, 14742], ['PF1', 2, 401], ['A2', 2, 2478]]) near(supportForce(stops, label, axis), value, 0.01, label);
+  for (const [label, axis, value] of [['B1', 1, 14157], ['B2', 0, 16540], ['B3', 1, 12418], ['PF1', 2, 401], ['A2', 2, 2479]]) near(supportForce(stops, label, axis), value, 0.01, label);
   const lift = runAnalysis(JSON.parse(read('nl-adamos-2.json')));
-  for (const [label, axis, value] of [['A1', 2, 6085], ['A2', 2, 9320], ['PF1', 0, 3016]]) near(supportForce(lift, label, axis), value, 0.01, label);
+  for (const [label, axis, value] of [['A1', 2, 11740], ['A2', 2, 14330], ['PF1', 0, 3017]]) near(supportForce(lift, label, axis), value, 0.01, label);
 });
 
-test('solveur temporel : même réponse qu’une méthode à modes recalculés, sans amortissement', () => {
+test('solveur temporel : même réponse qu’une méthode à modes recalculés', () => {
   const seconds = 2;
   const short = (r) => ({ ...r, ...Object.fromEntries(['X', 'Y', 'Z'].map((d) => [d, r[d].slice(0, seconds / r.dt + 1)])) });
   const cases = [
     ['butées à jeu', twin({ record: short(record), stops: STOPS }), [['B1', 1], ['B2', 0], ['B3', 1]], [['20', 1], ['40', 0], ['40', 1], ['60', 1]]],
     ['appuis qui décollent', twin({ record: short(amplified(record, LIFT_FACTOR)), lift: true }), [], [['20', 2], ['40', 2], ['60', 2]]],
   ];
-  for (const [name, model, forces, moves] of cases) {
+  // presque sans amortissement : contacts et intégration seuls ; à 5 % : règle d'amortissement en plus
+  for (const damping of [0.01, 5]) for (const [name, model, forces, moves] of cases) {
     const lc = model.loadCases.find((c) => c.type === 'seismic');
-    lc.damping = 0.01; // les deux méthodes n'amortissent pas les mêmes modes : comparaison presque sans amortissement
+    lc.damping = damping;
     const result = runAnalysis(model);
     const { nodes, elements, supports } = result.mesh;
     const first = nodes.length * 6 + elements.length * 12;
@@ -70,6 +71,6 @@ test('solveur temporel : même réponse qu’une méthode à modes recalculés, 
     const app = runSet(shared, 0);
     const ref = emulateAdamos({ model, result, picks });
     assert.ok(ref.changes.some((n) => n > 5), `${name} : trop peu de chocs (${ref.changes})`);
-    picks.forEach((k, i) => near(app.worst[k], ref.worst[i], i < forces.length ? 0.03 : 0.01, `${name}, ${[...forces, ...moves][i]}`));
+    picks.forEach((k, i) => near(app.worst[k], ref.worst[i], i < forces.length ? 0.03 : 0.01, `${name}, ${damping} %, ${[...forces, ...moves][i]}`));
   }
 });

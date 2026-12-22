@@ -197,9 +197,10 @@ Sa méthode temporelle à contacts (modes réévalués à chaque changement d'é
 est ADAMOS (carte `PACC`). **Comparaison faite** sur le cas « NL-ADAMOS », une
 ligne plus simple que le collecteur, qui isole les butées à jeu puis les appuis
 simples ([comparaison-adamos.md](comparaison-adamos.md)). `emulation-adamos.mjs`
-reproduit la méthode avec les masses et raideurs de l'application, et retrouve
-PIPESTRESS à 0,7 % près en médiane : l'écart de l'application vient de sa règle
-d'amortissement (QUESTIONS § 3 bis, point 9). Le collecteur pourra suivre.
+reproduit la méthode avec les masses et raideurs de l'application. La
+comparaison a fait changer la règle d'amortissement de l'application, qui
+retrouve maintenant PIPESTRESS à 0,8 % près en médiane (THEORIE § 8.3). Le
+collecteur pourra suivre.
 
 ### 3.7 Manuels de vérification d'autres logiciels
 

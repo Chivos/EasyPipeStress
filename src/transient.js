@@ -42,7 +42,8 @@ import { recordCheck, groundMotion, averageCheck, SRP } from './fem/motion-check
 import { targetPsd, PSD } from './fem/psd.js';
 import { recordsHash } from './core/records.js';
 import { spectrumAt, zpa } from './fem/spectral.js';
-import { spectrumFor, dampingOf, dynamicMesh } from './loads/seismic.js';
+import { spectrumFor, dampingOf, dampingBends, dynamicMesh } from './loads/seismic.js';
+import { fitDamping } from './fem/contact-damping.js';
 import { pack, unpack } from './loads/common.js';
 import { G_STD } from './core/units.js';
 import { RIGID_T } from './components/support.js';
@@ -365,7 +366,7 @@ export function prepareTimeHistory(ctx, lc, { nonlinear = null, factor = 1, opti
   const L = bases[bases.length - 1].L;
   // 5. pas de temps, puis données d'un jeu
   const time = timeSteps(plan, options, bases, sup.contacts);
-  const shared = sharedData({ plan, time, bases, groups, laws: sup.laws, factor, record, L });
+  const shared = sharedData({ plan, time, bases, groups, laws: sup.laws, factor, record, L, dampingFit: fitDamping((f) => dampingOf(lc, f), dampingBends(lc)) });
   const finish = (results) => finishTimeHistory({ results, plan, sup, groups, bases, time, sysRef, L, nonlinear, factor, cutoff });
   return { key: historyKey(lc, factor), count: plan.count, shared, finish };
 }
@@ -427,7 +428,8 @@ const along = (c, v) => v[c.node * 6] * c.dir[0] + v[c.node * 6 + 1] * c.dir[1] 
  * Modèle réduit d'une configuration de départ.
  *  - système de base : supports linéaires, auto-bloquants, et contacts dans leur état de départ.
  *    C'est le système réel avant séisme : ses modes portent l'amortissement modal du cas, et tant
- *    qu'aucun contact ne change d'état le calcul est exactement linéaire ;
+ *    qu'aucun contact ne change d'état le calcul est exactement linéaire (ensuite, l'amortissement
+ *    suit la configuration du moment : fem/contact-damping.js) ;
  *  - base réduite : modes jusqu'à la coupure, vecteurs de correction statique (une charge M·r par
  *    direction excitée, une force unité par contact), et pour chaque contact une suite de vecteurs
  *    de Ritz allongée jusqu'à restituer la masse du nœud de contact (un choc sur un contact raide
@@ -572,7 +574,7 @@ function timeSteps(plan, options, bases, contacts) {
  * tâche de fond. Elles portent le plan des accélérogrammes (pour les générer ou les lire) et, par
  * configuration de départ, le modèle réduit et les états qui en partent.
  */
-function sharedData({ plan, time, bases, groups, laws, factor, record, L }) {
+function sharedData({ plan, time, bases, groups, laws, factor, record, L, dampingFit }) {
   const { dt, steps, substeps } = time;
   return {
     spectra: plan.spectra,
@@ -593,6 +595,7 @@ function sharedData({ plan, time, bases, groups, laws, factor, record, L }) {
     steps,
     scale: factor * G_STD,
     substeps,
+    dampingFit,
     responses: L,
     // enregistrement du mouvement du premier jeu : une image toutes les 2 ms environ, plus serrées pendant les chocs
     record,
@@ -867,6 +870,7 @@ export function runSet(shared, s) {
         dt,
         steps,
         substeps,
+        damping: shared.dampingFit,
         onStep: search.add,
         onFrame: film?.add,
         frameStride: shared.frameStride,

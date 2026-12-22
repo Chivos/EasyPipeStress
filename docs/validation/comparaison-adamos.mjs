@@ -3,8 +3,8 @@
 // Trois calculs sont mis en regard, grandeur par grandeur :
 //   - PIPESTRESS : listings/nl-adamos.json, relevé des sorties par lire-listing.mjs ;
 //   - application : modèles jumeaux nl-adamos.json et nl-adamos-2.json ;
-//   - émulation : emulation-adamos.mjs, avec les masses et raideurs de l'application et la règle
-//     d'amortissement d'ADAMOS. Elle sépare l'effet de cette règle de tout autre écart.
+//   - émulation : emulation-adamos.mjs, avec les masses et raideurs de l'application, mais une autre
+//     méthode de calcul (modes recalculés). Elle sépare l'effet du modèle de celui de la méthode.
 //
 // Usage : node docs/validation/comparaison-adamos.mjs (réécrit comparaison-adamos.md)
 import fs from 'node:fs';
@@ -121,14 +121,16 @@ function sheet(results, listed) {
 
 Solveur temporel de l’application face à la carte \`PACC\` de PIPESTRESS, sur les mêmes accélérations. Modèle, jeux de données et marche à suivre : [nl-adamos-valeurs-attendues.md](nl-adamos-valeurs-attendues.md). Fiche écrite par \`comparaison-adamos.mjs\` à partir de \`listings/nl-adamos.json\`.
 
-- **Application** : solveur temporel. Le taux d’amortissement s’applique aux modes de la configuration de départ.
-- **Émulation** : méthode ADAMOS programmée d’après sa description (\`emulation-adamos.mjs\`), avec les masses et raideurs de l’application. Le taux s’applique aux modes de la configuration du moment.
+- **Application** : solveur temporel.
+- **Émulation** : méthode ADAMOS programmée d’après sa description (\`emulation-adamos.mjs\`), avec les masses et raideurs de l’application.
+
+Dans les trois calculs, le taux d’amortissement s’applique aux modes de la configuration du moment, contacts compris. Jusqu’en décembre 2026, l’application l’appliquait aux modes de la configuration de départ ; c’est cette comparaison qui a fait changer la règle (THEORIE § 8.3).
 
 ## 1. Conclusions
 
 **Sans contact, l’application est validée** : ${middle('linear', 'app')} d’écart médian sur les déplacements, réactions et moments.
 
-**L’émulation reproduit PIPESTRESS**, avec un écart médian de ${middle('stops', 'emulated')} sur les butées et de ${middle('rests', 'emulated')} sur les appuis simples. L’écart entre l’application et PIPESTRESS vient donc de ce qui les distingue : la règle d’amortissement.
+**Avec contacts, l’application est validée à 5 % d’amortissement** : ${middle('stops', 'app')} d’écart médian sur les butées à jeu et ${middle('rests', 'app')} sur les appuis simples qui décollent. L’émulation, par une méthode différente, donne les mêmes valeurs.
 
 | Butées à jeu, 5 % | Application | Émulation |
 |---|---|---|
@@ -144,10 +146,10 @@ ${line('Soulèvement au point 40', 'rests', ['40 DZ'])}
 ${line('Effort vertical aux ancrages', 'rests', ['PF1 FZ', 'PF2 FZ'])}
 ${all('rests')}
 
-1. **Butées ouvertes au départ : l’application est majorante.** Le contact n’y est pas amorti.
-2. **Appuis simples fermés au départ : l’application est minorante.** La ligne en l’air garde l’amortissement des modes « appuis fermés », plus rapides : il est trop fort pour elle. Le soulèvement et l’effort de retombée sont sous-estimés. C’est le point à corriger (QUESTIONS § 3 bis, point 9).
-3. **Moments au droit des supports à contact** : l’émulation dépasse PIPESTRESS de ${span('stops', ['Moment en 20', 'Moment en 60'], 'emulated')} aux points 20 et 60 avec les modes jusqu’à 300 Hz, et de ${span('stops100', ['Moment en 20', 'Moment en 60'], 'emulated')} jusqu’à 100 Hz. L’écart diminue quand PIPESTRESS garde plus de modes : il vient vraisemblablement de sa troncature modale, qui arrondit la pointe de moment sous un effort concentré. Même constat aux trois appuis simples (${span('rests', ['Moment en 20', 'Moment en 40', 'Moment en 60'], 'emulated')}). Aux autres points, les moments de l’émulation concordent à 2 % près.
-4. **À 0,5 % d’amortissement**, l’application n’est plus systématiquement majorante sur les butées (${span('lowDamping', ['B1 FY', 'B2 FX', 'B3 FY'])}). Les chocs répétés sont alors très sensibles au moindre détail : même l’émulation s’écarte de PIPESTRESS (${span('lowDamping', ['B1 FY', 'B2 FX', 'B3 FY'], 'emulated')}).
+1. **Effet de la nouvelle règle d’amortissement.** Avec l’ancienne, l’application majorait les efforts de choc sur les butées (+14 à +19 %) et minorait les appuis qui décollent : effort total −26 à −36 %, soulèvement −29 %, effort vertical aux ancrages −61 %.
+2. **Moments au droit des supports à contact** : l’application dépasse PIPESTRESS de ${span('stops', ['Moment en 20', 'Moment en 60'])} aux points 20 et 60 avec les modes jusqu’à 300 Hz, et de ${span('stops100', ['Moment en 20', 'Moment en 60'])} jusqu’à 100 Hz ; l’émulation aussi. L’écart diminue quand PIPESTRESS garde plus de modes : il vient vraisemblablement de sa troncature modale, qui arrondit la pointe de moment sous un effort concentré. Même constat aux trois appuis simples (${span('rests', ['Moment en 20', 'Moment en 40', 'Moment en 60'])}). Aux autres points, les moments de l’application concordent à 2 % près.
+3. **Petits efforts verticaux aux ancrages** : ${span('rests', ['PF1 FZ', 'PF2 FZ'])} au passage 2, et leur moment MY. L’émulation s’en écarte dans le même sens (${span('rests', ['PF1 FZ', 'PF2 FZ'], 'emulated')}).
+4. **À 0,5 % d’amortissement, un seul signal ne permet pas de comparer.** L’application s’écarte de ${span('lowDamping', ['B1 FY', 'B2 FX', 'B3 FY'])} sur les butées, l’émulation de ${span('lowDamping', ['B1 FY', 'B2 FX', 'B3 FY'], 'emulated')}. Les chocs répétés sont alors chaotiques : multiplier le séisme par 1,0001 fait passer l’effort sur B1 de 25 à 34 kN, et pour des variations de 0,5 % au plus il va de 25 à 43 kN (24 à 48 kN avec l’ancienne règle). À 5 %, il varie de moins de 1 %. D’où l’intérêt de plusieurs jeux d’accélérogrammes.
 
 ## 2. Passage 0 — linéaire, sans butée
 
