@@ -135,8 +135,9 @@ const fhfileText = () => `${[
     `FHFILECOMMAND  NL-ADAMOS ${title}`, `FILE_COMP  ${FOLDER}${name}.comp`, `FILE_LOAD  ${FOLDER}nl-adamos.load`, `FILE_TAC   ${FOLDER}${name}.tac`, 'END', '*']),
 ].join('\n')}\n`;
 const pipestressText = () => `${[
-  `* A ADAPTER : DOSSIER ${FOLDER} (SANS ESPACE) ET NUMERO DE CALCUL`,
-  ...['nl-adamos', 'nl-adamos-2'].flatMap((name, i) => [`PIPESTRESS   ${i + 1}`, `USER_PATH    ${FOLDER}`, `DATA         ${name}.fre`, `THACC        ${name}.tac`, 'END', '*']),
+  `* A ADAPTER : DOSSIER ${FOLDER} (SANS ESPACE)`,
+  '* SELON LA VERSION, LE PREMIER MOT-CLE EST CONTROL AU LIEU DE PIPESTRESS',
+  ...['nl-adamos', 'nl-adamos-2'].flatMap((name) => ['PIPESTRESS   1', `USER_PATH    ${FOLDER}`, `DATA         ${name}.fre`, `THACC        ${name}.tac`, 'END', '*']),
 ].join('\n')}\n`;
 
 // ---------------------------------------------------------------------------------------
@@ -149,7 +150,7 @@ const num = (x, d = 3) => String(+x.toFixed(d)).replace(/^(-?\d+)$/, '$1.');
 function deck(limits = null) {
   const L = [];
   const p = (...s) => L.push(...s);
-  p(`IDEN JB=${limits ? 2 : 1} CD=8 IU=0 OU=0 GR=-Z VA=0 PL=/NL-ADAMOS${limits ? '-2' : ''}/`, 'TITL CV=10 MD=1 HS=1 PR=0 BL=3', `* ${'='.repeat(68)}`);
+  p(`IDEN JB=1 CD=8 IU=0 OU=0 GR=-Z VA=0 PL=/NL-ADAMOS${limits ? '-2' : ''}/`, 'TITL CV=10 MD=1 HS=1 PR=0 BL=3', `* ${'='.repeat(68)}`);
   if (!limits) {
     p('* NL-ADAMOS, PASSAGE 1 : BUTEES LATERALES A JEU SOUS SEISME',
       '*  CAS 1  : POIDS (CONTROLE DU MODELE)',
@@ -294,12 +295,13 @@ function sheet(c, record) {
   p('## 1. `THACC` ou `THAFF` ?', '');
   p('`THACC` : accélérations imposées aux supports, donc un séisme (cartes `RACC` et `PACC`). `THAFF` : forces appliquées en des points de la ligne, par exemple un coup de bélier (cartes `GCAS` et `PCAS`). Ici, `THACC`.', '');
   p('## 2. Lancer les calculs', '');
+  p(`ADAMOS est la méthode de calcul de la carte \`PACC\`, pas un programme à installer. \`${FOLDER}\` n’est qu’un exemple de dossier de travail : n’importe quel dossier convient, sauf celui des programmes.`, '');
   p('| Étape | Fichiers | Résultat |', '|---|---|---|');
   p('| 1. Copier les fichiers dans un dossier sans espace dans son chemin | tous | — |');
   p(`| 2. Remplacer \`${FOLDER}\` par ce dossier | \`nl-adamos-fhfile.cmd\`, \`nl-adamos-pipestress.cmd\` | — |`);
   p('| 3. Programme FHFILE | `nl-adamos-fhfile.cmd`, `nl-adamos.comp`, `nl-adamos-2.comp`, `nl-adamos.load` | `nl-adamos.tac`, `nl-adamos-2.tac` (fichiers THACC, binaires) |');
   p('| 4. PIPESTRESS, deux passages | `nl-adamos-pipestress.cmd`, `nl-adamos.fre`, `nl-adamos-2.fre` | `.pri`, `.prd` et `.prr` des deux passages |', '');
-  p('Les fichiers `.cmd` sont des fichiers de commandes de FHFILE et de PIPESTRESS, pas des scripts Windows : ne pas les ouvrir par un double-clic. Si PIPESTRESS est lancé depuis son interface, y indiquer le fichier `.tac` comme fichier THACC.', '');
+  p('Les fichiers `.cmd` sont des fichiers de commandes de FHFILE et de PIPESTRESS, pas des scripts Windows : ne pas les ouvrir par un double-clic. Selon la version du logiciel, le premier mot-clé du fichier de commandes de PIPESTRESS est `CONTROL` au lieu de `PIPESTRESS`. Si PIPESTRESS est lancé depuis son interface, y indiquer le fichier `.tac` comme fichier THACC.', '');
   p('Il faut deux passages, car PIPESTRESS n’accepte qu’une carte `PACC` par exécution. Sorties utiles : fréquences, poids, et rapports R-1, R-1.1, R-3 et R-6 des cas 40 et 50 (`.prr`).', '');
   p('**Points à surveiller au premier passage**', '');
   p('- `RACC` et `PACC` dans la même exécution (passage 1) : si le logiciel refuse, supprimer les trois lignes de la carte `RACC`.');

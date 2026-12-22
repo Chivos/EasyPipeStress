@@ -8,6 +8,8 @@ Comparaison du solveur temporel de l’application avec la méthode ADAMOS de PI
 
 ## 2. Lancer les calculs
 
+ADAMOS est la méthode de calcul de la carte `PACC`, pas un programme à installer. `C:\ADAMOS\` n’est qu’un exemple de dossier de travail : n’importe quel dossier convient, sauf celui des programmes.
+
 | Étape | Fichiers | Résultat |
 |---|---|---|
 | 1. Copier les fichiers dans un dossier sans espace dans son chemin | tous | — |
@@ -15,7 +17,7 @@ Comparaison du solveur temporel de l’application avec la méthode ADAMOS de PI
 | 3. Programme FHFILE | `nl-adamos-fhfile.cmd`, `nl-adamos.comp`, `nl-adamos-2.comp`, `nl-adamos.load` | `nl-adamos.tac`, `nl-adamos-2.tac` (fichiers THACC, binaires) |
 | 4. PIPESTRESS, deux passages | `nl-adamos-pipestress.cmd`, `nl-adamos.fre`, `nl-adamos-2.fre` | `.pri`, `.prd` et `.prr` des deux passages |
 
-Les fichiers `.cmd` sont des fichiers de commandes de FHFILE et de PIPESTRESS, pas des scripts Windows : ne pas les ouvrir par un double-clic. Si PIPESTRESS est lancé depuis son interface, y indiquer le fichier `.tac` comme fichier THACC.
+Les fichiers `.cmd` sont des fichiers de commandes de FHFILE et de PIPESTRESS, pas des scripts Windows : ne pas les ouvrir par un double-clic. Selon la version du logiciel, le premier mot-clé du fichier de commandes de PIPESTRESS est `CONTROL` au lieu de `PIPESTRESS`. Si PIPESTRESS est lancé depuis son interface, y indiquer le fichier `.tac` comme fichier THACC.
 
 Il faut deux passages, car PIPESTRESS n’accepte qu’une carte `PACC` par exécution. Sorties utiles : fréquences, poids, et rapports R-1, R-1.1, R-3 et R-6 des cas 40 et 50 (`.prr`).
 
