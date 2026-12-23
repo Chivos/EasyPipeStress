@@ -240,7 +240,7 @@ test('jeux de données de comparaison : cartes d’analyse dans l’ordre impos�
   const { checkAnalysisOrder, checkReferenceCase, checkGappedDynamics } = await import('../docs/validation/valeurs-attendues-collecteur.mjs');
   const dir = new URL('../docs/validation/', import.meta.url);
   const decks = fs.readdirSync(dir).filter((f) => f.endsWith('.fre'));
-  assert.equal(decks.length, 9);
+  assert.equal(decks.length, 15);
   for (const f of decks) {
     const text = fs.readFileSync(new URL(f, dir), 'utf8');
     assert.ok(checkAnalysisOrder(text), f);

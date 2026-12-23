@@ -301,7 +301,7 @@ Domaine de la figure : D_o/t_n ≤ 100 (l'application signale les points au-del�
 | (3) Brides à une ou deux extrémités : i et k corrigés par c = h^(1/6) ou h^(1/3) | Pas de correction | non traité |
 | (5) Piquage renforcé, t_e > 1,5·t_n : h = 4,05·t_n/r | Appliqué | conforme |
 | (6) Conditions d'emploi des formules de piquage (renforcement du C 3643, axe normal, espacement, rayons de raccordement, R_m/T_r ≤ 50, r′_m/R_m ≤ 0,5) | R_m/T_r ≤ 50 et r′_m/R_m ≤ 0,5 signalées par un avertissement ; les autres conditions ne sont pas contrôlées | partiel |
-| (7) Réductions : α ≤ 60° et réduction concentrique ; D/t ≤ 100 aux deux bouts ; épaisseur du corps au moins égale à t₁, à t₂ dans la partie cylindrique du petit bout | Hors de ces conditions, i = 2,0 avec avertissement ; réduction excentrique : formule appliquée avec avertissement ; épaisseur du corps non contrôlée | conforme (condition c non contrôlée) |
+| (7) Réductions : α ≤ 60° et réduction concentrique ; D/t ≤ 100 aux deux bouts ; épaisseur du corps au moins égale à t₁, à t₂ dans la partie cylindrique du petit bout | Hors de ces conditions, i = 2,0 avec avertissement ; réduction excentrique : formule appliquée avec l'angle de la génératrice inclinée et un avertissement, comme PIPESTRESS (QUESTIONS § 7 bis) ; épaisseur du corps non contrôlée | conforme (condition c non contrôlée) |
 | (9) Les coudes moulés peuvent être bien plus épais que les tubes ; négliger cette surépaisseur peut fausser le calcul | Une épaisseur propre au coude peut être saisie (h, k, i, raideur et Z) | conforme |
 | Correction de pression de k et i des coudes | Absente de la figure ; proposée en option dans l'application (formule des codes ASME), décochée par défaut | hors code |
 

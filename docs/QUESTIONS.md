@@ -25,7 +25,7 @@ catégories, sous le même numéro.
 | 1 | Fréquence f_ZPA de la réponse rigide | A – à décider |
 | 1 bis | Mode retenu au-delà de la coupure | B |
 | 2 | Module d'élasticité du modal et du séisme | B |
-| 3 | Mouvements sismiques différentiels d'ancrages | A – évolution |
+| 3 | Mouvements sismiques différentiels d'ancrages | A – évolution, mise de côté |
 | 3 bis | Solveur temporel | A (points ouverts) et B (choix faits) |
 | 3 ter | Cumul CQC et masse manquante : écart avec PIPESTRESS | C |
 | 3 quater | Comparaisons à faire avec PIPESTRESS | A – à vérifier |
@@ -49,6 +49,7 @@ catégories, sous le même numéro.
 | 14 | Interface en anglais | C |
 | 15 | Affichage des jeux sur la déformée amplifiée | B |
 | 16 | Contrôle d'équilibre : seuil d'avertissement | B |
+| 17 | Extrémités de coude : torsion et flexion hors plan | C |
 
 # A. En cours
 
@@ -64,9 +65,10 @@ catégories, sous le même numéro.
   avertissement signale déjà une coupure placée dans la zone amplifiée du
   spectre.
 
-### 3. Mouvements sismiques différentiels d'ancrages — évolution
+### 3. Mouvements sismiques différentiels d'ancrages — évolution, mise de côté
 
 Non traités (pas de déplacements imposés sismiques, pas de spectres multiples).
+Mis de côté par l'utilisateur (décembre 2026) : à reprendre sur demande.
 
 ### 3 bis. Solveur temporel : points ouverts — à décider, à vérifier, évolution
 
@@ -154,6 +156,16 @@ adapté est disponible :
 
    Reste à faire, si besoin : la variante `BL=8` au lieu de `BL=3` (inertie
    de rotation des masses, § 13 bis).
+3. **Ligne « COMPLEXE », statique et séisme spectral, un jeu par code**
+   (`validation/cx-*.fre`) — **à exécuter**. Première comparaison des
+   contraintes de l'EN 13480-3 et du CODETI, et première de l'ASME B31.3 avec un
+   logiciel. Tracé dans l'espace, deux zones de température, trois spectres
+   différents, équations combinées dépassées. Valeurs et écarts attendus :
+   [validation/cx-valeurs-attendues.md](validation/cx-valeurs-attendues.md).
+4. **La même ligne en solveur temporel, quatre butées à jeu**
+   (`validation/cx-adamos*`) — **à exécuter**. Contraintes du cas temporel
+   comprises, jamais comparées jusqu'ici :
+   [validation/cx-adamos-valeurs-attendues.md](validation/cx-adamos-valeurs-attendues.md).
 
 ## Codes de vérification
 
@@ -199,7 +211,17 @@ Ce que fait PIPESTRESS (cas « NL-ESSAIS », cinq réductions,
 | Soudure brute, défaut d'alignement déclaré ≤ 0,1·t (`MM`) | 1,0 | 1,8 (pas de saisie du défaut) |
 | Soudure à l'entrée de la réduction | seulement si déclarée ; sinon indice du corps, et 1,0 sur le tube amont | toujours, aux deux extrémités |
 | Angle du cône non donné | 60°, d'où i = 2,0 sur le corps | i = 2,0 sur le corps, avec avertissement (choix B, § 7 bis) |
-| Réduction excentrique | même formule que la concentrique | idem |
+| Réduction excentrique (`ERED`) | même carte et même formule que la concentrique (`CRED`), avec l'angle donné | idem |
+
+**Réductions excentriques** : la figure C 3680.1 (note 7) ne couvre que les
+concentriques, et le C 3680 d) donne alors i = C₂·K₂/2, sans valeurs pour ce
+composant. PIPESTRESS leur applique la formule des concentriques : sur
+« NL-ESSAIS », la réduction R4 a i = 1,199 = 0,5 + 0,01·17,8·√(60,3/3,91).
+C'est aussi la conclusion rapportée d'une étude par éléments finis d'Avent, Sadd
+et Rodabaugh (WRC Bulletin 285, 1983 ; texte non lu, résumé trouvé par recherche) :
+la méthode du code pour les concentriques convient si α est l'angle de cône
+maximal. L'application prend cet angle, celui de la génératrice inclinée,
+et signale que le composant sort du tableau. Rien à changer.
 
 L'angle non donné est tranché (partie B, § 7 bis). Questions restantes, sans
 rien changer pour l'instant :
@@ -253,6 +275,9 @@ vérification σ₅ de C3.3.4-3 (§ 11) irait avec.
 
 ### 11. Vérifications non reprises — évolution
 
+- Efforts occasionnels autres que le séisme (décharge d'une soupape, par
+  exemple) : mis de côté par l'utilisateur (décembre 2026), à reprendre sur
+  demande.
 - Fluage (σ₅) et mouvement d'ancrage unique non répété (σ₆) : EN 13480-3 et
   CODETI.
 - Brides aux extrémités des coudes, coudes à secteurs, tés extrudés, piquages
@@ -698,6 +723,21 @@ listing `validation/listings/nl-collecteur-piquage.json` est retrouvé : seules
 les contraintes au point 80 diffèrent du jeu principal, et elles concordent
 (éq. (10) de la dérivation 61,93 MPa contre 61,90). Deux choix en découlent,
 notés au § 8 bis de la partie B.
+
+### 17. Extrémités de coude : torsion et flexion hors plan — résolu
+
+- **Constat (décembre 2026)**, trouvé par le contre-calcul indépendant des
+  contraintes (`tests/codes-independants.test.mjs`) : aux extrémités d'un coude,
+  la torsion et la flexion hors plan étaient séparées suivant la corde de
+  l'élément, inclinée de 5° environ sur le tube, au lieu de la tangente à l'arc.
+- **Correction** : la direction de l'axe est maintenant la tangente. Les moments
+  du coude sont ceux du tube droit qui le suit.
+- **Effet** : ASME B31.3, et méthodes alternatives de l'EN 13480-3 et du CODETI.
+  Jusqu'à ± 5 % sur la contrainte de certains points de coude ; taux maximal
+  inchangé sur les exemples, sauf le collecteur, où il passe de 1,00 à 0,86 (un
+  point de coude dépasse maintenant tout juste S_A : l'admissible (1b)
+  s'applique). RCC-M, et méthodes directes de l'EN 13480-3 et du CODETI :
+  inchangés, car seul le moment résultant y intervient.
 
 ### 14. Interface en anglais — résolu
 

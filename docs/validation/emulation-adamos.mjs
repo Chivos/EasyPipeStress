@@ -37,12 +37,13 @@ function oscillator(w, xi, h) {
  * @param cutoff         Hz : au-delà, les modes répondent en statique (champ FR de la carte PACC)
  * @param step           pas de temps (s) ; les changements d'état sont détectés à ce pas
  * @param sampling       intervalle de relevé des grandeurs (s)
+ * @param basisCutoff    Hz : modes de la ligne gardés pour décrire les configurations (tous par défaut)
  * @returns {{ worst: number[], range: number[][], changes: number[], maxForce: number[], configurations: number }}
  */
-export function emulateAdamos({ model, result, picks, cutoff = Infinity, step = 5e-5, sampling = 5e-4 }) {
+export function emulateAdamos({ model, result, picks, cutoff = Infinity, step = 5e-5, sampling = 5e-4, basisCutoff = 1e9 }) {
   const lc = model.loadCases.find((c) => c.type === 'seismic');
   const xi = (w) => dampingOf(lc, w / (2 * Math.PI)); // taux constant ou variable avec la fréquence
-  const { shared } = prepareTimeHistory({ model, mesh: result.mesh, sys: result.sys }, lc, { nonlinear: result.nonlinear, options: { basisCutoff: 1e9, basisModes: 5000 } });
+  const { shared } = prepareTimeHistory({ model, mesh: result.mesh, sys: result.sys }, lc, { nonlinear: result.nonlinear, options: { basisCutoff, basisModes: 5000 } });
   const { omega, gamma, contacts, starts, data, unique, map, sign } = shared.bases[0];
   const m = omega.length, nc = contacts.length, d0 = starts[0];
   const record = lc.records[0], components = ['X', 'Y', 'Z'].map((d) => record[d]);

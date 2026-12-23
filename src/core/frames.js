@@ -82,31 +82,51 @@ export function endPlane(e, end) {
 }
 
 /**
- * Moments de flexion dans le plan (Mi) et hors plan (Mo) du composant aux deux
- * extrémités de chaque élément : [Mi₁, Mo₁, Mi₂, Mo₂] par élément (N·mm). Mi est
- * le moment porté par la normale au plan (coude, té). Sans plan défini (tube
- * droit), les deux flexions locales My, Mz sont reprises telles quelles. La
- * projection est linéaire : pour un séisme, elle est faite mode par mode avant
- * les combinaisons (src/loads/common.js).
+ * Axe du tube à une extrémité d'élément, en repère local de l'élément : son propre axe, ou, sur un
+ * coude, la tangente à l'arc. L'élément y est une corde, inclinée de la moitié de son angle : sans
+ * cette correction, une part de la torsion passerait dans la flexion hors plan, et inversement.
+ */
+function endAxisLocal(e, end) {
+  const { normal, radius } = e.bend ?? {};
+  const l = normal ? Math.hypot(...normal) : 0;
+  if (!(l > 1e-12 && radius > 0)) return [1, 0, 0];
+  const half = Math.asin(Math.min(1, e.L / (2 * radius))) * (end === 0 ? -1 : 1);
+  // rotation de la corde autour de la normale : cos·x + sin·(n × x)
+  const [ny, nz] = [dot(e.R.slice(3, 6), normal) / l, dot(e.R.slice(6, 9), normal) / l];
+  return [Math.cos(half), Math.sin(half) * nz, -Math.sin(half) * ny];
+}
+
+/** Moments rendus par planeMoments à chaque extrémité d'élément : dans le plan, hors plan, torsion. */
+export const PLANE_MOMENTS = 3;
+
+/**
+ * Moments aux deux extrémités de chaque élément, rapportés au plan du composant et à l'axe du
+ * tube : [Mi₁, Mo₁, Mt₁, Mi₂, Mo₂, Mt₂] par élément (N·mm). Mi est le moment porté par la normale
+ * au plan (coude, té), Mt la torsion, Mo la flexion hors plan. Sans plan défini (tube droit), les
+ * deux flexions locales My, Mz sont reprises telles quelles. La projection est linéaire : pour un
+ * séisme, elle est faite mode par mode avant les combinaisons (src/loads/common.js).
  */
 export function planeMoments(elemForces, mesh) {
+  // directions de Mi, Mo et Mt dans le repère local de l'élément
   const proj = mesh.planeProj ?? (mesh.planeProj = mesh.elements.map((e) => [0, 1].map((end) => {
-    const n = endPlane(e, end);
-    if (!n) return [1, 0];
-    const ny = dot(e.R.slice(3, 6), n);
-    const nz = dot(e.R.slice(6, 9), n);
-    const l = Math.hypot(ny, nz);
-    return l > 1e-9 ? [ny / l, nz / l] : [1, 0];
+    const axis = endAxisLocal(e, end);
+    const plane = endPlane(e, end);
+    if (!plane) return [[0, 1, 0], [0, 0, 1], axis];
+    // normale au plan, débarrassée de sa composante suivant l'axe du tube
+    const n = [0, 3, 6].map((k) => dot(e.R.slice(k, k + 3), plane));
+    const along = dot(n, axis);
+    const across = n.map((v, k) => v - along * axis[k]);
+    const l = Math.hypot(...across);
+    if (!(l > 1e-9)) return [[0, 1, 0], [0, 0, 1], axis];
+    const normal = across.map((v) => v / l);
+    return [normal, cross(axis, normal), axis];
   })));
-  const out = new Float64Array(mesh.elements.length * 4);
+  const out = new Float64Array(mesh.elements.length * 2 * PLANE_MOMENTS);
   for (let ie = 0; ie < mesh.elements.length; ie++) {
     for (const end of [0, 1]) {
-      const o = ie * 12 + (end === 0 ? 3 : 9);
-      const [cy, cz] = proj[ie][end];
-      const my = elemForces[o + 1];
-      const mz = elemForces[o + 2];
-      out[ie * 4 + end * 2] = my * cy + mz * cz;
-      out[ie * 4 + end * 2 + 1] = -my * cz + mz * cy;
+      const o = ie * 12 + end * 6 + 3;
+      const m = [elemForces[o], elemForces[o + 1], elemForces[o + 2]];
+      for (let k = 0; k < PLANE_MOMENTS; k++) out[(ie * 2 + end) * PLANE_MOMENTS + k] = dot(m, proj[ie][end][k]);
     }
   }
   return out;

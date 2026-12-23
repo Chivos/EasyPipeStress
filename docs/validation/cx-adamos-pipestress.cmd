@@ -1,0 +1,14 @@
+* A LANCER DEPUIS LE DOSSIER DES FICHIERS
+* SELON LA VERSION, LE PREMIER MOT-CLE EST CONTROL AU LIEU DE PIPESTRESS
+PIPESTRESS   1
+USER_PATH    .\
+DATA         cx-adamos-0.fre
+THACC        cx-adamos.tac
+END
+*
+PIPESTRESS   1
+USER_PATH    .\
+DATA         cx-adamos.fre
+THACC        cx-adamos.tac
+END
+*
