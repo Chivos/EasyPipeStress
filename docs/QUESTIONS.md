@@ -229,15 +229,22 @@ Une fiche de valeurs par code, et S calculée quand elle n'est pas saisie : fait
   tableau **GA5.6.1-1** pour les tuyauteries soumises à une réglementation.
 - **EN 13480-3 §5.2** : règle reprise d'une documentation de logiciel, à
   confirmer sur le texte.
-- **RCC-M, annexe Z I** : S_y et S_u à chaud, E et α des deux matériaux
-  `Z2CN18-10-RCCM` et `P265GH-RCCM` (E et α indicatifs, S_y à chaud absente), et
-  la note (2) du tableau des aciers austénitiques, qui s'applique aux tubes.
+- **RCC-M, annexe Z I** : la note (2) du tableau des contraintes admissibles des
+  aciers austénitiques, qui s'applique aux tubes.
 
-À décider : **anciennes valeurs indicatives de la bibliothèque**. Celles du P265GH
-sont plus élevées que le RCC-M à chaud : 118 MPa à 300 °C, pour 99 dans le tableau
-Z I 1.4 (tube M 1143), et 116 à 350 °C, où le tableau ne donne plus de valeur.
-Celles du Z2CN18-10 sont proches (−2 à +1 MPa). Les deux matériaux exacts ont été
-ajoutés à côté ; les anciens restent, les exemples et des projets s'en servant.
+À décider :
+
+- **Anciennes valeurs indicatives de la bibliothèque**, comparées au RCC-M 2012.
+  P265GH : S trop élevée à chaud (118 MPa à 300 °C, pour 99), et donnée à 350 °C,
+  où le tableau s'arrête ; α plus élevé de 2 à 3 %. Z2CN18-10 : S proche (−2 à
+  +1 MPa), α trop faible (−5 % à 100 °C, −2 % à 250 °C, −1 % à 350 °C). Les deux
+  matériaux exacts sont à côté ; les anciens restent, les exemples et des projets
+  s'en servant.
+- **S_y absente à certaines températures**, comme celle du P265GH à 50 et 100 °C :
+  S n'y est pas calculée. Avec un autre code que le RCC-M, un tube en
+  `P265GH-RCCM` entre 20 et 150 °C n'est donc pas vérifié tant que S_y n'est pas
+  complétée. Alternative : interpoler S_y entre deux températures données, comme
+  pour les autres colonnes.
 
 Évolution possible : **S en fluage avec le CODETI** (GA4.6.1 b, lu),
 f_F = S_Rhᵗ/C_S, C_S de 1,20 à 1,5 selon la durée de vie. Il faudrait une colonne

@@ -311,7 +311,7 @@ Domaine de la figure : D_o/t_n ≤ 100 (l'application signale les points au-del�
 |---|---|
 | C 3643 | Renforcement des piquages (condition a de la note 6 de la figure C 3680.1) |
 | C 3659 | Liaisons à brides |
-| Annexe Z I | Coefficient de dilatation (Z I 7.0), E (Z I 8.0), S_y et S_u à chaud des nuances de la bibliothèque ; S des nuances indicatives (celles des tubes M 1143 P265GH et M 3304 Z2CN18-10 sont relues), et la note (2) du tableau des aciers austénitiques |
+| Annexe Z I | Note (2) du tableau des contraintes admissibles S des aciers austénitiques, qui s'applique aux tubes. Les valeurs de `P265GH-RCCM` et `Z2CN18-10-RCCM` sont relues (S, S_y, S_u, α, E) ; celles des autres nuances de la bibliothèque sont indicatives |
 
 ## 6. Évolutions qui découlent du texte
 
