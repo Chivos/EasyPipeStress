@@ -213,7 +213,7 @@ export const rccmC = {
   short: 'RCC-M C 3650',
   reference: t('RCC-M édition 2012, modificatif 2015 — volume C (niveau 2), C 3650 : inéquations (6), (7), (8), (10)'),
   defaults: DEFAULT_PARAMS,
-  materialHelp: t('Valeurs par défaut indicatives : à remplacer par celles de l’Annexe Z I de l’édition du RCC-M applicable. Une colonne S vide est calculée d’après le Z III 310, jusqu’à 370 °C.'),
+  materialHelp: t('Matériaux dont le repère finit par RCCM : valeurs de l’Annexe Z I, édition 2012. Les autres valeurs par défaut sont indicatives. À remplacer par celles de l’édition du RCC-M applicable. Une colonne S vide est calculée d’après le Z III 310, jusqu’à 370 °C.'),
   allowable,
   /** Niveaux de critère sismique : éq. (10) par niveau, coefficient k fixé par le code. */
   levels: { B: { label: '10B', k: LEVEL_K.B }, C: { label: '10C', k: LEVEL_K.C }, D: { label: '10D', k: LEVEL_K.D } },

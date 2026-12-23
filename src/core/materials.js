@@ -118,51 +118,51 @@ export const DEFAULT_MATERIALS = [
       { T: 350, E: 180000, alpha: 13.6, S: 116, Sy: 141 },
     ],
   },
-  // Valeurs S lues dans le RCC-M (édition 2012, annexe Z I), avec R_e, R_m et S_y à 20 °C ; à 20 °C,
-  // température absente du tableau, S est celle de la règle Z III 310, égale à la valeur à 50 °C.
-  // E et α n'en viennent pas : valeurs indicatives des nuances ci-dessus, interpolées à 50 et 340 °C
-  // et prolongées linéairement de 350 à 370 °C.
+  // Valeurs lues dans le RCC-M (édition 2012, annexe Z I) : S, R_e et R_m minimales, S_y, S_u (colonne
+  // Rm), coefficient moyen de dilatation (Z I 7.0, colonne B, sous-groupes 1.1 et 3.1) et E (Z I 8.0).
+  // S à 20 °C, absente du tableau : règle Z III 310, égale à la valeur à 50 °C. E et α à 340, 360 et
+  // 370 °C : interpolés entre 300, 350 et 400 °C. Masse volumique : valeur usuelle.
   {
     id: 'Z2CN18-10-RCCM',
     family: 'inox-austenitique',
-    name: t('Z2CN18-10 (X2CrNi18-9, ~304L) – S du RCC-M 2012, E et α indicatifs'),
+    name: t('Z2CN18-10 (X2CrNi18-9, ~304L) – valeurs du RCC-M 2012'),
     density: 7900,
     nu: 0.3,
     Re: 175,
     Rm: 490,
-    origin: { source: 'RCC-M', edition: '2012', reference: t('annexe Z I, contraintes admissibles S, tube M 3304'), codes: ['rccm-c'], famille: 'inox-austenitique' },
+    origin: { source: 'RCC-M', edition: '2012', reference: t('annexe Z I : S, Z I 2.2, 3.2, 7.0 et 8.0, tube M 3304'), codes: ['rccm-c'], famille: 'inox-austenitique' },
     table: [
-      { T: 20, E: 197000, alpha: 15.3, S: 117, Sy: 173 },
-      { T: 50, E: 194750, alpha: 15.56, S: 117, Sy: '' },
-      { T: 100, E: 191000, alpha: 16.0, S: 117, Sy: '' },
-      { T: 150, E: 187000, alpha: 16.4, S: 117, Sy: '' },
-      { T: 200, E: 184000, alpha: 16.8, S: 109, Sy: '' },
-      { T: 250, E: 180000, alpha: 17.2, S: 102, Sy: '' },
-      { T: 300, E: 176000, alpha: 17.5, S: 97, Sy: '' },
-      { T: 340, E: 172800, alpha: 17.74, S: 94, Sy: '' },
-      { T: 350, E: 172000, alpha: 17.8, S: 94, Sy: '' },
-      { T: 360, E: 171200, alpha: 17.86, S: 93, Sy: '' },
-      { T: 370, E: 170400, alpha: 17.92, S: 92, Sy: '' },
+      { T: 20, E: 197000, alpha: 16.4, S: 117, Sy: 173, Rm: 483 },
+      { T: 50, E: 195000, alpha: 16.54, S: 117, Sy: 165, Rm: 481 },
+      { T: 100, E: 191500, alpha: 16.8, S: 117, Sy: 145, Rm: 450 },
+      { T: 150, E: 187500, alpha: 17.04, S: 117, Sy: 131, Rm: 420 },
+      { T: 200, E: 184000, alpha: 17.2, S: 109, Sy: 121, Rm: 404 },
+      { T: 250, E: 180000, alpha: 17.5, S: 102, Sy: 113, Rm: 400 },
+      { T: 300, E: 176500, alpha: 17.7, S: 97, Sy: 108, Rm: 395 },
+      { T: 340, E: 172900, alpha: 17.86, S: 94, Sy: 105, Rm: 390 },
+      { T: 350, E: 172000, alpha: 17.9, S: 94, Sy: 104, Rm: 389 },
+      { T: 360, E: 171200, alpha: 17.94, S: 93, Sy: 103, Rm: 388 },
+      { T: 370, E: 170400, alpha: 17.98, S: 92, Sy: 102, Rm: 387 },
     ],
   },
   {
     id: 'P265GH-RCCM',
     family: 'carbone',
-    name: t('P265GH (acier au carbone) – S du RCC-M 2012, E et α indicatifs'),
+    name: t('P265GH (acier au carbone) – valeurs du RCC-M 2012'),
     density: 7850,
     nu: 0.3,
     Re: 265,
     Rm: 410,
-    origin: { source: 'RCC-M', edition: '2012', reference: t('tableau Z I 1.4, tube M 1143'), codes: ['rccm-c'], famille: 'carbone' },
-    // le tableau ne donne pas de valeur au-delà de 300 °C
+    origin: { source: 'RCC-M', edition: '2012', reference: t('tableaux Z I 1.4, 2.1, 3.1, 7.0 et 8.0, tube M 1143'), codes: ['rccm-c'], famille: 'carbone' },
+    // tableaux sans valeur au-delà de 300 °C, et sans S_y à 50 et 100 °C
     table: [
-      { T: 20, E: 203000, alpha: 11.2, S: 117, Sy: 265 },
-      { T: 50, E: 201125, alpha: 11.39, S: 117, Sy: '' },
-      { T: 100, E: 198000, alpha: 11.7, S: 117, Sy: '' },
-      { T: 150, E: 195000, alpha: 12.1, S: 117, Sy: '' },
-      { T: 200, E: 191000, alpha: 12.5, S: 117, Sy: '' },
-      { T: 250, E: 188000, alpha: 12.9, S: 113, Sy: '' },
-      { T: 300, E: 184000, alpha: 13.3, S: 99, Sy: '' },
+      { T: 20, E: 204000, alpha: 10.92, S: 117, Sy: 265, Rm: 410 },
+      { T: 50, E: 203000, alpha: 11.14, S: 117, Sy: '', Rm: 410 },
+      { T: 100, E: 200000, alpha: 11.5, S: 117, Sy: '', Rm: 410 },
+      { T: 150, E: 197000, alpha: 11.87, S: 117, Sy: 199, Rm: 410 },
+      { T: 200, E: 193000, alpha: 12.24, S: 117, Sy: 188, Rm: 410 },
+      { T: 250, E: 189000, alpha: 12.57, S: 113, Sy: 170, Rm: 410 },
+      { T: 300, E: 185000, alpha: 12.89, S: 99, Sy: 149, Rm: 410 },
     ],
   },
 ];

@@ -90,17 +90,26 @@ test('Bibliothèque : P265GH-RCCM (tube M 1143) et Z2CN18-10-RCCM (tube M 3304),
   assert.deepEqual([20, 50, 100, 150, 200, 250, 300].map((T) => at('P265GH-RCCM', T)), [117, 117, 117, 117, 117, 113, 99]);
   assert.equal(lib('P265GH-RCCM').table.at(-1).T, 300, 'le tableau s’arrête à 300 °C');
   assert.deepEqual([20, 50, 100, 150, 200, 250, 300, 340, 350, 360, 370].map((T) => at('Z2CN18-10-RCCM', T)), [117, 117, 117, 117, 109, 102, 97, 94, 94, 93, 92]);
+  // la règle, appliquée aux S_y et S_u des tableaux, redonne S à chaque température, à l'arrondi près
   for (const id of ['P265GH-RCCM', 'Z2CN18-10-RCCM']) {
     const mat = lib(id);
     assert.deepEqual(mat.origin.codes, ['rccm-c']);
-    // à 20 °C, la règle redonne la valeur du tableau, arrondie au MPa
-    const [cold] = S({ ...mat, table: mat.table.map((r) => ({ ...r, S: '' })) }, 'rccm-c');
-    assert.equal(Math.round(cold), 117);
-    // aux autres températures, S_y et S_u ne sont pas dans la bibliothèque : pas de valeur devinée
-    assert.ok(S({ ...mat, table: mat.table.map((r) => ({ ...r, S: '' })) }, 'rccm-c').slice(1).every((v) => v === null));
+    const again = S({ ...mat, table: mat.table.map((r) => ({ ...r, S: '' })) }, 'rccm-c');
+    mat.table.forEach((r, i) => {
+      if (r.Sy === '') assert.equal(again[i], null, `${id} : S_y absente du tableau à ${r.T} °C, pas de valeur devinée`);
+      else assert.ok(Math.abs(again[i] - r.S) <= 0.5 + 1e-9, `${id} à ${r.T} °C : ${again[i]} pour ${r.S}`);
+    });
   }
-  // de 100 à 350 °C, 0,9·S_y indicative du Z2CN18-10 et 2/3·R_e redonnent le tableau à 1 MPa près
-  for (const r of lib('Z2CN18-10').table.slice(1)) near(Math.min((2 / 3) * 175, 0.9 * r.Sy), at('Z2CN18-10-RCCM', r.T), 1 / 90);
+  assert.deepEqual(lib('P265GH-RCCM').table.filter((r) => r.Sy === '').map((r) => r.T), [50, 100]);
+  // E et α moyen : valeurs des tableaux Z I 8.0 et 7.0, et interpolation entre 300, 350 et 400 °C
+  const c = materialAt(lib('P265GH-RCCM'), 250), i = lib('Z2CN18-10-RCCM');
+  assert.deepEqual([c.E, +(c.alpha * 1e6).toFixed(2)], [189000, 12.57]);
+  assert.deepEqual([materialAt(i, 250).E, +(materialAt(i, 250).alpha * 1e6).toFixed(2)], [180000, 17.5]);
+  const mix = (T, [t0, v0], [t1, v1]) => v0 + ((T - t0) / (t1 - t0)) * (v1 - v0);
+  for (const [T, e0, e1, a0, a1] of [[340, [300, 176500], [350, 172000], [300, 17.7], [350, 17.9]], [360, [350, 172000], [400, 168000], [350, 17.9], [400, 18.1]], [370, [350, 172000], [400, 168000], [350, 17.9], [400, 18.1]]]) {
+    near(materialAt(i, T).E, mix(T, e0, e1));
+    near(materialAt(i, T).alpha * 1e6, mix(T, a0, a1));
+  }
 });
 
 test('S calculée : données manquantes, fluage et familles hors règle — jamais de valeur devinée', () => {

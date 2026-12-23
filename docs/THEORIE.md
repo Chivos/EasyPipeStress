@@ -385,10 +385,13 @@ La colonne S des matériaux est la contrainte admissible de base **du code
 retenu** (S du RCC-M ou du B31.3, f de l'EN 13480-3 ou du CODETI). Les valeurs
 par défaut de la bibliothèque, établies pour le RCC-M, sont indicatives et à
 remplacer par celles du code, sauf deux matériaux : `Z2CN18-10-RCCM` et
-`P265GH-RCCM` portent les valeurs S de l'annexe Z I du RCC-M 2012 (tubes M 3304
-et M 1143), leurs R_e et R_m minimales et S_y à 20 °C. Leurs E et α restent
-indicatifs, et S_y à chaud n'est pas renseignée. Le P265GH-RCCM s'arrête à
-300 °C, comme le tableau.
+`P265GH-RCCM` portent les valeurs de l'annexe Z I du RCC-M 2012 (tubes M 3304 et
+M 1143) : S, R_e et R_m minimales, S_y, S_u, coefficient moyen de dilatation
+(tableau Z I 7.0) et E (tableau Z I 8.0). La règle Z III 310 appliquée à ces S_y
+et S_u redonne S à 0,5 MPa près. Ne viennent pas des tableaux : S à 20 °C (règle
+Z III 310), E et α à 340, 360 et 370 °C (interpolés) et la masse volumique (valeur
+usuelle). Le P265GH-RCCM s'arrête à 300 °C, et S_y n'y est pas donnée à 50 et
+100 °C, comme dans les tableaux.
 
 **Une fiche par code.** Chaque matériau porte une fiche de valeurs (T, E, α, S,
 résistances) par code ; le calcul utilise celle du code du projet. Changer de
