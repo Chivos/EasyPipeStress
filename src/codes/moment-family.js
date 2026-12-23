@@ -22,7 +22,7 @@ import { materialAt, refTemperature } from '../core/materials.js';
 import { summarize } from './common.js';
 import { pipeSection } from '../core/sections.js';
 import { reducerSif } from '../components/reducer.js';
-import { resultant, torsion, planeBending, momentRow, planeMomentRow, ecOverEh, checkPoint, loadSets, activeLoads } from './shared.js';
+import { resultant, planeMomentsAt, momentRow, planeMomentRow, ecOverEh, checkPoint, loadSets, activeLoads } from './shared.js';
 import { t } from '../i18n.js';
 
 /** Section des contraintes : épaisseur nominale, corrosion déduite si l'option du projet est cochée. */
@@ -95,9 +95,9 @@ export function momentCheck(spec, { model, mesh, cases }) {
       // k : facteur appliqué aux moments du cas (étendue ramenée au module à froid)
       const bend = (c, primary, k = 1) => {
         if (!alt) return (k * (primary ? i75 : fac.i) * resultant(c.elemForces, ie, end)) / Z;
-        const [Mi, Mo] = planeBending(c, ie, end);
+        const [Mi, Mo, Mt] = planeMomentsAt(c, ie, end);
         const [a, b] = primary ? [Math.max(1, 0.75 * ii), Math.max(1, 0.75 * io)] : [ii, io];
-        return (k * Math.hypot(a * Mi, b * Mo, torsion(c.elemForces, ie, end))) / Z;
+        return (k * Math.hypot(a * Mi, b * Mo, Mt)) / Z;
       };
       const mRow = (name, c, k = 1) => (alt ? planeMomentRow(name, c, ie, end, k) : momentRow(name, c, ie, end, k));
       const momExtra = alt ? { momentCols: PLANE_COLS, momentTitle: PLANE_TITLE } : {};

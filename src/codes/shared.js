@@ -4,6 +4,7 @@
 
 import { seismicLevels } from '../loads/seismic.js';
 import { verifiedLevels } from './common.js';
+import { PLANE_MOMENTS } from '../core/frames.js';
 import { t } from '../i18n.js';
 
 /** Moment résultant √(Mt² + My² + Mz²) à une extrémité d'élément (N·mm). */
@@ -15,11 +16,8 @@ export function resultant(f, ie, end) {
 /** Effort normal à une extrémité d'élément (N, valeur algébrique du repère local). */
 export const axialForce = (f, ie, end) => f[ie * 12 + (end === 0 ? 0 : 6)];
 
-/** Moment de torsion à une extrémité d'élément (N·mm). */
-export const torsion = (f, ie, end) => f[ie * 12 + (end === 0 ? 3 : 9)];
-
-/** Moments de flexion dans le plan et hors plan du composant (N·mm), cf. core/frames.js. */
-export const planeBending = (c, ie, end) => [c.elemPlane[ie * 4 + end * 2], c.elemPlane[ie * 4 + end * 2 + 1]];
+/** Moments dans le plan et hors plan du composant, et torsion : [Mi, Mo, Mt] (N·mm), cf. core/frames.js. */
+export const planeMomentsAt = (c, ie, end) => c.elemPlane.slice((ie * 2 + end) * PLANE_MOMENTS, (ie * 2 + end + 1) * PLANE_MOMENTS);
 
 /** Ligne du tableau des moments du détail de calcul (N·m) : torsion, deux flexions locales, résultant. */
 export function momentRow(name, c, ie, end, k = 1) {
@@ -30,8 +28,7 @@ export function momentRow(name, c, ie, end, k = 1) {
 
 /** Même ligne, flexions exprimées dans le plan (Mi) et hors plan (Mo) du composant. */
 export function planeMomentRow(name, c, ie, end, k = 1) {
-  const [mi, mo] = planeBending(c, ie, end);
-  const mt = torsion(c.elemForces, ie, end);
+  const [mi, mo, mt] = planeMomentsAt(c, ie, end);
   return { name, signed: c.signed !== false, mt: (k * mt) / 1000, my: (k * mi) / 1000, mz: (k * mo) / 1000, res: (k * Math.hypot(mt, mi, mo)) / 1000 };
 }
 

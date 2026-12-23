@@ -68,7 +68,7 @@ export function unpack(v, sys) {
   if (v.length > n + ne + ns) {
     out.uLocal = v.slice(n + ne + ns, 2 * n + ne + ns);
     out.supportLoadsLocal = v.slice(2 * n + ne + ns, 2 * n + ne + 2 * ns);
-    // moments dans le plan / hors plan des composants (4 par élément)
+    // moments dans le plan / hors plan des composants et torsion (6 par élément)
     out.elemPlane = v.slice(2 * n + ne + 2 * ns);
   }
   return out;

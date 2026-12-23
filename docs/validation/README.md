@@ -1,8 +1,25 @@
-# Cas de comparaison à supports non linéaires
+# Validation : comparaisons avec un logiciel établi
+
+## Ce qui est validé, et par quoi
+
+| Calcul | Contre-calcul ou intégration indépendante | Cas publiés | Logiciel de référence |
+|---|---|---|---|
+| Statique linéaire, modes, séisme spectral | solutions analytiques | NUREG/CR-1677, Hovgaard, SSLL106, Kleinlogel… | oui, dont un collecteur à trois dérivations |
+| Statique non linéaire | solutions analytiques | SSND116 | oui |
+| Solveur temporel avec chocs | émulation d'ADAMOS, ligne simple et ligne « COMPLEXE » | quatre cas de Code_Aster | oui, ligne simple ; ligne « COMPLEXE » : **à exécuter** |
+| Contraintes RCC-M classe 2 | oui, exact | — | oui, en statique et séisme spectral ; solveur temporel : **à exécuter** |
+| Contraintes ASME B31.3 | oui, exact | annexe S, exemples 1 et 2 | **à exécuter** |
+| Contraintes EN 13480-3 | oui, exact | — | **à exécuter** |
+| Contraintes CODETI | oui, exact | — | **à exécuter** |
+
+« À exécuter » : les jeux de données `cx-*.fre` sont prêts, avec leurs valeurs
+attendues. Le contre-calcul est décrit dans [THEORIE.md](../THEORIE.md) § 5.1.
+
+## Jeux de données et outils
 
 Jeux de données pour le logiciel de comparaison et valeurs attendues calculées
-par l'application, pour valider le solveur non linéaire (§ 7 de
-[THEORIE.md](../THEORIE.md)). Les cinq jeux de données ont été exécutés ;
+par l'application, d'abord pour valider le solveur non linéaire
+(§ 7 de [THEORIE.md](../THEORIE.md)). Les cinq premiers jeux de données ont été exécutés ;
 résultats dans [comparaison.md](comparaison.md) (cas « NL-APPUI-JEU », sans et
 avec frottement), [comparaison-jeux-seisme.md](comparaison-jeux-seisme.md) et
 [comparaison-collecteur.md](comparaison-collecteur.md). Le jeu groupé
@@ -44,6 +61,14 @@ Le solveur temporel est comparé à la méthode ADAMOS dans
 | `comparaison-listings.mjs` | Script qui réécrit ces trois fiches : `node docs/validation/comparaison-listings.mjs` |
 | `comparaison.md` | Résultats de la comparaison : valeurs des listings du logiciel de comparaison, valeurs de l'application, écarts et leur origine |
 | `empreinte-temporel.mjs` | Empreinte exacte des résultats du solveur temporel de chaque exemple, pour vérifier qu'une modification ne change aucun résultat : `node docs/validation/empreinte-temporel.mjs [dépôt] > empreinte.txt`, puis `diff` entre deux versions |
+| `ligne-complexe.mjs` | Description unique de la ligne « COMPLEXE », dont sont tirés le modèle et les jeux de données |
+| `cx-rccm.fre`, `cx-en13480.fre`, `cx-b313.fre`, `cx-codeti.fre` | Ligne « COMPLEXE » : poids, dilatation, séisme à trois spectres, contraintes ; un jeu par code. **À exécuter** |
+| `cx-pipestress.cmd` | Fichier de commandes des quatre passages |
+| `cx-rccm.json`, `cx-valeurs-attendues.md` | Modèle jumeau et valeurs attendues des quatre codes, avec les écarts prévus |
+| `valeurs-attendues-complexe.mjs` | Script qui réécrit ces fichiers : `node docs/validation/valeurs-attendues-complexe.mjs` |
+| `cx-adamos-0.fre`, `cx-adamos.fre`, `cx-adamos.comp`, `cx-adamos.load`, `cx-adamos-fhfile.cmd`, `cx-adamos-pipestress.cmd` | La même ligne sous accélérogrammes : temporel linéaire, puis quatre butées à jeu (`PACC`). **À exécuter**. Les valeurs de `cx-adamos.load` font foi |
+| `cx-adamos.json`, `cx-adamos-valeurs-attendues.md` | Modèle jumeau, marche à suivre et valeurs attendues |
+| `valeurs-attendues-complexe-adamos.mjs` | Script qui réécrit ces fichiers : `node docs/validation/valeurs-attendues-complexe-adamos.mjs` |
 | `pistes-solveur-temporel.md` | Solveur temporel : cas de Code_Aster reproduits (tests automatiques), préalable et pistes de comparaison à explorer |
 | `comparaison.mjs` | Script qui réécrit cette fiche (`node docs/validation/comparaison.mjs`) ; contient les valeurs relevées dans les listings et le calcul « poids concentré aux points de masse » |
 

@@ -46,6 +46,8 @@ portée par la normale au plan du coude, ou du té (plan du collecteur et du
 piquage) quand le facteur du té gouverne ; M_o est l'autre composante. La
 projection est linéaire : pour un séisme, elle est faite mode par mode, avant les
 combinaisons modale et directionnelle (comme les repères locaux, [THEORIE § 1.8](../THEORIE.md)).
+Sur un coude, la torsion est prise suivant la tangente à l'arc (corrigé en
+décembre 2026, [QUESTIONS § 17](../QUESTIONS.md)).
 
 ## 3. Choix de l'application
 

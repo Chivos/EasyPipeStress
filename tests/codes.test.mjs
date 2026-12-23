@@ -29,6 +29,8 @@ function setup(code, { density = 7850, S = 100 } = {}) {
 const pipe = (n1, n2, dx, dy, dz, extra = {}) => ({ type: 'pipe', n1, n2, dx, dy, dz, section: 'S', material: 'M', T1: 20, P1: 0, ...extra });
 const sup = (node, kind, extra = {}) => ({ type: 'support', node, kind, stiffness: '', dofs: '', imposed: '', label: '', ...extra });
 const run = (m) => runAnalysis(normalizeModel(ensureIds(m)));
+/** Moments [Mi, Mo, Mt] d'un cas à une extrémité d'élément (core/frames.js, planeMoments). */
+const planeAt = (c, ie, end) => c.elemPlane.slice(ie * 6 + end * 3, ie * 6 + end * 3 + 3);
 const rowAt = (r, eq, node, elemHas = '') => r.check.rows.find((x) => x.eq === eq && x.node === node && x.elem.includes(elemHas));
 
 test('RCC-M classe 2 : code par défaut, premier de la liste', () => {
@@ -102,9 +104,9 @@ test('B31.3 : flexion dans le plan / hors plan d’un coude', () => {
       if (e.kind !== 'bend') return;
       for (const end of [0, 1]) {
         const o = ie * 12 + (end === 0 ? 3 : 9);
-        const [Mi, Mo] = [w.elemPlane[ie * 4 + end * 2], w.elemPlane[ie * 4 + end * 2 + 1]];
-        const bending = Math.hypot(w.elemForces[o + 1], w.elemForces[o + 2]);
-        near(Math.hypot(Mi, Mo), bending, 1e-9, 'norme conservée');
+        const [Mi, Mo, Mt] = planeAt(w, ie, end);
+        const bending = Math.hypot(Mi, Mo);
+        near(Math.hypot(Mi, Mo, Mt), Math.hypot(...w.elemForces.slice(o, o + 3)), 1e-9, 'norme conservée');
         if (bending > 1) assert.ok(Math.abs(inPlane ? Mo : Mi) < 1e-6 * bending, `composante nulle (${inPlane ? 'hors plan' : 'plan'})`);
         // contrainte de la ligne S_L recalculée à partir des efforts
         const node = r.mesh.nodes[end === 0 ? e.n1 : e.n2].label;
@@ -112,7 +114,7 @@ test('B31.3 : flexion dans le plan / hors plan d’un coude', () => {
         const f = e.factors;
         const [Ii, Io] = [Math.max(1, 0.75 * f.ii), Math.max(1, 0.75 * f.io)];
         const Sa = Math.abs(w.elemForces[ie * 12 + (end === 0 ? 0 : 6)]) / sec.A;
-        const exp = Math.hypot(Sa + Math.hypot(Ii * Mi, Io * Mo) / sec.Z, Math.abs(w.elemForces[o]) / sec.Z);
+        const exp = Math.hypot(Sa + Math.hypot(Ii * Mi, Io * Mo) / sec.Z, Mt / sec.Z);
         near(row.stress, exp, 1e-9, `S_L au nœud ${node}`);
         seen++;
       }
@@ -131,11 +133,11 @@ test('B31.3 : séisme, projection plan / hors plan faite avant les combinaisons'
   const sc = r.cases.find((c) => c.type === 'seismic');
   // un seul critère occasionnel : le niveau B du cas
   assert.equal(r.cases.filter((c) => c.type === 'seismic').length, 1);
-  // SRSS / CQC : la somme des carrés des deux flexions est invariante par rotation du repère de section
+  // SRSS / CQC : la somme des carrés des trois moments est invariante par rotation du repère
   r.mesh.elements.forEach((e, ie) => {
     for (const end of [0, 1]) {
       const o = ie * 12 + (end === 0 ? 3 : 9);
-      near(Math.hypot(sc.elemPlane[ie * 4 + end * 2], sc.elemPlane[ie * 4 + end * 2 + 1]), Math.hypot(sc.elemForces[o + 1], sc.elemForces[o + 2]), 1e-6, `élément ${e.label}`);
+      near(Math.hypot(...planeAt(sc, ie, end)), Math.hypot(...sc.elemForces.slice(o, o + 3)), 1e-6, `élément ${e.label}`);
     }
   });
   const occ = r.check.rows.filter((x) => x.eq === 'OCC');
@@ -318,9 +320,8 @@ test('EN 13480-3 : f_h = min(f_c ; f), corrosion (§12.3.1) et autre méthode (�
   a.mesh.elements.forEach((e, ie) => {
     if (e.kind !== 'bend') return;
     for (const end of [0, 1]) {
-      const o = ie * 12 + (end === 0 ? 3 : 9);
-      const [Mi, Mo] = [wc.elemPlane[ie * 4 + end * 2], wc.elemPlane[ie * 4 + end * 2 + 1]];
-      const exp = Math.hypot(Math.max(1, 0.75 * e.factors.ii) * Mi, Math.max(1, 0.75 * e.factors.io) * Mo, wc.elemForces[o]) / sec.Z;
+      const [Mi, Mo, Mt] = planeAt(wc, ie, end);
+      const exp = Math.hypot(Math.max(1, 0.75 * e.factors.ii) * Mi, Math.max(1, 0.75 * e.factors.io) * Mo, Mt) / sec.Z;
       near(a.check.rows.find((x) => x.eq === 's1' && x.ie === ie && x.end === end).stress, exp, 1e-9, 'σ₁ (12.3.8-1)');
       n++;
     }
@@ -488,10 +489,9 @@ test('CODETI 2006 : méthode alternative (dans le plan / hors plan)', () => {
       for (const end of [0, 1]) {
         const ra = a.check.rows.find((x) => x.eq === 'c1' && x.ie === ie && x.end === end);
         const rd = d.check.rows.find((x) => x.eq === 'c1' && x.ie === ie && x.end === end);
-        const o = ie * 12 + (end === 0 ? 3 : 9);
-        const [Mi, Mo] = [wc.elemPlane[ie * 4 + end * 2], wc.elemPlane[ie * 4 + end * 2 + 1]];
+        const [Mi, Mo, Mt] = planeAt(wc, ie, end);
         const f = e.factors;
-        const exp = Math.hypot(Math.max(1, 0.75 * f.ii) * Mi, Math.max(1, 0.75 * f.io) * Mo, wc.elemForces[o]) / sec.Z;
+        const exp = Math.hypot(Math.max(1, 0.75 * f.ii) * Mi, Math.max(1, 0.75 * f.io) * Mo, Mt) / sec.Z;
         near(ra.stress, exp, 1e-9, 'σ₁ méthode alternative');
         // i_o < i = i_i et torsion non intensifiée : jamais plus sévère que la méthode directe
         assert.ok(ra.stress <= rd.stress + 1e-9);

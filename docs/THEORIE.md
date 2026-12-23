@@ -447,8 +447,10 @@ minimale).
 - Moment résultant √(Mx² + My² + Mz²) pour le RCC-M, l'EN 13480-3 et le CODETI
   (méthode directe). L'ASME B31.3, et les méthodes alternatives de l'EN 13480-3
   et du CODETI (en option), séparent les moments dans le plan et hors plan du
-  coude ou du té ; la projection, linéaire, est faite mode par mode pour un
-  séisme, avant les combinaisons (comme les repères locaux du § 1.8).
+  coude ou du té, et la torsion ; la projection, linéaire, est faite mode par
+  mode pour un séisme, avant les combinaisons (comme les repères locaux du
+  § 1.8). Sur un coude, l'axe du tube est la tangente à l'arc, et non la corde de
+  l'élément : les moments sont ceux du tube droit qui suit.
 - Le terme 0,75i des charges permanentes et occasionnelles est pris au moins
   égal à 1 dans les quatre codes.
 - Les contraintes sont calculées avec l'épaisseur nominale. L'option
@@ -502,6 +504,19 @@ relire.
 | EN 13480-3 | Article 12 et annexe H contrôlés à l'implémentation ; nouvelle relecture en attente du texte |
 | ASME B31.3 | Contrôlé à l'implémentation et sur les exemples chiffrés 1 et 2 de l'annexe S (§ 5.2) ; §302.3.5, §302.3.6, §319.4.4, §320 et notes du tableau D300 relus de nouveau en décembre 2026 |
 | CODETI | Section C3 contrôlée à l'implémentation ; critères C3.3.2 à C3.3.5 relus de nouveau en décembre 2026 |
+
+**Contre-calcul indépendant** (`tests/contre-calcul.mjs`,
+`tests/codes-independants.test.mjs`). Les formules des quatre codes y sont
+réécrites à part, sans aucune fonction de l'application : à partir des seuls
+efforts, contraintes et admissibles sont recalculés à chaque point et comparés
+aux lignes de l'application, qui ne doit en oublier ni en ajouter aucune. La
+ligne « COMPLEXE » (`docs/validation/ligne-complexe.mjs`) réunit coudes hors des
+axes, té forgé, piquages renforcé et non renforcé, réductions concentrique et
+excentrique, deux zones de température et des étendues au-delà de l'admissible.
+Écart : arrondi numérique, pour les quatre codes, avec les solveurs linéaire et
+non linéaire, et pour le RCC-M et l'ASME B31.3 avec le solveur temporel. Ce
+contrôle garantit la programmation des formules, pas leur lecture dans le texte :
+une erreur d'interprétation commune aux deux écritures lui échapperait.
 
 ### 5.2 Solveur
 
@@ -677,12 +692,11 @@ Les points en attente d'une décision ou d'un texte de code sont suivis dans
 - Pas d'effet de Bourdon ni de poussée de pression sur compensateurs.
 - Pas de mouvements sismiques différentiels (SAM, éq. 10a) ni de spectres
   multiples.
-- Réductions et brides à ajouter comme composants (avec
-  leurs SIF et indices B).
+- Brides : à représenter par une masse ; pas de composant dédié.
 - CODETI : édition 2006 (section C3), sans fluage ni épaisseur minimale ; EN 13480-3 :
   édition 2017 version 1 (pas d'A4:2021 / 2024) ; ASME B31.3 : édition
-  2012 (pas de facteurs B31J). Admissibles de ces codes à saisir par
-  l'utilisateur (une seule colonne S par matériau).
+  2012 (pas de facteurs B31J). Admissibles saisis par code, ou calculés à partir
+  des caractéristiques du matériau, sans les critères de fluage (§ 4.1).
 - Codes à ajouter : RCC-M classe 1 (B 3600, indices C, K, analyse en fatigue),
   classe 3 (D 3600), ASME B31.1.
 
@@ -1652,9 +1666,13 @@ Tests automatiques (`tests/transient.test.mjs`) :
 ### 8.7 Limites
 
 - Le cœur du solveur est comparé à quatre cas documentés de Code_Aster
-  (§ 8.6). Le solveur complet, sur une tuyauterie, n'a été comparé à aucun
-  autre logiciel : seuls les recoupements ci-dessus le valident. Il reste
-  expérimental. Les pistes sont dans
+  (§ 8.6). Le solveur complet l'est à la méthode ADAMOS de PIPESTRESS sur une
+  ligne DN200 horizontale, avec butées à jeu puis appuis qui décollent
+  (`docs/validation/comparaison-adamos.md`) : 0,8 % d'écart médian à 5 %
+  d'amortissement. Sur une ligne à trois dérivations et quatre butées, il ne l'est
+  encore qu'à une intégration indépendante qui recalcule les modes à chaque état
+  des contacts (3 % au plus, 0,1 % le plus souvent) ; le jeu de données pour
+  PIPESTRESS est prêt (`docs/validation/cx-adamos*`). Les pistes sont dans
   `docs/validation/pistes-solveur-temporel.md`.
 - Le générateur d'accélérogrammes n'a été comparé à aucun autre : seuls ses
   critères sont contrôlés. Des accélérogrammes fournis peuvent être importés

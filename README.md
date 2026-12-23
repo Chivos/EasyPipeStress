@@ -147,7 +147,7 @@ Hovgaard problem (Code_Aster SSLL101 and SDLX02), NUREG/CR-1677 problems 1, 2,
 3, 5 and 7, NUREG/CR-6645 BM3 line, ASME B31.3 Appendix S example 2, thin elbow
 modes (SDLL14).
 
-`npm test` runs 254 automated tests:
+`npm test` runs 307 automated tests:
 
 - **Linear solver** against analytical solutions (cantilever, restrained
   thermal force, free expansion, natural frequencies, flat-spectrum
@@ -168,6 +168,10 @@ modes (SDLL14).
   pseudo-force cantilever benchmark (BNL-66292) and a static beam-contact
   solution (Bosten et al., 2023); on a linear model, it is cross-checked
   against the spectral solution.
+- **Code checks**: the formulas of the four codes are rewritten separately,
+  without any function of the application, and every stress and allowable is
+  recomputed on a complex line (skew runs, three branch types, two reducers, two
+  temperature zones).
 
 `npm run test:ui` opens the application in a real browser and uses it: entry,
 undo, analysis with the three solvers, tables and views, report, Excel export,
@@ -381,7 +385,7 @@ auto-bloquants) et cas de validation publiés : problème de Hovgaard
 BM3 du NUREG/CR-6645, exemple 2 de l'annexe S de l'ASME B31.3, modes d'un coude
 mince (SDLL14).
 
-`npm test` exécute 254 tests automatiques :
+`npm test` exécute 307 tests automatiques :
 
 - **Solveur linéaire** : solutions analytiques (console, effort thermique
   bridé, dilatation libre, fréquences propres, oscillateur sous spectre plat,
@@ -402,6 +406,10 @@ mince (SDLL14).
   à butées de la méthode des pseudo-forces (BNL-66292) et solution statique de
   contact de poutre (Bosten et al., 2023) ; sur un modèle linéaire, recoupement
   avec le calcul spectral.
+- **Vérifications des codes** : les formules des quatre codes sont réécrites à
+  part, sans aucune fonction de l'application, et chaque contrainte et chaque
+  admissible sont recalculés sur une ligne complexe (tronçons en biais, trois
+  types de dérivation, deux réductions, deux zones de température).
 
 `npm run test:ui` ouvre l'application dans un vrai navigateur et l'utilise :
 saisie, annulation, calcul avec les trois solveurs, tableaux et vues, note de

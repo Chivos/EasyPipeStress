@@ -45,7 +45,7 @@
 import { materialAt, refTemperature } from '../core/materials.js';
 import { summarize } from './common.js';
 import { pipeSection } from '../core/sections.js';
-import { axialForce, torsion, planeBending, planeMomentRow, ecOverEh, checkPoint, reducedBranch, loadSets, activeLoads } from './shared.js';
+import { axialForce, planeMomentsAt, planeMomentRow, ecOverEh, checkPoint, reducedBranch, loadSets, activeLoads } from './shared.js';
 import { lowest } from '../core/allowables.js';
 import { t } from '../i18n.js';
 
@@ -306,7 +306,7 @@ export const b313 = {
           const Fa = Fw * (end === 0 ? -1 : 1) + P * susSec.Ai; // traction positive
           return {
             Fa,
-            ...combined({ Fa, Mi: sum((c) => planeBending(c, ie, end)[0]), Mo: sum((c) => planeBending(c, ie, end)[1]), Mt: sum((c) => torsion(c.elemForces, ie, end)), Ap: susSec.A, Z: sus.Z, Zt: sus.Zt, ia: 1, ii: Ii, io: Io }),
+            ...combined({ Fa, Mi: sum((c) => planeMomentsAt(c, ie, end)[0]), Mo: sum((c) => planeMomentsAt(c, ie, end)[1]), Mt: sum((c) => planeMomentsAt(c, ie, end)[2]), Ap: susSec.A, Z: sus.Z, Zt: sus.Zt, ia: 1, ii: Ii, io: Io }),
           };
         };
         const susItems = (s, P) => [
@@ -340,8 +340,8 @@ export const b313 = {
         const SA = f * (1.25 * Sc + 0.25 * ShA);
         for (const tc of thermal) {
           const kE = ecOverEh(tc, e);
-          const [Mi, Mo] = planeBending(tc, ie, end);
-          const se = combined({ Fa: kE * axialForce(tc.elemForces, ie, end), Mi: kE * Mi, Mo: kE * Mo, Mt: kE * torsion(tc.elemForces, ie, end), Ap: nomSec.A, Z: nom.Z, Zt: nom.Zt, ia, ii, io });
+          const [Mi, Mo, Mt] = planeMomentsAt(tc, ie, end);
+          const se = combined({ Fa: kE * axialForce(tc.elemForces, ie, end), Mi: kE * Mi, Mo: kE * Mo, Mt: kE * Mt, Ap: nomSec.A, Z: nom.Z, Zt: nom.Zt, ia, ii, io });
           const items = [
             ...secItems({ ...nomSec, c: 0 }),
             ...nom.zItems,
@@ -377,9 +377,9 @@ export const b313 = {
         }
         // charges occasionnelles : S_L + S_occ ≤ 1,33·S_h
         for (const sc of seismic) {
-          const [Mi, Mo] = planeBending(sc, ie, end);
+          const [Mi, Mo, Mt] = planeMomentsAt(sc, ie, end);
           const slO = sustained(e.P1);
-          const occ = combined({ Fa: axialForce(sc.elemForces, ie, end), Mi, Mo, Mt: torsion(sc.elemForces, ie, end), Ap: susSec.A, Z: sus.Z, Zt: sus.Zt, ia: 1, ii: Ii, io: Io });
+          const occ = combined({ Fa: axialForce(sc.elemForces, ie, end), Mi, Mo, Mt, Ap: susSec.A, Z: sus.Z, Zt: sus.Zt, ia: 1, ii: Ii, io: Io });
           const s = slO.S + occ.S;
           const allow = K_OCC * Sh;
           rows.push({
