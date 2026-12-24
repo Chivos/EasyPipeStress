@@ -388,6 +388,12 @@ export const bilateral = (model) => {
   return m;
 };
 
+/** Calculs de l'application seuls, sans la même discrétisation : pour les fiches qui ne s'en servent pas. */
+export const appRunsOf = (build, L, map, variants) => {
+  const app = Object.fromEntries(Object.entries(variants).map(([name, change]) => [name, new Run(change(build()), L, map)]));
+  return { app, conc: app };
+};
+
 /** Les deux calculs (application, même discrétisation) d'un modèle, en non linéaire et en linéaire bilatéral. */
 export function runsOf(build, L, map, variants) {
   const base = new Run(build(), L, map);

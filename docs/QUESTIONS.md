@@ -157,15 +157,37 @@ adapté est disponible :
    Reste à faire, si besoin : la variante `BL=8` au lieu de `BL=3` (inertie
    de rotation des masses, § 13 bis).
 3. **Ligne « COMPLEXE », statique et séisme spectral, un jeu par code**
-   (`validation/cx-*.fre`) — **à exécuter**. Première comparaison des
-   contraintes de l'EN 13480-3 et du CODETI, et première de l'ASME B31.3 avec un
-   logiciel. Tracé dans l'espace, deux zones de température, trois spectres
-   différents, équations combinées dépassées. Valeurs et écarts attendus :
-   [validation/cx-valeurs-attendues.md](validation/cx-valeurs-attendues.md).
+   (`validation/cx-*.fre`). Tracé dans l'espace, deux zones de température,
+   trois spectres différents, équations combinées dépassées.
+   - **Quatre codes : fait.** Toutes les contraintes à 1 % près et tous les taux à
+     1,2 % près, 0,1 à 0,2 % en général, sauf la soudure d'entrée de la réduction
+     concentrique, où l'application est plus sévère (§ 7 bis) :
+     [validation/comparaison-complexe.md](validation/comparaison-complexe.md).
+   - **EN 13480-3 et CODETI** : cet accord vaut une fois l'application ramenée aux
+     règles de PIPESTRESS pour l'admissible (f à la température du cas de poids,
+     plafonnée en EN 13480-3 par la résistance au fluage déclarée) et, en CODETI,
+     pour le module de l'étendue (§ 4). L'application prend f à la température de
+     calcul du tube : règle gardée.
 4. **La même ligne en solveur temporel, quatre butées à jeu**
-   (`validation/cx-adamos*`) — **à exécuter**. Contraintes du cas temporel
-   comprises, jamais comparées jusqu'ici :
-   [validation/cx-adamos-valeurs-attendues.md](validation/cx-adamos-valeurs-attendues.md).
+   (`validation/cx-adamos*`).
+   - **Sans butée (temporel linéaire) : exécuté.** 0,3 à 0,6 % d'écart médian,
+     contraintes comprises. L'écart le plus fort, 3,7 % sur une contrainte,
+     vient des axes où les maxima des composantes du moment sont pris : ceux du
+     tube dans l'application, ceux du plan du coude dans PIPESTRESS. Règle de
+     l'application gardée : elle est du côté prudent, ou à 1,8 % près.
+   - **Avec les butées : fait**, cinq passages d'une à quatre butées. 0,2 à 1,4 %
+     d'écart médian ; efforts des butées à 3,3 % près. Les moments au droit d'une
+     butée s'écartent davantage (jusqu'au double dans l'application) : PIPESTRESS
+     ne garde que les modes sous sa coupure et place la masse d'un robinet en son
+     milieu. L'émulation avec ces deux règles retrouve ses valeurs (3 % à 300 Hz).
+   - **Reste à comprendre** : l'effort suivant X de l'ancrage PF2 avec les seules
+     butées B2 et B3 (1,9 kN contre 2,9). Rejouer ce passage avec des coupures de
+     600 et 900 Hz permettrait de conclure.
+   - **Masse des robinets** : l'application en met la moitié à chaque bout,
+     PIPESTRESS la met au milieu. Effet limité aux points voisins d'un robinet
+     placé contre une butée (7 % sur le moment d'un point de cette ligne). À
+     décider : la mettre au milieu aussi, ce qui changerait un peu les résultats
+     de toutes les lignes à robinets.
 
 ## Codes de vérification
 

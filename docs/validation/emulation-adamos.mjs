@@ -38,14 +38,18 @@ function oscillator(w, xi, h) {
  * @param step           pas de temps (s) ; les changements d'état sont détectés à ce pas
  * @param sampling       intervalle de relevé des grandeurs (s)
  * @param basisCutoff    Hz : modes de la ligne gardés pour décrire les configurations (tous par défaut)
+ * @param modesOnly      modes de la ligne jusqu'à `basisCutoff` et rien d'autre : ni vecteurs de contact, ni
+ *                       réponse statique des modes écartés aux efforts de contact
  * @returns {{ worst: number[], range: number[][], changes: number[], maxForce: number[], configurations: number }}
  */
-export function emulateAdamos({ model, result, picks, cutoff = Infinity, step = 5e-5, sampling = 5e-4, basisCutoff = 1e9 }) {
+export function emulateAdamos({ model, result, picks, cutoff = Infinity, step = 5e-5, sampling = 5e-4, basisCutoff = 1e9, modesOnly = false }) {
   const lc = model.loadCases.find((c) => c.type === 'seismic');
   const xi = (w) => dampingOf(lc, w / (2 * Math.PI)); // taux constant ou variable avec la fréquence
   const { shared } = prepareTimeHistory({ model, mesh: result.mesh, sys: result.sys }, lc, { nonlinear: result.nonlinear, options: { basisCutoff, basisModes: 5000 } });
   const { omega, gamma, contacts, starts, data, unique, map, sign } = shared.bases[0];
-  const m = omega.length, nc = contacts.length, d0 = starts[0];
+  // la base : modes de la ligne, puis vecteurs de correction (orthogonaux à ces modes, donc de fréquence plus
+  // haute que `basisCutoff`) ; `data` : une ligne par vecteur, puis par contact, puis par direction
+  const all = omega.length, m = modesOnly ? omega.filter((w) => w <= 2 * Math.PI * basisCutoff).length : all, nc = contacts.length, d0 = starts[0];
   const record = lc.records[0], components = ['X', 'Y', 'Z'].map((d) => record[d]);
   const samples = Math.max(...components.map((a) => a.length));
 
@@ -136,8 +140,8 @@ export function emulateAdamos({ model, result, picks, cutoff = Infinity, step = 
         if (col < 0) return;
         let r = 0;
         for (let i = 0; i < m; i++) r += data[i * unique + col] * q[i];
-        for (let c = 0; c < nc; c++) r += data[(m + c) * unique + col] * dF[c];
-        shaken.forEach((d, i) => (r += data[(m + nc + i) * unique + col] * ground[d]));
+        if (!modesOnly) for (let c = 0; c < nc; c++) r += data[(all + c) * unique + col] * dF[c];
+        shaken.forEach((d, i) => (r += data[(all + nc + i) * unique + col] * ground[d]));
         range[n][0] = Math.min(range[n][0], sign[k] * r);
         range[n][1] = Math.max(range[n][1], sign[k] * r);
       });

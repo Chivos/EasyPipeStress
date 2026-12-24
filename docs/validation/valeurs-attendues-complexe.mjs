@@ -65,7 +65,7 @@ export function sheet(runs) {
   const p = (...s) => out.push(...s);
   const { result: first } = runs[0];
   p('# Ligne « COMPLEXE » : valeurs attendues, statique et séisme spectral', '');
-  p('Fiche produite par `valeurs-attendues-complexe.mjs`, à ne pas modifier à la main. Une même ligne, vérifiée avec les quatre codes : seuls le code et ses réglages changent d’un jeu de données à l’autre. **Pas encore exécutés dans le logiciel de référence.**', '');
+  p('Fiche produite par `valeurs-attendues-complexe.mjs`, à ne pas modifier à la main. Une même ligne, vérifiée avec les quatre codes : seuls le code et ses réglages changent d’un jeu de données à l’autre. Les résultats du logiciel sont comparés dans [comparaison-complexe.md](comparaison-complexe.md).', '');
   p('## 1. Lancer les calculs', '');
   p('| Fichier | Code | Édition choisie |', '|---|---|---|');
   for (const [, c] of Object.entries(CODES)) p(`| \`${c.file}.fre\` | ${c.name} | \`${c.titl.split(' ')[0]}\` |`);
@@ -83,10 +83,11 @@ export function sheet(runs) {
   p('## 3. Écarts attendus, et leur cause', '');
   p('| Point | Effet attendu |', '|---|---|');
   p('| Poids des dérivations | l’application compte aussi le tronçon à l’intérieur du collecteur (QUESTIONS § 13 ter) : appuis voisins des tés un peu plus chargés |');
-  p('| Soudures des réductions | l’application applique 1,8 à toute soudure brute (`EW=2`) ; mêmes déclarations dans les deux logiciels ici. `EW=1` n’est pas utilisé par le logiciel pour l’EN 13480-3 |');
-  p('| CODETI, étendue de dilatation | l’application ramène les moments au module à froid ; l’édition 2013 du logiciel les laisse à chaud : contraintes de l’application plus fortes de E_froid/E_chaud, soit 10 % à 300 °C |');
-  p('| B31.3, effort axial | l’application compte F_a/A dans S_L, S_E et l’occasionnel (édition 2012, éq. 17 et 23a) ; à vérifier dans le logiciel |');
-  p('| B31.3, plafond de 138 MPa | appliqué par l’application à S_c et S_h dans S_A ; à vérifier dans le logiciel (S_A de 200 MPa, ou 215 sans plafond) |');
+  p('| Soudures des réductions | l’application applique 1,8 à toute soudure brute (`EW=2`) ; mêmes déclarations dans les deux logiciels ici. Une soudure arasée s’écrit `EW=0` avec l’EN 13480-3 et le CODETI, qui refusent `EW=1` (erreur 10) |');
+  p('| CODETI, étendue de dilatation | l’application ramène les moments au module à froid ; l’édition 2013 du logiciel les laisse à chaud : contraintes de l’application plus fortes de E_froid/E_chaud, soit 10 % à 300 °C : confirmé |');
+  p('| EN 13480-3 et CODETI, contrainte admissible | le logiciel prend f à la température du cas de charge (`TE=20` pour le poids) et, en EN 13480-3, la plafonne par `FL` (100 MPa ici, sans objet) ; l’application la prend à la température de calcul du tube |');
+  p('| B31.3, effort axial | F_a/A compté dans S_L, S_E et l’occasionnel (édition 2012, éq. 17 et 23a) : confirmé, le logiciel le compte aussi |');
+  p('| B31.3, plafond de 138 MPa | appliqué à S_c et S_h dans S_A (200 MPa, au lieu de 215 sans plafond) : confirmé, le logiciel l’applique aussi |');
   p('| Mode juste au-delà de 100 Hz | gardé dans le cumul par le logiciel, en masse manquante dans l’application (QUESTIONS § 1 bis) |', '');
   p('## 4. Fréquences (Hz)', '');
   const modes = first.modal.modes;

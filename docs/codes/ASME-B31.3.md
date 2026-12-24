@@ -4,7 +4,7 @@
 |---|---|
 | Texte suivi | **ASME B31.3-2012** (révision de l'édition 2010) : §302.3.5, §302.3.6, §304.1.2, §304.2.1, §319.2.2, §319.3.5, §319.4.4, §320 et Appendix D (tableau D300) |
 | Module | [`src/codes/b31-3.js`](../../src/codes/b31-3.js) |
-| Relecture | Contrôlé sur le texte lors de l'implémentation, et sur les exemples chiffrés 1 et 2 de l'annexe S ([THEORIE § 5.2](../THEORIE.md)). §302.3.5, §302.3.6, §319.4.4, §320 et notes du tableau D300 relus de nouveau en décembre 2026 |
+| Relecture | Contrôlé sur le texte lors de l'implémentation, et sur les exemples chiffrés 1 et 2 de l'annexe S ([THEORIE § 5.2](../THEORIE.md)). §302.3.5, §302.3.6, §319.4.4, §320 et notes du tableau D300 relus de nouveau en décembre 2026. Contraintes et taux comparés à PIPESTRESS (édition 2014) sur la ligne « COMPLEXE » : 1 % d'écart au plus ([comparaison](../validation/comparaison-complexe.md)) |
 | Particularités | Flexions dans le plan (M_i) et hors plan (M_o) avec des facteurs distincts ; torsion non intensifiée ; effort normal pris en compte ; un seul critère occasionnel |
 
 Fiche au modèle commun des codes ([README](README.md)).

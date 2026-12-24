@@ -146,14 +146,17 @@ export const RUNS = [
  */
 export const CODES = {
   'rccm-c': { file: 'cx-rccm', cd: '8', name: 'RCC-M CLASSE 2, ED. 2012', titl: 'CV=7 MD=1 HS=1 PR=0 BL=3', levels: [3, 4, 5], params: {} },
-  'en13480-3': { file: 'cx-en13480', cd: 'F', name: 'EN 13480-3:2017', titl: 'CV=3 MD=1 HS=1 PR=0 OF=1 BL=3', levels: [3, 3, 3], fs: [1.2, 1.3, 1.8], params: {} },
+  'en13480-3': { file: 'cx-en13480', cd: 'F', name: 'EN 13480-3:2017', titl: 'CV=3 MD=1 HS=1 PR=0 OF=1 BL=3', levels: [3, 3, 3], fs: [1.2, 1.3, 1.8], flush: 0, params: {} },
   'b31-3': { file: 'cx-b313', cd: '4', name: 'ASME B31.3, ED. 2014', titl: 'CV=13 MD=1 HS=1 PR=0 OF=1 BL=3', levels: [3], params: {} },
-  codeti: { file: 'cx-codeti', cd: '5', name: 'CODETI, ED. 2013', titl: 'CV=5 MD=1 HS=1 PR=1 OF=0 BL=3', levels: [3, 3, 3], fs: [1.2, 1.5, 1.8], params: { pressureCorrection: true } },
+  codeti: { file: 'cx-codeti', cd: '5', name: 'CODETI, ED. 2013', titl: 'CV=5 MD=1 HS=1 PR=1 OF=0 BL=3', levels: [3, 3, 3], fs: [1.2, 1.5, 1.8], flush: 0, params: { pressureCorrection: true } },
 };
 
 // ---------------------------------------------------------------------------------------
 // Modèle de l'application
 // ---------------------------------------------------------------------------------------
+
+/** La butée du point 160 (B4) remplace le guide G2 : même point, même direction. */
+const replacesG2 = (stops) => stops.some((b) => b.node === '160');
 
 /**
  * Modèle brut de la ligne pour un code. `extraSupports` : supports ajoutés ; `cold` et `stops` :
@@ -183,7 +186,7 @@ export function complexModel(codeId = 'rccm-c', { extraSupports = [], cold = fal
       else if (s.op === 'reducer') {
         add({ type: 'reducer', n1: at, n2: s.to, ...d, kind: s.kind, section, section2: s.section, weld: s.ew === 1 ? 'flush' : 'aswelded', alpha: s.alpha, ...cond() });
         section = s.section;
-      } else if (stops.length && s.label === 'G2') continue;
+      } else if (s.label === 'G2' && replacesG2(stops)) continue;
       else if (s.type === 'rigid') add({ type: 'support', node: at, kind: 'custom', dofs: `D${s.dir}`, stiffness: RIGID * 1000, label: s.label });
       else if (s.type === 'variable') add({ type: 'support', node: at, kind: 'variable', stiffness: s.stiffness * 1000, preload: s.load * 1000, label: s.label });
       else if (s.type === 'constant') add({ type: 'support', node: at, kind: 'constant', preload: s.load * 1000, label: s.label });
@@ -216,9 +219,11 @@ const metres = (mm) => num(mm / 1000);
 
 /**
  * Cartes de géométrie et de supports, communes aux quatre codes et au cas temporel.
- * `cold` : tout à 20 °C, sans cas de dilatation ; `stops` : butées à jeu, qui remplacent le guide G2.
+ * `cold` : tout à 20 °C, sans cas de dilatation ; `stops` : butées à jeu ; `flush` : valeur du champ EW
+ * d'une soudure arasée. EW=1 est refusé (erreur 10) avec l'EN 13480-3 et le CODETI : EW=0, sans soudure,
+ * y donne le même indice (i = 1).
  */
-export function geometryCards({ cold = false, stops = [] } = {}) {
+export function geometryCards({ cold = false, stops = [], flush = 1 } = {}) {
   const L = [];
   const p = (...s) => L.push(...s);
   const inc = (d) => ['DX', 'DY', 'DZ'].map((k, i) => (d[i] ? `${k}=${metres(d[i])}` : '')).filter(Boolean).join(' ');
@@ -249,8 +254,8 @@ export function geometryCards({ cold = false, stops = [] } = {}) {
       } else if (s.op === 'pipe') p(`TANG PT=${s.to} ${inc(s.d)}`);
       else if (s.op === 'bend') p(`BRAD PT=${s.exit} RA=${metres(s.radius)}`);
       else if (s.op === 'valve') p(`VALV PT=${s.to} ${inc(s.d)} MA=${metres(s.mass)} PB=${s.to}B TH=10`);
-      else if (s.op === 'reducer') p(`${s.kind === 'eccentric' ? 'ERED' : 'CRED'} PT=${s.to} EW=${s.ew} ${inc(s.d)} AN=${num(s.alpha)}`, `CROS CD=${SECTIONS[s.section][0]}`);
-      else if (stops.length && s.label === 'G2') continue; // remplacé par la butée B4
+      else if (s.op === 'reducer') p(`${s.kind === 'eccentric' ? 'ERED' : 'CRED'} PT=${s.to} EW=${s.ew === 1 ? flush : s.ew} ${inc(s.d)} AN=${num(s.alpha)}`, `CROS CD=${SECTIONS[s.section][0]}`);
+      else if (s.label === 'G2' && replacesG2(stops)) continue;
       else if (s.type === 'rigid') p(`RSTN PT=${label} D${s.dir}=1 SP=${num(RIGID)}`);
       else if (s.type === 'variable') p(`VSUP PT=${label} DZ=1 FO=${num(s.load)} SP=${num(s.stiffness)}`);
       else if (s.type === 'constant') p(`CSUP PT=${label} DZ=1 FO=${num(s.load)}`);
@@ -316,16 +321,18 @@ export function complexDeck(codeId) {
   ];
   if (c.fs) L.push('* FS : coefficient k de l admissible, un par niveau');
   c.levels.forEach((eq, i) => L.push(`CSTR CA=${500 + i} RF=1 ME=3 EQ=${eq} MA=1 MB=40${c.fs ? ` FS=${num(c.fs[i])}` : ''} TI=/POIDS + SEISME, NIVEAU ${i + 1}/`));
-  L.push(...spectrumCards(), '', ...propertyCards(codeId), '*----------------------------ORIGINE', 'COOR PT=10 AX=0. AY=0. AZ=0.', '*----------------------------TRACE', ...geometryCards());
+  L.push(...spectrumCards(), '', ...propertyCards(codeId), '*----------------------------ORIGINE', 'COOR PT=10 AX=0. AY=0. AZ=0.', '*----------------------------TRACE', ...geometryCards({ flush: c.flush }));
   return `${L.join('\n')}\n`;
 }
 
 /**
  * Jeu de données du calcul temporel (accélérations importées, fichier THACC), à 20 °C, avec le RCC-M.
  * @param stops butées à jeu, jeux mesurés depuis la position de la ligne sous son poids : méthode ADAMOS
- *              (carte PACC) ; aucune : calcul temporel linéaire (carte RACC), guide G2 en place
+ *              (carte PACC) ; aucune : calcul temporel linéaire (carte RACC)
+ * @param cutoff, settings coupure (Hz) et réglages de convergence de la carte PACC : avec ces tolérances, le
+ *              calcul aboutit à 600 et 900 Hz, pas à 100 ni à 300 Hz
  */
-export function complexTimeDeck(stops = []) {
+export function complexTimeDeck(stops = [], { cutoff = 600, settings = 'IT=999 E1=0.001 E2=1. E3=.00001 E4=10000.' } = {}) {
   const gapped = stops.length > 0, id = gapped ? 50 : 40;
   const L = [
     `IDEN JB=1 CD=8 IU=0 OU=0 GR=-Z VA=0 PL=/LIGNE COMPLEXE TEMPOREL${gapped ? '' : ' 0'}/`,
@@ -338,10 +345,10 @@ export function complexTimeDeck(stops = []) {
     '* FICHIER D ACCELERATIONS : MOT-CLE THACC DU FICHIER DE COMMANDES',
     '* VALEURS ATTENDUES : CX-ADAMOS-VALEURS-ATTENDUES.MD',
     `* ${'='.repeat(68)}`,
-    `FREQ RF=1 FR=${gapped ? 300 : CUTOFF} MP=400 RP=0 TI=/MODES${gapped ? ' SANS BUTEE' : ''}/`,
+    `FREQ RF=1 FR=${gapped ? cutoff : CUTOFF} MP=400 RP=0 TI=/MODES${gapped ? ' SANS BUTEE' : ''}/`,
     'LCAS CA=1 TY=3 EQ=2 TI=/POIDS + PRESSION/',
     ...(gapped
-      ? [`PACC CA=50 EV=1 TY=1 DP=${num(DAMPING)} AR=0 FR=300.`, '     IT=999 E1=0.001 E2=1. E3=.00001 E4=10000.', '     TI=/ADAMOS BUTEES/']
+      ? [`PACC CA=50 EV=1 TY=1 DP=${num(DAMPING)} AR=0 FR=${cutoff}.`, `     ${settings}`, '     TI=/ADAMOS BUTEES/']
       : [`RACC CA=40 EV=1 TY=1 CO=0 FX=1 FY=1 FZ=1 SU=0 LO=0 DP=${num(DAMPING)}`, '     TI=/TEMPOREL SANS BUTEE/', '     FD=0 AR=0 1-9999']),
     `CSTR CA=500 RF=1 ME=3 EQ=3 MA=1 MB=${id} TI=/POIDS + SEISME TEMPOREL/`,
     '', ...propertyCards('rccm-c'), '*----------------------------ORIGINE', 'COOR PT=10 AX=0. AY=0. AZ=0.', '*----------------------------TRACE',
