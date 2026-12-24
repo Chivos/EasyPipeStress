@@ -519,11 +519,13 @@ contrôle garantit la programmation des formules, pas leur lecture dans le texte
 une erreur d'interprétation commune aux deux écritures lui échapperait.
 
 **Comparaison à PIPESTRESS** sur la même ligne
-(`docs/validation/comparaison-complexe.md`), pour le RCC-M et l'ASME B31.3 :
-contraintes et taux de toutes les équations à 1 % près au plus, 0,04 à 0,2 % en
-médiane, sauf la soudure d'entrée de la réduction concentrique, que
-l'application compte toujours (QUESTIONS § 7 bis). L'EN 13480-3 et le CODETI
-restent à comparer.
+(`docs/validation/comparaison-complexe.md`), pour les quatre codes : contraintes
+de toutes les équations à 1 % près au plus et taux à 1,2 %, 0,04 à 0,2 % en
+médiane, sauf la soudure d'entrée de la réduction concentrique, que l'application
+compte toujours (QUESTIONS § 7 bis). Pour l'EN 13480-3 et le CODETI, cet accord
+suppose les règles de PIPESTRESS sur la température de f et, en CODETI, sur le
+module de l'étendue de dilatation ; l'application garde les siennes (QUESTIONS
+§ 3 quater et § 4).
 
 ### 5.2 Solveur
 
@@ -561,7 +563,7 @@ Vérifications numériques (tests automatiques) :
 | Cas « NL-JEUX-SEISME » (`docs/validation/`) : jeux différents de chaque côté, butée à un seul sens, appui placé sous le tube ; séisme spectral sur le modèle à supports non linéaires ; modal au module à 300 °C | PIPESTRESS | mêmes zones de contact, efforts < 0,5 % ; séisme et éq. (10) aux niveaux B, C, D < 0,4 % ; dans la même discrétisation, les 898 valeurs du listing à son arrondi près (`comparaison-jeux-seisme.md`) |
 | Cas « NL-COLLECTEUR » (exemple livré) : collecteur DN200 à trois dérivations (té forgé, piquage renforcé, piquage non renforcé), cinq supports non linéaires frottants, supports variables et constant, auto-bloquants, séisme CQC avec masse manquante | PIPESTRESS | mêmes états de contact ; efforts de service < 0,1 % ; frottement à 4 N près ; poids < 0,6 % (points de masse resserrés) ; indices et modules des dérivations identiques ; 36 modes, fréquences < 0,8 % sauf un mode local (2,7 %) ; séisme, avec l'amortissement par défaut du logiciel (Code Case N-411-1, absent du jeu de données) : déplacements 0,1 %, moments 0,2 %, réactions 0,3 %. Dans la même discrétisation, 3 400 valeurs statiques, les 36 fréquences et le séisme (0,04 %) à l'arrondi du listing (`comparaison-collecteur.md`) |
 | Cas « NL-ESSAIS » (`docs/validation/`) : collecteur « NL-COLLECTEUR » rejoué avec le poids réparti (`BL=3`), les modes au module à chaud et quatre cumuls du même séisme (amortissement N-411-1, 5 %, méthode de Gupta, cumul quadratique) ; ligne séparée à cinq réductions (concentriques, excentrique, élargissement ; soudures brutes, arasées ou non déclarées ; angle donné ou non) | PIPESTRESS | fréquences à chaud < 0,05 % ; séisme < 0,05 % pour les quatre cumuls, Gupta et cumul quadratique compris, en gardant comme PIPESTRESS le premier mode au-delà de la coupure ; ligne des réductions : efforts < 0,8 % ; écarts de poids (dérivation dans le collecteur) et d'indices des réductions expliqués, choix ouverts (QUESTIONS § 1 bis, 7 bis, 13 ter) |
-| Ligne « COMPLEXE » (`docs/validation/`) : quatre tronçons reliés par trois dérivations, coudes hors des axes, réductions concentrique et excentrique, deux zones de température, déplacements d'ancrage, trois spectres différents ; RCC-M, ASME B31.3 et calcul temporel linéaire | PIPESTRESS | dilatation < 0,1 % ; séisme < 0,4 % ; poids < 1,3 % (poids des dérivations dans le collecteur) ; contraintes et taux < 1 % ; temporel linéaire : 0,3 à 0,6 % en médiane (`comparaison-complexe.md`) |
+| Ligne « COMPLEXE » (`docs/validation/`) : quatre tronçons reliés par trois dérivations, coudes hors des axes, réductions concentrique et excentrique, deux zones de température, déplacements d'ancrage, trois spectres différents ; quatre codes ; calcul temporel linéaire, puis avec une à quatre butées à jeu | PIPESTRESS | dilatation < 0,1 % ; séisme < 0,4 % ; poids < 1,3 % (poids des dérivations dans le collecteur) ; contraintes < 1 %, taux < 1,2 % ; temporel linéaire : 0,3 à 0,6 % en médiane ; avec butées : 0,2 à 1,4 % en médiane, efforts des butées < 3,4 % (`comparaison-complexe.md`) |
 | Fréquence propre d'une console | 1,875²/2π·√(EI/mL⁴) | < 0,5 % |
 | Oscillateur simple, spectre plat | m·Sa·L | < 10⁻⁴ |
 | Masse manquante, modes tronqués | réponse statique rigide | < 10⁻⁶ |
@@ -1677,11 +1679,12 @@ Tests automatiques (`tests/transient.test.mjs`) :
   (§ 8.6). Le solveur complet l'est à la méthode ADAMOS de PIPESTRESS sur une
   ligne DN200 horizontale, avec butées à jeu puis appuis qui décollent
   (`docs/validation/comparaison-adamos.md`) : 0,8 % d'écart médian à 5 %
-  d'amortissement. Sur une ligne à trois dérivations et quatre butées, il ne l'est
-  encore qu'à une intégration indépendante qui recalcule les modes à chaque état
-  des contacts (3 % au plus, 0,1 % le plus souvent) : PIPESTRESS y concorde sans
-  butée (`docs/validation/comparaison-complexe.md`), mais n'a pas convergé avec
-  les butées. Les pistes sont dans
+  d'amortissement. Il l'est aussi sur une ligne à trois dérivations, avec une à
+  quatre butées (`docs/validation/comparaison-complexe.md`) : 0,2 à 1,4 % en
+  médiane, efforts des butées à 3,3 % près. Au droit d'une butée, les moments
+  dépendent des modes élevés que chaque logiciel garde : ceux de l'application
+  vont jusqu'au double, du côté prudent. Une réaction d'ancrage reste
+  inexpliquée (QUESTIONS § 3 quater). Les pistes sont dans
   `docs/validation/pistes-solveur-temporel.md`.
 - Le générateur d'accélérogrammes n'a été comparé à aucun autre : seuls ses
   critères sont contrôlés. Des accélérogrammes fournis peuvent être importés

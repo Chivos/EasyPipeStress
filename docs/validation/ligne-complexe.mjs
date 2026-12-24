@@ -329,9 +329,10 @@ export function complexDeck(codeId) {
  * Jeu de données du calcul temporel (accélérations importées, fichier THACC), à 20 °C, avec le RCC-M.
  * @param stops butées à jeu, jeux mesurés depuis la position de la ligne sous son poids : méthode ADAMOS
  *              (carte PACC) ; aucune : calcul temporel linéaire (carte RACC)
- * @param cutoff, settings coupure (Hz) et réglages de convergence de la carte PACC
+ * @param cutoff, settings coupure (Hz) et réglages de convergence de la carte PACC : avec ces tolérances, le
+ *              calcul aboutit à 600 et 900 Hz, pas à 100 ni à 300 Hz
  */
-export function complexTimeDeck(stops = [], { cutoff = 300, settings = 'IT=999 E1=0.001 E2=1. E3=.00001 E4=10000.' } = {}) {
+export function complexTimeDeck(stops = [], { cutoff = 600, settings = 'IT=999 E1=0.001 E2=1. E3=.00001 E4=10000.' } = {}) {
   const gapped = stops.length > 0, id = gapped ? 50 : 40;
   const L = [
     `IDEN JB=1 CD=8 IU=0 OU=0 GR=-Z VA=0 PL=/LIGNE COMPLEXE TEMPOREL${gapped ? '' : ' 0'}/`,

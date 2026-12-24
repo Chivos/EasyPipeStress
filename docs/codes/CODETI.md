@@ -4,7 +4,7 @@
 |---|---|
 | Texte suivi | **CODETI 2006, Division 1, partie C, section C3** « Analyse et critères d'acceptation » (section C10 de l'édition 2013) |
 | Module | [`src/codes/codeti.js`](../../src/codes/codeti.js) |
-| Relecture | Section C3 contrôlée sur le texte lors de l'implémentation ; critères C3.3.2 à C3.3.5 relus de nouveau en décembre 2026 |
+| Relecture | Section C3 contrôlée sur le texte lors de l'implémentation ; critères C3.3.2 à C3.3.5 relus de nouveau en décembre 2026. Contraintes et taux comparés à PIPESTRESS (édition 2013) sur la ligne « COMPLEXE » : 1,2 % d'écart au plus, une fois f et le module de l'étendue pris comme lui ([comparaison](../validation/comparaison-complexe.md)) |
 | Particularités | Épaisseur de référence e_f ; coefficient k de l'admissible occasionnel par niveau ; méthode alternative à moments dans le plan et hors plan en option ; module d'élasticité de M_C choisi comme le logiciel de comparaison |
 
 Fiche au modèle commun des codes ([README](README.md)).

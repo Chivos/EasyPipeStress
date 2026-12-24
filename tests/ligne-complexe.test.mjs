@@ -24,7 +24,7 @@ test('Ligne complexe, solveur temporel : quatre butées à jeu, mêmes chocs et 
   assert.equal(complexTimeDeck(), read('cx-adamos-0.fre'));
   assert.equal(complexTimeDeck(clearances(run.result)), read('cx-adamos.fre'), 'cx-adamos.fre : relancer valeurs-attendues-complexe-adamos.mjs');
   assert.deepEqual(JSON.parse(read('cx-adamos.json')), plain(run.model));
-  const ref = emulate(run, 300);
+  const ref = emulate(run, 600);
   const changes = run.seismic.info.contacts.map((c) => c.changes);
   assert.equal(changes.length, STOPS.length);
   assert.ok(changes.every((n) => n >= 20), `chocs répétés sur chaque butée : ${changes}`);

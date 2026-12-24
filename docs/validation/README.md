@@ -6,16 +6,14 @@
 |---|---|---|---|
 | Statique linéaire, modes, séisme spectral | solutions analytiques | NUREG/CR-1677, Hovgaard, SSLL106, Kleinlogel… | oui, dont un collecteur à trois dérivations |
 | Statique non linéaire | solutions analytiques | SSND116 | oui |
-| Solveur temporel avec chocs | émulation d'ADAMOS, ligne simple et ligne « COMPLEXE » | quatre cas de Code_Aster | oui, ligne simple ; ligne « COMPLEXE » : oui sans butée, **à relancer** avec butées |
-| Contraintes RCC-M classe 2 | oui, exact | — | oui, dont la ligne « COMPLEXE » ; solveur temporel : oui sans butée |
+| Solveur temporel avec chocs | émulation d'ADAMOS, ligne simple et ligne « COMPLEXE » | quatre cas de Code_Aster | oui, ligne simple et ligne « COMPLEXE », avec et sans butées |
+| Contraintes RCC-M classe 2 | oui, exact | — | oui, dont la ligne « COMPLEXE » ; solveur temporel : oui, avec et sans butées |
 | Contraintes ASME B31.3 | oui, exact | annexe S, exemples 1 et 2 | oui, ligne « COMPLEXE » |
-| Contraintes EN 13480-3 | oui, exact | — | **à relancer** |
-| Contraintes CODETI | oui, exact | — | **à relancer** |
+| Contraintes EN 13480-3 | oui, exact | — | oui, ligne « COMPLEXE » |
+| Contraintes CODETI | oui, exact | — | oui, ligne « COMPLEXE » |
 
-« À relancer » : un premier passage s'est arrêté ; les jeux de données `cx-*.fre`
-sont corrigés, ou d'autres réglages sont à essayer (butées). Résultats de la
-ligne « COMPLEXE » : [comparaison-complexe.md](comparaison-complexe.md). Le
-contre-calcul est décrit dans [THEORIE.md](../THEORIE.md) § 5.1.
+Résultats de la ligne « COMPLEXE » :
+[comparaison-complexe.md](comparaison-complexe.md). Le contre-calcul est décrit dans [THEORIE.md](../THEORIE.md) § 5.1.
 
 ## Jeux de données et outils
 
@@ -64,14 +62,14 @@ Le solveur temporel est comparé à la méthode ADAMOS dans
 | `comparaison.md` | Résultats de la comparaison : valeurs des listings du logiciel de comparaison, valeurs de l'application, écarts et leur origine |
 | `empreinte-temporel.mjs` | Empreinte exacte des résultats du solveur temporel de chaque exemple, pour vérifier qu'une modification ne change aucun résultat : `node docs/validation/empreinte-temporel.mjs [dépôt] > empreinte.txt`, puis `diff` entre deux versions |
 | `ligne-complexe.mjs` | Description unique de la ligne « COMPLEXE », dont sont tirés le modèle et les jeux de données |
-| `cx-rccm.fre`, `cx-en13480.fre`, `cx-b313.fre`, `cx-codeti.fre` | Ligne « COMPLEXE » : poids, dilatation, séisme à trois spectres, contraintes ; un jeu par code. RCC-M et B31.3 exécutés, EN 13480-3 et CODETI corrigés, **à relancer** |
+| `cx-rccm.fre`, `cx-en13480.fre`, `cx-b313.fre`, `cx-codeti.fre` | Ligne « COMPLEXE » : poids, dilatation, séisme à trois spectres, contraintes ; un jeu par code |
 | `cx-pipestress.cmd` | Fichier de commandes des quatre passages |
 | `cx-rccm.json`, `cx-valeurs-attendues.md` | Modèle jumeau et valeurs attendues des quatre codes, avec les écarts prévus |
 | `valeurs-attendues-complexe.mjs` | Script qui réécrit ces fichiers : `node docs/validation/valeurs-attendues-complexe.mjs` |
-| `cx-adamos-0.fre`, `cx-adamos.fre`, `cx-adamos.comp`, `cx-adamos.load`, `cx-adamos-fhfile.cmd`, `cx-adamos-pipestress.cmd` | La même ligne sous accélérogrammes : temporel linéaire, puis quatre butées à jeu (`PACC`). Le premier est exécuté ; le second n'a pas convergé avec les réglages essayés. Les valeurs de `cx-adamos.load` font foi |
+| `cx-adamos-0.fre`, `cx-adamos.fre`, `cx-adamos.comp`, `cx-adamos.load`, `cx-adamos-fhfile.cmd`, `cx-adamos-pipestress.cmd` | La même ligne sous accélérogrammes : temporel linéaire, puis quatre butées à jeu (`PACC`). Réglages essayés pour le second dans la fiche. Les valeurs de `cx-adamos.load` font foi |
 | `cx-adamos.json`, `cx-adamos-valeurs-attendues.md` | Modèle jumeau, marche à suivre et valeurs attendues |
 | `valeurs-attendues-complexe-adamos.mjs` | Script qui réécrit ces fichiers : `node docs/validation/valeurs-attendues-complexe-adamos.mjs` |
-| `comparaison-complexe.md`, `comparaison-complexe.mjs` | Ligne « COMPLEXE » face au logiciel de référence : efforts, contraintes et taux de toutes les équations, calcul temporel linéaire ; fiche et script qui la réécrit |
+| `comparaison-complexe.md`, `comparaison-complexe.mjs` | Ligne « COMPLEXE » face au logiciel de référence : efforts, contraintes et taux des quatre codes, calcul temporel sans et avec butées ; fiche et script qui la réécrit |
 | `pistes-solveur-temporel.md` | Solveur temporel : cas de Code_Aster reproduits (tests automatiques), préalable et pistes de comparaison à explorer |
 | `comparaison.mjs` | Script qui réécrit cette fiche (`node docs/validation/comparaison.mjs`) ; contient les valeurs relevées dans les listings et le calcul « poids concentré aux points de masse » |
 
