@@ -157,15 +157,30 @@ adapté est disponible :
    Reste à faire, si besoin : la variante `BL=8` au lieu de `BL=3` (inertie
    de rotation des masses, § 13 bis).
 3. **Ligne « COMPLEXE », statique et séisme spectral, un jeu par code**
-   (`validation/cx-*.fre`) — **à exécuter**. Première comparaison des
-   contraintes de l'EN 13480-3 et du CODETI, et première de l'ASME B31.3 avec un
-   logiciel. Tracé dans l'espace, deux zones de température, trois spectres
-   différents, équations combinées dépassées. Valeurs et écarts attendus :
-   [validation/cx-valeurs-attendues.md](validation/cx-valeurs-attendues.md).
+   (`validation/cx-*.fre`). Tracé dans l'espace, deux zones de température,
+   trois spectres différents, équations combinées dépassées.
+   - **RCC-M et ASME B31.3 : exécutés.** Toutes les contraintes et tous les taux
+     à 1 % près, 0,1 % en général, sauf la soudure d'entrée de la réduction
+     concentrique, où l'application est plus sévère (§ 7 bis) :
+     [validation/comparaison-complexe.md](validation/comparaison-complexe.md).
+   - **EN 13480-3 et CODETI : à relancer.** PIPESTRESS a refusé la soudure
+     arasée (`EW=1`) de la réduction excentrique avec ces deux codes ; les jeux
+     de données sont corrigés (`EW=0`). Ce sera la première comparaison de leurs
+     contraintes :
+     [validation/cx-valeurs-attendues.md](validation/cx-valeurs-attendues.md).
 4. **La même ligne en solveur temporel, quatre butées à jeu**
-   (`validation/cx-adamos*`) — **à exécuter**. Contraintes du cas temporel
-   comprises, jamais comparées jusqu'ici :
-   [validation/cx-adamos-valeurs-attendues.md](validation/cx-adamos-valeurs-attendues.md).
+   (`validation/cx-adamos*`).
+   - **Sans butée (temporel linéaire) : exécuté.** 0,3 à 0,6 % d'écart médian,
+     contraintes comprises. L'écart le plus fort, 3,7 % sur une contrainte,
+     vient des axes où les maxima des composantes du moment sont pris : ceux du
+     tube dans l'application, ceux du plan du coude dans PIPESTRESS. Règle de
+     l'application gardée : elle est du côté prudent, ou à 1,8 % près.
+   - **Avec les butées : PIPESTRESS n'a pas convergé** avec quatre réglages
+     (coupures de 100 et 300 Hz, tolérances par défaut ou larges). Il s'arrête à
+     un changement d'état d'une butée. À essayer : coupures de 400 à 900 Hz, comme
+     le conseille son message, tolérances plus larges, amortissement des modes
+     élevés, butées moins raides ou moins nombreuses.
+     [validation/cx-adamos-valeurs-attendues.md](validation/cx-adamos-valeurs-attendues.md).
 
 ## Codes de vérification
 

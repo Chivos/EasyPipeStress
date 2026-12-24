@@ -188,7 +188,9 @@ function results(lines, cases, only = null) {
         const v = m[3].trim().split(/\s+/).filter(isNumber).map(Number);
         c.supports.push({ type: m[1], point: m[2], F: v.slice(0, 3), M: m[1] === 'ANCHOR' ? v.slice(3, 6) : null });
       }
-    } else if (/^R-3[ab]\.1$/.test(rep) || rep === 'R-3g.1' || rep === 'R-3.1a') {
+    } else if (/^R-3[abh]\.1$/.test(rep) || ['R-3g.1', 'R-3.1a', 'R-3.2c', 'R-3.2d'].includes(rep)) {
+      // B31.3 : R-3h.1 (efforts, facteurs, Sa, Sb, St, total, taux), R-3.2c (permanente, occasionnelle, dilatation,
+      // facteurs, total, taux), R-3.2d (facteurs, SE, admissible (1b), taux, SL)
       (c.reports ??= {})[rep] ??= [];
       c.reports[rep].push(...elementRows(page.lines));
       const eq = /EQUATION\s+(\S+)\s+(.*?)\s{2,}/.exec(page.lines.join('\n'));
@@ -214,7 +216,7 @@ export function readListing(text) {
     const m = /MODE=\s*(\d+)\s+FREQ=\s*([\d.]+)/.exec(line);
     if (m) out.frequencies[+m[1] - 1] = +m[2];
   }
-  for (const ext of ['prl', 'prr', 'prc']) if (s[ext]) results(s[ext], out.cases);
+  for (const ext of ['prl', 'prr', 'prc', 'prx']) if (s[ext]) results(s[ext], out.cases);
   return out;
 }
 

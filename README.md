@@ -147,7 +147,7 @@ Hovgaard problem (Code_Aster SSLL101 and SDLX02), NUREG/CR-1677 problems 1, 2,
 3, 5 and 7, NUREG/CR-6645 BM3 line, ASME B31.3 Appendix S example 2, thin elbow
 modes (SDLL14).
 
-`npm test` runs 307 automated tests:
+`npm test` runs 311 automated tests:
 
 - **Linear solver** against analytical solutions (cantilever, restrained
   thermal force, free expansion, natural frequencies, flat-spectrum
@@ -171,7 +171,9 @@ modes (SDLL14).
 - **Code checks**: the formulas of the four codes are rewritten separately,
   without any function of the application, and every stress and allowable is
   recomputed on a complex line (skew runs, three branch types, two reducers, two
-  temperature zones).
+  temperature zones). On the same line, the RCC-M and ASME B31.3 stresses and
+  ratios match those of an established commercial piping program within 1 %,
+  except at one reducer weld where the application is more severe.
 
 `npm run test:ui` opens the application in a real browser and uses it: entry,
 undo, analysis with the three solvers, tables and views, report, Excel export,
@@ -385,7 +387,7 @@ auto-bloquants) et cas de validation publiés : problème de Hovgaard
 BM3 du NUREG/CR-6645, exemple 2 de l'annexe S de l'ASME B31.3, modes d'un coude
 mince (SDLL14).
 
-`npm test` exécute 307 tests automatiques :
+`npm test` exécute 311 tests automatiques :
 
 - **Solveur linéaire** : solutions analytiques (console, effort thermique
   bridé, dilatation libre, fréquences propres, oscillateur sous spectre plat,
@@ -409,7 +411,10 @@ mince (SDLL14).
 - **Vérifications des codes** : les formules des quatre codes sont réécrites à
   part, sans aucune fonction de l'application, et chaque contrainte et chaque
   admissible sont recalculés sur une ligne complexe (tronçons en biais, trois
-  types de dérivation, deux réductions, deux zones de température).
+  types de dérivation, deux réductions, deux zones de température). Sur la même
+  ligne, les contraintes et les taux du RCC-M et de l'ASME B31.3 concordent à
+  1 % près avec ceux d'un logiciel de calcul de tuyauteries établi, sauf à une
+  soudure de réduction où l'application est plus sévère.
 
 `npm run test:ui` ouvre l'application dans un vrai navigateur et l'utilise :
 saisie, annulation, calcul avec les trois solveurs, tableaux et vues, note de

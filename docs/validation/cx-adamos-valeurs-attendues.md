@@ -1,6 +1,6 @@
 # Ligne « COMPLEXE », solveur temporel : valeurs attendues
 
-Fiche produite par `valeurs-attendues-complexe-adamos.mjs`, à ne pas modifier à la main. La ligne de `cx-valeurs-attendues.md`, à 20 °C, avec quatre butées à jeu. **Pas encore exécutée dans le logiciel de référence.**
+Fiche produite par `valeurs-attendues-complexe-adamos.mjs`, à ne pas modifier à la main. La ligne de `cx-valeurs-attendues.md`, à 20 °C, avec quatre butées à jeu. Le passage 0 est comparé dans [comparaison-complexe.md](comparaison-complexe.md) ; le passage 1 n’a pas encore abouti.
 
 ## 1. Lancer les calculs
 
@@ -11,13 +11,14 @@ Fiche produite par `valeurs-attendues-complexe-adamos.mjs`, à ne pas modifier �
 
 Même façon de faire que pour le cas « NL-ADAMOS » (`nl-adamos-valeurs-attendues.md` § 2). Si une erreur arrête le passage 0, le passage 1 ne part pas : les lancer alors séparément.
 
-**Si le passage 1 ne converge pas**, essayer dans l’ordre, en ne changeant que la carte `PACC` :
+**Convergence du passage 1.** Quatre réglages se sont arrêtés : la carte ci-jointe et la même avec `HD=150.` à 2,006 s (butée B1), `FR=100.` avec les mêmes tolérances ou avec `IT=999` seul à 1,004 s (butée B4). Ce sont des changements d’état d’une butée. À essayer, `FR` ayant la même valeur sur les cartes `FREQ` et `PACC` :
 
-1. `FR=100.` au lieu de `FR=300.`, avec les mêmes tolérances ;
-2. `FR=100.` et `IT=999` seul (sans `E1` à `E4`) ;
-3. ajouter `HD=150.` à la carte d’origine.
+1. `FR=600.` puis `FR=900.`, comme le conseille le message d’arrêt ;
+2. les mêmes avec `E1=0.01 E2=10.` ;
+3. `FR=900.` avec `HD=400.` ;
+4. des butées de 5 kN/mm, ou une ou deux butées seulement (modèle et valeurs à recalculer).
 
-Si la carte `CSTR` est refusée avec le cas 50, l’enlever : les contraintes imprimées avec le cas `PACC` suffisent.
+La carte `CSTR` donne l’avertissement 256 avec le cas 50 (cumul d’un cas non linéaire) ; les contraintes imprimées avec le cas `PACC` suffisent.
 
 ## 2. Modèle
 

@@ -1,6 +1,6 @@
 # Ligne « COMPLEXE » : valeurs attendues, statique et séisme spectral
 
-Fiche produite par `valeurs-attendues-complexe.mjs`, à ne pas modifier à la main. Une même ligne, vérifiée avec les quatre codes : seuls le code et ses réglages changent d’un jeu de données à l’autre. **Pas encore exécutés dans le logiciel de référence.**
+Fiche produite par `valeurs-attendues-complexe.mjs`, à ne pas modifier à la main. Une même ligne, vérifiée avec les quatre codes : seuls le code et ses réglages changent d’un jeu de données à l’autre. RCC-M et B31.3 sont comparés dans [comparaison-complexe.md](comparaison-complexe.md) ; EN 13480-3 et CODETI restent à relancer.
 
 ## 1. Lancer les calculs
 
@@ -31,10 +31,10 @@ Quatre passages indépendants, sans fichier d’accélérations, à lancer avec 
 | Point | Effet attendu |
 |---|---|
 | Poids des dérivations | l’application compte aussi le tronçon à l’intérieur du collecteur (QUESTIONS § 13 ter) : appuis voisins des tés un peu plus chargés |
-| Soudures des réductions | l’application applique 1,8 à toute soudure brute (`EW=2`) ; mêmes déclarations dans les deux logiciels ici. `EW=1` n’est pas utilisé par le logiciel pour l’EN 13480-3 |
+| Soudures des réductions | l’application applique 1,8 à toute soudure brute (`EW=2`) ; mêmes déclarations dans les deux logiciels ici. Une soudure arasée s’écrit `EW=0` avec l’EN 13480-3 et le CODETI, qui refusent `EW=1` (erreur 10) |
 | CODETI, étendue de dilatation | l’application ramène les moments au module à froid ; l’édition 2013 du logiciel les laisse à chaud : contraintes de l’application plus fortes de E_froid/E_chaud, soit 10 % à 300 °C |
-| B31.3, effort axial | l’application compte F_a/A dans S_L, S_E et l’occasionnel (édition 2012, éq. 17 et 23a) ; à vérifier dans le logiciel |
-| B31.3, plafond de 138 MPa | appliqué par l’application à S_c et S_h dans S_A ; à vérifier dans le logiciel (S_A de 200 MPa, ou 215 sans plafond) |
+| B31.3, effort axial | F_a/A compté dans S_L, S_E et l’occasionnel (édition 2012, éq. 17 et 23a) : confirmé, le logiciel le compte aussi |
+| B31.3, plafond de 138 MPa | appliqué à S_c et S_h dans S_A (200 MPa, au lieu de 215 sans plafond) : confirmé, le logiciel l’applique aussi |
 | Mode juste au-delà de 100 Hz | gardé dans le cumul par le logiciel, en masse manquante dans l’application (QUESTIONS § 1 bis) |
 
 ## 4. Fréquences (Hz)
